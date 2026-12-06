@@ -213,6 +213,51 @@
           </div>
         </div>
 
+        <div class="subcard space-y-sm" style="border-color:var(--sage);padding:10px;">
+          <div class="between" style="font-size:12px;">
+            <b style="color:var(--sage);">📍 放置空間標註（任務 1：參照物 × 空間關係）</b>
+            <span id="recPlacementPreview" class="pill" style="color:var(--primary);font-weight:700;">table_on</span>
+          </div>
+          <div class="grid-2">
+            <div>
+              <label class="field-label">參照物 ground（必填）</label>
+              <select id="recGroundSelect" onchange="updateRecPlacementPreview()">
+                <option value="table">table — 桌子</option>
+                <option value="shelf">shelf — 書櫃</option>
+                <option value="fridge">fridge — 冰箱</option>
+              </select>
+            </div>
+            <div>
+              <label class="field-label">空間關係 relation（必填）</label>
+              <select id="recRelationSelect" onchange="updateRecPlacementPreview()">
+                <option value="on">on — 上</option>
+                <option value="under">under — 下</option>
+                <option value="in">in — 裡面</option>
+                <option value="top_level">top_level — 最上層</option>
+              </select>
+            </div>
+          </div>
+          <div class="grid-2">
+            <div>
+              <label class="field-label">參照物有沒有打出來 ground_signed（選填）</label>
+              <select id="recGroundSignedSelect">
+                <option value="">（未填）</option>
+                <option value="有">有</option>
+                <option value="沒有">沒有</option>
+              </select>
+            </div>
+            <div>
+              <label class="field-label">非主手角色 ndh_role（選填）</label>
+              <select id="recNdhRoleSelect">
+                <option value="">（未填）</option>
+                <option value="參照物">參照物（例如平手當桌面）</option>
+                <option value="沒有用到">沒有用到</option>
+                <option value="其他">其他</option>
+              </select>
+            </div>
+          </div>
+        </div>
+
         <div class="grid-3">
           <div>
             <label class="field-label">預期主手手形</label>
@@ -288,7 +333,23 @@
           <div class="subcard"><div id="statObjects" style="font-size:20px;font-weight:700;">6</div><div class="muted">物件辭典</div></div>
         </div>
 
-        <input id="sampleSearchInput" type="text" placeholder="🔍 搜尋句型、手形或語者編號（如 D01、西瓜）..." oninput="renderSampleList()" />
+        <input id="sampleSearchInput" type="text" placeholder="🔍 搜尋句型、手形、落點標籤或語者編號（如 D01、table_under）..." oninput="renderSampleList()" />
+
+        <div class="grid-2">
+          <select id="filterGroundSelect" onchange="renderSampleList()">
+            <option value="">全部參照物 (ground)</option>
+            <option value="table">桌子 (table)</option>
+            <option value="shelf">書櫃 (shelf)</option>
+            <option value="fridge">冰箱 (fridge)</option>
+          </select>
+          <select id="filterRelationSelect" onchange="renderSampleList()">
+            <option value="">全部空間關係 (relation)</option>
+            <option value="on">上 (on)</option>
+            <option value="under">下 (under)</option>
+            <option value="in">裡面 (in)</option>
+            <option value="top_level">最上層 (top_level)</option>
+          </select>
+        </div>
 
         <div id="dbAdminBar" class="row">
           <label class="btn btn-sm" style="cursor:pointer;">
@@ -352,6 +413,17 @@
         </div>
 
         <div id="sampleListContainer" class="scroll-box"></div>
+      </div>
+
+      <div class="card col-12 space-y-sm">
+        <div class="between">
+          <div>
+            <h2>03 物件 × 參照物 × 空間關係 語料分布統計表</h2>
+            <p class="muted" style="margin:0;">僅統計真實語料（已排除 demo 與 duplicate），每格顯示「筆數 / 語者數」，方便檢查哪些空間組合還缺資料</p>
+          </div>
+          <span id="placementMatrixBadge" class="pill">0 筆真實語料</span>
+        </div>
+        <div id="placementMatrixBox" style="overflow-x:auto;"></div>
       </div>
     </section>
 
@@ -646,6 +718,50 @@
                 <input id="chkLearnConsentSigned" type="checkbox" />
                 <span>已簽知情同意書（未簽不可入訓練）</span>
               </label>
+            </div>
+          </div>
+          <div class="card space-y-sm" style="padding:8px;border-color:var(--sage);">
+            <div class="between" style="font-size:12px;">
+              <b style="color:var(--sage);">📍 放置空間標註（參照物 × 空間關係）</b>
+              <span id="learnVidPlacementPreview" class="pill" style="color:var(--primary);font-weight:700;">table_on</span>
+            </div>
+            <div class="grid-2">
+              <div>
+                <label class="field-label">參照物 ground（必填）</label>
+                <select id="learnVidGroundSelect" onchange="updateLearnPlacementPreview()">
+                  <option value="table">table — 桌子</option>
+                  <option value="shelf">shelf — 書櫃</option>
+                  <option value="fridge">fridge — 冰箱</option>
+                </select>
+              </div>
+              <div>
+                <label class="field-label">空間關係 relation（必填）</label>
+                <select id="learnVidRelationSelect" onchange="updateLearnPlacementPreview()">
+                  <option value="on">on — 上</option>
+                  <option value="under">under — 下</option>
+                  <option value="in">in — 裡面</option>
+                  <option value="top_level">top_level — 最上層</option>
+                </select>
+              </div>
+            </div>
+            <div class="grid-2">
+              <div>
+                <label class="field-label">參照物有沒有打出來 ground_signed（選填）</label>
+                <select id="learnVidGroundSignedSelect">
+                  <option value="">（未填）</option>
+                  <option value="有">有</option>
+                  <option value="沒有">沒有</option>
+                </select>
+              </div>
+              <div>
+                <label class="field-label">非主手角色 ndh_role（選填）</label>
+                <select id="learnVidNdhRoleSelect">
+                  <option value="">（未填）</option>
+                  <option value="參照物">參照物（例如平手當桌面）</option>
+                  <option value="沒有用到">沒有用到</option>
+                  <option value="其他">其他</option>
+                </select>
+              </div>
             </div>
           </div>
           <div class="row">
@@ -1133,6 +1249,159 @@
       obj_umbrella: { id: 'S09', text: '雨傘放在桌子上' }
     };
 
+    // ===== 任務 1：參照物 (ground) 與空間關係 (relation) 擴充常數與相容補值 =====
+    const GROUND_OPTIONS = [
+      { value: 'table', zh: '桌子' },
+      { value: 'shelf', zh: '書櫃' },
+      { value: 'fridge', zh: '冰箱' }
+    ];
+    const RELATION_OPTIONS = [
+      { value: 'on', zh: '上' },
+      { value: 'under', zh: '下' },
+      { value: 'in', zh: '裡面' },
+      { value: 'top_level', zh: '最上層' }
+    ];
+    const NDH_ROLE_OPTIONS = [
+      { value: '', zh: '（未填）' },
+      { value: '參照物', zh: '參照物（例如平手當桌面）' },
+      { value: '沒有用到', zh: '沒有用到' },
+      { value: '其他', zh: '其他' }
+    ];
+    const DEFAULT_PLACEMENT_COMBOS = [
+      ['table', 'on'],
+      ['table', 'under'],
+      ['shelf', 'on'],
+      ['shelf', 'top_level'],
+      ['fridge', 'in'],
+      ['fridge', 'on']
+    ];
+
+    function getGroundZh(code) {
+      const hit = GROUND_OPTIONS.find(g => g.value === code);
+      return hit ? hit.zh : (code || '桌子');
+    }
+    function getRelationZh(code) {
+      const hit = RELATION_OPTIONS.find(r => r.value === code);
+      return hit ? hit.zh : (code || '上');
+    }
+    function buildPlacementLabel(ground, relation) {
+      const g = String(ground || 'table').trim() || 'table';
+      const r = String(relation || 'on').trim() || 'on';
+      return `${g}_${r}`;
+    }
+    function formatPlacementZh(ground, relation) {
+      return `${getGroundZh(ground)}·${getRelationZh(relation)} (${buildPlacementLabel(ground, relation)})`;
+    }
+
+    // 舊資料相容：沒有 ground / relation 時自動補預設值 table / on / table_on，不破壞原資料
+    function normalizeSamplePlacementFields(s) {
+      if (!s || typeof s !== 'object') return s;
+      const ground = String(s.ground || 'table').trim() || 'table';
+      const relation = String(s.relation || 'on').trim() || 'on';
+      const placementLabel = buildPlacementLabel(ground, relation);
+      const groundSigned = String(s.groundSigned ?? s.ground_signed ?? '').trim();
+      const ndhRole = String(s.ndhRole ?? s.ndh_role ?? '').trim();
+      s.ground = ground;
+      s.relation = relation;
+      s.placementLabel = placementLabel;
+      s.groundSigned = groundSigned;
+      s.ndhRole = ndhRole;
+      return s;
+    }
+
+    function updateRecPlacementPreview() {
+      const g = document.getElementById('recGroundSelect')?.value || 'table';
+      const r = document.getElementById('recRelationSelect')?.value || 'on';
+      const el = document.getElementById('recPlacementPreview');
+      if (el) el.textContent = `${buildPlacementLabel(g, r)}（${getGroundZh(g)}·${getRelationZh(r)}）`;
+    }
+
+    function updateLearnPlacementPreview() {
+      const g = document.getElementById('learnVidGroundSelect')?.value || 'table';
+      const r = document.getElementById('learnVidRelationSelect')?.value || 'on';
+      const el = document.getElementById('learnVidPlacementPreview');
+      if (el) el.textContent = `${buildPlacementLabel(g, r)}（${getGroundZh(g)}·${getRelationZh(r)}）`;
+    }
+
+    // 任務 1-5：繪製「物件 × 參照物 × 關係」統計表（每格顯示：幾筆 / 幾位語者，嚴格排除 demo 與 duplicate）
+    function renderPlacementMatrix() {
+      const box = document.getElementById('placementMatrixBox');
+      const badge = document.getElementById('placementMatrixBadge');
+      if (!box) return;
+
+      const realSamples = (state.samples || [])
+        .map(normalizeSamplePlacementFields)
+        .filter(s => {
+          const ds = s.dataSource || (String(s.id || '').startsWith('demo_') || String(s.id || '').startsWith('ms_') ? 'demo' : 'real');
+          const rev = s.reviewStatus || '正常';
+          return ds === 'real' && rev !== 'duplicate' && (s.clipType || 'sentence') === 'sentence';
+        });
+
+      if (badge) {
+        const signers = new Set(realSamples.map(s => s.signerId || 'D01'));
+        badge.textContent = `真實句子 ${realSamples.length} 筆 · ${signers.size} 位語者（已排除 demo）`;
+      }
+
+      // 收集預設組合＋資料中實際出現的額外組合
+      const comboKeys = new Set(DEFAULT_PLACEMENT_COMBOS.map(([g, r]) => buildPlacementLabel(g, r)));
+      realSamples.forEach(s => comboKeys.add(buildPlacementLabel(s.ground, s.relation)));
+      const combos = [...comboKeys].map(k => {
+        const idx = k.indexOf('_');
+        const g = idx > 0 ? k.slice(0, idx) : 'table';
+        const r = idx > 0 ? k.slice(idx + 1) : 'on';
+        return { key: k, ground: g, relation: r, label: `${getGroundZh(g)}×${getRelationZh(r)}` };
+      });
+
+      // 統計每個 (objectId, placement_label) 的筆數與不重複語者集合
+      const cellMap = new Map();
+      realSamples.forEach(s => {
+        const oid = s.objectId || 'unknown';
+        const pk = buildPlacementLabel(s.ground, s.relation);
+        const mk = `${oid}__${pk}`;
+        if (!cellMap.has(mk)) cellMap.set(mk, { count: 0, signers: new Set() });
+        const cell = cellMap.get(mk);
+        cell.count += 1;
+        cell.signers.add(s.signerId || 'D01');
+      });
+
+      const objs = state.objects || [];
+      const colTotals = combos.map(c => {
+        let cnt = 0; const ss = new Set();
+        realSamples.filter(s => buildPlacementLabel(s.ground, s.relation) === c.key).forEach(s => { cnt++; ss.add(s.signerId || 'D01'); });
+        return { cnt, signers: ss.size };
+      });
+
+      const ths = combos.map(c =>
+        `<th style="text-align:center;white-space:nowrap;"><div>${c.label}</div><div class="muted" style="font-size:10px;font-weight:400;">${c.key}</div></th>`
+      ).join('');
+
+      const trs = objs.map(o => {
+        let rowCnt = 0;
+        const rowSigners = new Set();
+        const tds = combos.map(c => {
+          const cell = cellMap.get(`${o.id}__${c.key}`);
+          const cnt = cell ? cell.count : 0;
+          const sc = cell ? cell.signers.size : 0;
+          if (cell) { rowCnt += cnt; cell.signers.forEach(x => rowSigners.add(x)); }
+          const bg = cnt === 0
+            ? 'background:rgba(148,163,184,0.08);color:var(--muted);'
+            : (sc >= 3 ? 'background:rgba(46,125,91,0.16);color:var(--sage);font-weight:700;' : 'background:rgba(217,119,6,0.12);color:var(--warn);font-weight:700;');
+          return `<td style="text-align:center;${bg}white-space:nowrap;">${cnt} 筆 / ${sc} 人</td>`;
+        }).join('');
+        return `<tr><td style="white-space:nowrap;"><b>${o.name}</b></td>${tds}<td style="text-align:center;font-weight:700;white-space:nowrap;">${rowCnt} 筆 / ${rowSigners.size} 人</td></tr>`;
+      }).join('');
+
+      const footerTds = colTotals.map(t => `<td style="text-align:center;font-weight:700;white-space:nowrap;">${t.cnt} 筆 / ${t.signers} 人</td>`).join('');
+      const allSigners = new Set(realSamples.map(s => s.signerId || 'D01')).size;
+
+      box.innerHTML = `<table style="width:100%;border-collapse:collapse;font-size:12px;">
+        <thead><tr><th style="text-align:left;white-space:nowrap;">物件 \\ 參照物×關係</th>${ths}<th style="text-align:center;white-space:nowrap;">小計</th></tr></thead>
+        <tbody>${trs}</tbody>
+        <tfoot><tr style="border-top:2px solid var(--border);"><td><b>各組合合計</b></td>${footerTds}<td style="text-align:center;font-weight:800;color:var(--primary);white-space:nowrap;">${realSamples.length} 筆 / ${allSigners} 人</td></tr></tfoot>
+      </table>
+      <div class="muted" style="font-size:11px;margin-top:6px;">色標說明：灰＝尚無資料（0 筆）｜橘＝已有資料但不足 3 位語者｜綠＝已達 ≥ 3 位真實語者。</div>`;
+    }
+
     function formatIsoTime(d = new Date()) {
       const pad = n => String(n).padStart(2, '0');
       return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
@@ -1155,7 +1424,7 @@
       const lbl = String(label || '').trim();
       const obj = state.objects.find(o => o.id === objectId);
       if (clipType === 'sentence') {
-        if (lbl && !lbl.includes('放') && !lbl.includes('桌') && !lbl.includes('上') && lbl.length <= 4) {
+        if (lbl && !/[放桌櫃冰上下裡層]/.test(lbl) && lbl.length <= 4) {
           issues.push(`標註名稱「${lbl}」看起來是單詞，但語料類型卻選成「完整句子 (sentence)」`);
         }
         const mentioned = [...state.objects].sort((a, b) => b.name.length - a.name.length).find(o => lbl.includes(o.name));
@@ -1886,12 +2155,14 @@
     function onClipTypeChange() {
       const ct = document.getElementById('recClipType')?.value || 'sentence';
       const obj = state.objects.find(o => o.id === document.getElementById('recObjectSelect')?.value) || state.objects[0];
+      const ground = document.getElementById('recGroundSelect')?.value || 'table';
+      const relation = document.getElementById('recRelationSelect')?.value || 'on';
       if (ct === 'word_handshape') {
         const sh = document.getElementById('recDhShape')?.value || 'C';
         document.getElementById('recLabelInput').value = `手形：${formatHandshapeTag(sh)}`;
         document.getElementById('recNdhMode').value = 'none';
       } else if (ct === 'word_loc') {
-        document.getElementById('recLabelInput').value = '桌子';
+        document.getElementById('recLabelInput').value = getGroundZh(ground);
         document.getElementById('recDhShape').value = 'Open B';
         document.getElementById('recNdhMode').value = 'Open B_down';
       } else if (ct === 'word_noun') {
@@ -1899,10 +2170,11 @@
         document.getElementById('recDhShape').value = obj.handshape;
         document.getElementById('recNdhMode').value = 'none';
       } else {
-        document.getElementById('recLabelInput').value = `${obj.name}放在桌子上`;
+        document.getElementById('recLabelInput').value = `${obj.name}放在${formatPlacementZh(ground, relation)}`;
         document.getElementById('recDhShape').value = obj.handshape;
         document.getElementById('recNdhMode').value = obj.ndhMode;
       }
+      updateRecPlacementPreview();
     }
 
     function onRecDhShapeChange() {
@@ -1914,6 +2186,7 @@
 
     function startOverwriteSample(id) {
       const s = state.samples.find(x => x.id === id); if (!s) return;
+      normalizeSamplePlacementFields(s);
       state.overwriteSampleId = id; state.editingSampleId = null;
       if (document.getElementById('recClipType')) document.getElementById('recClipType').value = s.clipType || 'sentence';
       document.getElementById('recLabelInput').value = s.label || '';
@@ -1921,6 +2194,11 @@
         document.getElementById('recObjectSelect').value = s.objectId;
         document.getElementById('simActionSelect').value = s.objectId;
       }
+      if (document.getElementById('recGroundSelect')) document.getElementById('recGroundSelect').value = s.ground || 'table';
+      if (document.getElementById('recRelationSelect')) document.getElementById('recRelationSelect').value = s.relation || 'on';
+      if (document.getElementById('recGroundSignedSelect')) document.getElementById('recGroundSignedSelect').value = s.groundSigned || '';
+      if (document.getElementById('recNdhRoleSelect')) document.getElementById('recNdhRoleSelect').value = s.ndhRole || '';
+      updateRecPlacementPreview();
       document.getElementById('recSignerId').value = s.signerId || 'D01';
       document.getElementById('recDhShape').value = s.dhShape || 'C';
       document.getElementById('recNdhMode').value = s.ndhMode || 'Open B_down';
@@ -1944,6 +2222,15 @@
       const clipType = document.getElementById('recClipType')?.value || 'sentence';
       const label = document.getElementById('recLabelInput').value.trim() || '未命名手語';
       const obj = state.objects.find(o => o.id === document.getElementById('recObjectSelect').value) || state.objects[0];
+      const ground = (document.getElementById('recGroundSelect')?.value || '').trim();
+      const relation = (document.getElementById('recRelationSelect')?.value || '').trim();
+      if (!ground || !relation) {
+        alert('請選擇必填欄位：「參照物 (ground)」與「空間關係 (relation)」！');
+        return;
+      }
+      const placementLabel = buildPlacementLabel(ground, relation);
+      const groundSigned = document.getElementById('recGroundSignedSelect')?.value || '';
+      const ndhRole = document.getElementById('recNdhRoleSelect')?.value || '';
       const signerId = (document.getElementById('recSignerId')?.value || '').trim();
       if (!signerId || /[\u4e00-\u9fff]/.test(signerId)) {
         alert('為了隱私保護，語者編號請勿填寫中文真實姓名！請改填英文加數字的匿名代號（如 D01、D02）。');
@@ -1984,6 +2271,7 @@
         if (idx !== -1) {
           const updated = {
             ...state.samples[idx], dataSource, clipType, sentenceId, label, signerId, objectId: obj.id, ruleId: obj.ruleId,
+            ground, relation, placementLabel, groundSigned, ndhRole,
             objectFeature, classifierTag,
             dhShape: expectedDhShape, expectedDhShape, observedDhShape: analysis?.observedDh || '', observedDhShapeChecked: '否',
             dhPalm: obj?.palm || 'up',
@@ -2000,7 +2288,7 @@
           document.getElementById('overwriteBanner').classList.add('hidden');
           document.getElementById('btnSaveSample').textContent = '存入資料庫';
           renderSampleList(); refreshRecognizerSelects(); refreshAvatarLmSelect();
-          document.getElementById('recMessage').textContent = `✅ 已重錄覆蓋「${label}」（${dataSource === 'demo' ? 'demo 不上傳雲端' : `語者 ${signerId}`}）！`;
+          document.getElementById('recMessage').textContent = `✅ 已重錄覆蓋「${label}」（${placementLabel} · ${dataSource === 'demo' ? 'demo 不上傳雲端' : `語者 ${signerId}`}）！`;
           if (dataSource === 'real' && document.getElementById('chkAutoSyncGs')?.checked && getGsEndpoint()) syncUploadSampleToGs(updated, state.lastVideoBlob);
           return;
         }
@@ -2009,6 +2297,7 @@
       const smp = {
         id: (dataSource === 'demo' ? 'demo_sim_' : 'smp_') + Date.now(),
         dataSource, clipType, sentenceId, label, signerId, objectId: obj.id, ruleId: obj.ruleId,
+        ground, relation, placementLabel, groundSigned, ndhRole,
         objectFeature, classifierTag,
         dhShape: expectedDhShape, expectedDhShape, observedDhShape: analysis?.observedDh || '', observedDhShapeChecked: '否',
         dhPalm: obj?.palm || 'up', dhAperture: '', intendedSize: '',
@@ -2023,7 +2312,7 @@
       };
       state.samples.unshift(smp); await idbPut('samples', smp);
       renderSampleList(); refreshRecognizerSelects(); refreshAvatarLmSelect();
-      const typeLabel = clipType === 'word_handshape' ? `🖐️ 手形教學 ${formatHandshapeTag(expectedDhShape)}` : (clipType === 'word_noun' ? '單詞（名詞）' : (clipType === 'word_loc' ? '單詞（處所）' : '完整句子'));
+      const typeLabel = clipType === 'word_handshape' ? `🖐️ 手形教學 ${formatHandshapeTag(expectedDhShape)}` : (clipType === 'word_noun' ? '單詞（名詞）' : (clipType === 'word_loc' ? '單詞（處所）' : `完整句子 · ${placementLabel}`));
       document.getElementById('recMessage').textContent = dataSource === 'demo'
         ? `ℹ️ 已將「${label}」標記為 demo 範例（不納入訓練、不同步至真實試算表）。`
         : (clipType === 'word_handshape'
@@ -2036,23 +2325,46 @@
     function downloadLastVideo() { if (state.lastVideoBlob) triggerDownload(state.lastVideoBlob, `${document.getElementById('recLabelInput').value || 'tsl'}.webm`); }
     function exportCurrentLandmark(fmt) { if (state.lastLandmarks.length) exportFramesAs(state.lastLandmarks, document.getElementById('recLabelInput').value || 'tsl', fmt); }
     function exportFramesAs(frames, base, fmt) {
-      if (fmt === 'json') triggerDownload(new Blob([JSON.stringify({ schema: 'tsl-put-v2', clipName: base, frames }, null, 2)], { type: 'application/json' }), `${base}.json`);
+      const ground = document.getElementById('recGroundSelect')?.value || 'table';
+      const relation = document.getElementById('recRelationSelect')?.value || 'on';
+      const placement_label = buildPlacementLabel(ground, relation);
+      const ground_signed = document.getElementById('recGroundSignedSelect')?.value || '';
+      const ndh_role = document.getElementById('recNdhRoleSelect')?.value || '';
+      if (fmt === 'json') triggerDownload(new Blob([JSON.stringify({ schema: 'tsl-put-v2.2', clipName: base, ground, relation, placement_label, ground_signed, ndh_role, frames }, null, 2)], { type: 'application/json' }), `${base}.json`);
       else if (fmt === 'jsonl') triggerDownload(new Blob([frames.map(f => JSON.stringify(f)).join('\n')], { type: 'application/x-ndjson' }), `${base}.jsonl`);
       else {
         const rows = ['frame_index,timestamp_ms,dh_shape,dh_palm,dh_x,dh_y,ndh_shape,ndh_palm,ndh_x,ndh_y', ...frames.map(f => [f.frameIndex, f.timestampMs, f.dominant?.handshape||'', f.dominant?.palm||'', f.dominant?.wrist?.x?.toFixed(4)||'', f.dominant?.wrist?.y?.toFixed(4)||'', f.nonDominant?.handshape||'', f.nonDominant?.palm||'', f.nonDominant?.wrist?.x?.toFixed(4)||'', f.nonDominant?.wrist?.y?.toFixed(4)||''].join(','))];
         triggerDownload(new Blob([rows.join('\n')], { type: 'text/csv;charset=utf-8' }), `${base}.csv`);
       }
     }
-    function exportFullDatabase() { triggerDownload(new Blob([JSON.stringify({ rules: state.rules, objects: state.objects, samples: state.samples }, null, 2)], { type: 'application/json' }), 'tsl_put_db_backup.json'); }
+    function exportFullDatabase() {
+      const normalizedSamples = state.samples.map(s => {
+        const n = normalizeSamplePlacementFields({ ...s });
+        return { ...n, placement_label: n.placementLabel, ground_signed: n.groundSigned, ndh_role: n.ndhRole };
+      });
+      triggerDownload(new Blob([JSON.stringify({ schema: 'tsl-put-v2.2', rules: state.rules, objects: state.objects, samples: normalizedSamples }, null, 2)], { type: 'application/json' }), 'tsl_put_db_backup.json');
+    }
     async function handleImportFile(e) {
       const f = e.target.files?.[0]; if (!f) return;
       try {
         const parsed = JSON.parse(await f.text());
         if (parsed.rules && parsed.objects && parsed.samples) {
-          state.rules = parsed.rules; state.objects = parsed.objects; state.samples = parsed.samples;
+          state.rules = parsed.rules; state.objects = parsed.objects;
+          state.samples = parsed.samples.map(normalizeSamplePlacementFields);
           await persistConfig(); for (const s of state.samples) await idbPut('samples', s); renderAll();
         } else if (Array.isArray(parsed.frames)) {
-          const smp = { id: 'imp_' + Date.now(), dataSource: 'real', clipType: 'sentence', label: parsed.clipName || f.name, signerId: 'IMP', objectId: state.objects[0].id, ruleId: state.objects[0].ruleId, dhShape: 'Open O', expectedDhShape: 'Open O', observedDhShape: '', dhPalm: 'up', ndhMode: 'Open B_down', expectedNdhMode: 'Open B_down', observedNdhMode: '', reviewStatus: '待人工確認', consentSigned: '否', useForTraining: '否', sourceFile: f.name, sourceNote: '手動匯入JSON', frameCount: parsed.frames.length, createdAt: formatIsoTime(new Date()), frames: parsed.frames };
+          const smp = normalizeSamplePlacementFields({
+            id: 'imp_' + Date.now(), dataSource: 'real', clipType: 'sentence', label: parsed.clipName || f.name, signerId: 'IMP',
+            objectId: state.objects[0].id, ruleId: state.objects[0].ruleId,
+            ground: parsed.ground || 'table', relation: parsed.relation || 'on',
+            groundSigned: parsed.ground_signed || parsed.groundSigned || '',
+            ndhRole: parsed.ndh_role || parsed.ndhRole || '',
+            dhShape: 'Open O', expectedDhShape: 'Open O', observedDhShape: '', dhPalm: 'up',
+            ndhMode: 'Open B_down', expectedNdhMode: 'Open B_down', observedNdhMode: '',
+            reviewStatus: '待人工確認', consentSigned: '', useForTraining: '否',
+            sourceFile: f.name, sourceNote: '手動匯入JSON', frameCount: parsed.frames.length,
+            createdAt: formatIsoTime(new Date()), frames: parsed.frames
+          });
           state.samples.unshift(smp); await idbPut('samples', smp); renderAll();
         }
       } catch (err) { document.getElementById('recMessage').textContent = '匯入失敗：' + err.message; }
@@ -2064,6 +2376,7 @@
         id: 'demo_' + o.id, dataSource: 'demo', clipType: 'sentence',
         sentenceId: SENTENCE_MAP[o.id]?.id || '', label: `${o.name}放在桌子上`,
         signerId: 'DEMO', objectId: o.id, ruleId: o.ruleId,
+        ground: 'table', relation: 'on', placementLabel: 'table_on', groundSigned: '有', ndhRole: '參照物',
         objectFeature: o.shapeDesc || '', classifierTag: o.classifierTag || '',
         dhShape: o.handshape, expectedDhShape: o.handshape, observedDhShape: o.handshape,
         dhPalm: o.palm, dhAperture: '', intendedSize: '',
@@ -2079,7 +2392,7 @@
     function toggleEditSample(id) { state.editingSampleId = (state.editingSampleId === id) ? null : id; renderSampleList(); }
     async function saveEditedSample(id) {
       const idx = state.samples.findIndex(x => x.id === id); if (idx === -1) return;
-      const prev = state.samples[idx];
+      const prev = normalizeSamplePlacementFields({ ...state.samples[idx] });
       const newLabel = document.getElementById(`editLabel_${id}`)?.value.trim() || prev.label;
       const newSigner = document.getElementById(`editSigner_${id}`)?.value.trim() || 'D01';
       if (/[\u4e00-\u9fff]/.test(newSigner)) {
@@ -2088,6 +2401,11 @@
       }
       const newObjId = document.getElementById(`editObj_${id}`)?.value || prev.objectId;
       const obj = state.objects.find(o => o.id === newObjId);
+      const newGround = document.getElementById(`editGround_${id}`)?.value || prev.ground || 'table';
+      const newRelation = document.getElementById(`editRelation_${id}`)?.value || prev.relation || 'on';
+      const newPlacementLabel = buildPlacementLabel(newGround, newRelation);
+      const newGroundSigned = document.getElementById(`editGroundSigned_${id}`)?.value ?? (prev.groundSigned || '');
+      const newNdhRole = document.getElementById(`editNdhRole_${id}`)?.value ?? (prev.ndhRole || '');
       const newExpectedShape = obj ? obj.handshape : (prev.expectedDhShape || prev.dhShape);
       const newObservedShape = document.getElementById(`editObsShape_${id}`)?.value ?? (prev.observedDhShape || '');
       const newObsChecked = document.getElementById(`editObsChecked_${id}`)?.value || (newObservedShape !== (prev.observedDhShape || '') ? '是' : (prev.observedDhShapeChecked || '否'));
@@ -2108,6 +2426,8 @@
         ...prev,
         label: newLabel, signerId: newSigner, dataSource,
         objectId: newObjId,
+        ground: newGround, relation: newRelation, placementLabel: newPlacementLabel,
+        groundSigned: newGroundSigned, ndhRole: newNdhRole,
         sentenceId: (prev.clipType || 'sentence') === 'sentence' ? (SENTENCE_MAP[newObjId]?.id || prev.sentenceId || '') : '',
         objectFeature: obj ? obj.shapeDesc : (prev.objectFeature || ''),
         classifierTag: obj ? obj.classifierTag : (prev.classifierTag || ''),
@@ -2123,7 +2443,7 @@
       };
       state.samples[idx] = updated; await idbPut('samples', updated);
       state.editingSampleId = null; renderSampleList(); refreshRecognizerSelects();
-      document.getElementById('recMessage').textContent = `✅ 已更新「${newLabel}」（代號 ${newSigner} · 訓練資格：${newUseTrain}）`;
+      document.getElementById('recMessage').textContent = `✅ 已更新「${newLabel}」（${newPlacementLabel} · 代號 ${newSigner} · 訓練資格：${newUseTrain}）`;
       if (dataSource === 'real' && document.getElementById('chkAutoSyncGs')?.checked && getGsEndpoint()) syncUploadSampleToGs(updated, null);
     }
 
@@ -2178,23 +2498,35 @@
     function sendSampleToRecognizer(id) { switchTab('recognize'); document.getElementById('recogDbSelect').value = id; runDbSampleRecognition(); }
 
     function renderSampleList() {
+      state.samples.forEach(normalizeSamplePlacementFields);
       rebuildHandshapePrototypes();
+      renderPlacementMatrix();
       const realTrainableCount = state.samples.filter(isTrainableRealSample).length;
       document.getElementById('sampleCountPill').textContent = `${state.samples.length} 筆（可訓真實 ${realTrainableCount}）`;
       document.getElementById('statSamples').textContent = state.samples.length;
       document.getElementById('statRules').textContent = state.rules.length;
       document.getElementById('statObjects').textContent = state.objects.length;
       const q = (document.getElementById('sampleSearchInput')?.value || '').trim().toLowerCase();
-      const list = q ? state.samples.filter(s => {
+      const filterGround = document.getElementById('filterGroundSelect')?.value || '';
+      const filterRelation = document.getElementById('filterRelationSelect')?.value || '';
+      const list = state.samples.filter(s => {
+        if (filterGround && (s.ground || 'table') !== filterGround) return false;
+        if (filterRelation && (s.relation || 'on') !== filterRelation) return false;
+        if (!q) return true;
         const obj = state.objects.find(o => o.id === s.objectId);
         const feat = (s.objectFeature || obj?.shapeDesc || '').toLowerCase();
         const tag = (s.classifierTag || obj?.classifierTag || '').toLowerCase();
         const rev = (s.reviewStatus || '').toLowerCase();
         const ds = (s.dataSource || '').toLowerCase();
-        return (s.label||'').toLowerCase().includes(q) || (s.signerId||'').toLowerCase().includes(q) || (s.dhShape||'').toLowerCase().includes(q) || feat.includes(q) || tag.includes(q) || rev.includes(q) || ds.includes(q);
-      }) : state.samples;
+        const pl = buildPlacementLabel(s.ground, s.relation).toLowerCase();
+        const plZh = formatPlacementZh(s.ground, s.relation).toLowerCase();
+        return (s.label||'').toLowerCase().includes(q) || (s.signerId||'').toLowerCase().includes(q) || (s.dhShape||'').toLowerCase().includes(q) || feat.includes(q) || tag.includes(q) || rev.includes(q) || ds.includes(q) || pl.includes(q) || plZh.includes(q);
+      });
       const mkOpts = (arr, cur) => arr.map(([v, lbl]) => `<option value="${v}" ${v === (cur || '') ? 'selected' : ''}>${lbl}</option>`).join('');
-      document.getElementById('sampleListContainer').innerHTML = list.map(s => {
+      const groundOpts = GROUND_OPTIONS.map(g => [g.value, `${g.value} — ${g.zh}`]);
+      const relationOpts = RELATION_OPTIONS.map(r => [r.value, `${r.value} — ${r.zh}`]);
+      const ndhRoleOpts = NDH_ROLE_OPTIONS.map(n => [n.value, n.zh]);
+      document.getElementById('sampleListContainer').innerHTML = list.length ? list.map(s => {
         const obj = state.objects.find(o => o.id === s.objectId);
         const r = state.rules.find(x => x.id === (s.ruleId || obj?.ruleId));
         const sid = s.signerId || 'D01';
@@ -2206,9 +2538,11 @@
         const expSh = s.expectedDhShape || s.dhShape || '';
         const obsSh = s.observedDhShape || '';
         const putSpanTxt = (s.putEndMs > s.putStartMs) ? ` · 放 ${s.putStartMs}–${s.putEndMs}ms` : '';
+        const plBadge = `<span class="pill" style="color:var(--primary);border-color:var(--primary);">${getGroundZh(s.ground)}·${getRelationZh(s.relation)} (${s.placementLabel})</span>`;
         const isEd = state.editingSampleId === s.id, isOv = state.overwriteSampleId === s.id;
         const typeBadge = s.clipType === 'word_handshape' ? '🖐️ 手形教學' : (s.clipType === 'word_noun' ? '單詞：名詞' : (s.clipType === 'word_loc' ? '單詞：處所' : (s.sentenceId || (r ? r.code : '句子'))));
         const statusPills = [
+          plBadge,
           ds === 'demo' ? '<span class="pill" style="color:var(--muted);">demo</span>' : '<span class="pill" style="color:var(--sage);border-color:var(--sage);">real</span>',
           rev === '待人工確認' ? '<span class="pill" style="color:var(--warn);border-color:var(--warn);">⚠️ 待人工確認</span>' : '',
           rev === 'duplicate' ? '<span class="pill" style="color:var(--primary);border-color:var(--primary);">duplicate</span>' : '',
@@ -2220,7 +2554,7 @@
           <div class="between">
             <div>
               <b>${s.label}</b> ${statusPills} ${isOv ? '<span class="pill" style="background:var(--primary);color:#fff;border-color:var(--primary);">重錄覆蓋中</span>' : ''}
-              <div class="muted">代號 <b>${sid}</b> · 預期 ${formatHandshapeTag(expSh)}${obsSh ? ` / 實際 <b>${formatHandshapeTag(obsSh)}</b>` : ''}${putSpanTxt} · 同意:${consent||'未填'} · 訓練:${useTrain} · ${s.frameCount}f</div>
+              <div class="muted">代號 <b>${sid}</b> · 預期 ${formatHandshapeTag(expSh)}${obsSh ? ` / 實際 <b>${formatHandshapeTag(obsSh)}</b>` : ''}${putSpanTxt}${s.groundSigned ? ` · 參照物打出:${s.groundSigned}` : ''}${s.ndhRole ? ` · 副手:${s.ndhRole}` : ''} · 同意:${consent||'未填'} · 訓練:${useTrain} · ${s.frameCount}f</div>
             </div>
             <span class="pill">${typeBadge}</span>
           </div>
@@ -2228,6 +2562,12 @@
             <div class="grid-2">
               <div><label class="field-label">句型／單詞名稱</label><input id="editLabel_${s.id}" type="text" value="${s.label}" /></div>
               <div><label class="field-label">語者匿名代號（勿填真名）</label><input id="editSigner_${s.id}" type="text" value="${sid}" /></div>
+            </div>
+            <div class="grid-2" style="background:rgba(46,125,91,0.06);padding:8px;border-radius:8px;">
+              <div><label class="field-label">參照物 ground（必填）</label><select id="editGround_${s.id}">${mkOpts(groundOpts, s.ground)}</select></div>
+              <div><label class="field-label">空間關係 relation（必填）</label><select id="editRelation_${s.id}">${mkOpts(relationOpts, s.relation)}</select></div>
+              <div><label class="field-label">參照物有沒有打出 ground_signed</label><select id="editGroundSigned_${s.id}">${mkOpts([['','（未填）'],['有','有'],['沒有','沒有']], s.groundSigned)}</select></div>
+              <div><label class="field-label">非主手角色 ndh_role</label><select id="editNdhRole_${s.id}">${mkOpts(ndhRoleOpts, s.ndhRole)}</select></div>
             </div>
             <div class="grid-3">
               <div><label class="field-label">關聯物件（自動填預期手形）</label><select id="editObj_${s.id}">${state.objects.map(o => `<option value="${o.id}" ${o.id===s.objectId?'selected':''}>${o.name}（${o.shapeDesc || ''} · ${o.classifierTag || formatHandshapeTag(o.handshape)}）</option>`).join('')}</select></div>
@@ -2260,7 +2600,7 @@
             <button class="btn btn-sm" style="margin-left:auto;" onclick="deleteSample('${s.id}')">🗑️ 刪除</button>
           </div>
         </div>`;
-      }).join('');
+      }).join('') : '<div class="muted" style="text-align:center;padding:16px;">無符合篩選條件的語料</div>';
     }
 
     // RULES TAB
@@ -2286,6 +2626,11 @@
         sentenceId: '',
         objectId: o.id,
         ruleId: o.ruleId,
+        ground: 'table',
+        relation: 'on',
+        placementLabel: 'table_on',
+        groundSigned: '',
+        ndhRole: '',
         expectedDhShape: o.handshape,
         observedDhShape: o.handshape,
         dhShape: o.handshape,
@@ -2849,10 +3194,24 @@
       const sorted = [...state.objects].sort((a, b) => b.name.length - a.name.length);
       const hit = sorted.find(o => txt.includes(o.name));
       if (hit) sel.value = hit.id;
+      const gSel = document.getElementById('learnVidGroundSelect');
+      const rSel = document.getElementById('learnVidRelationSelect');
+      if (gSel) {
+        if (txt.includes('書櫃') || txt.includes('櫃') || /shelf/i.test(txt)) gSel.value = 'shelf';
+        else if (txt.includes('冰箱') || /fridge/i.test(txt)) gSel.value = 'fridge';
+        else if (txt.includes('桌') || /table/i.test(txt)) gSel.value = 'table';
+      }
+      if (rSel) {
+        if (txt.includes('最上層') || /top_level/i.test(txt)) rSel.value = 'top_level';
+        else if (txt.includes('下') || /under/i.test(txt)) rSel.value = 'under';
+        else if (txt.includes('裡') || txt.includes('裏') || txt.includes('內') || /_in\b/i.test(txt)) rSel.value = 'in';
+        else if (txt.includes('上') || /_on\b/i.test(txt)) rSel.value = 'on';
+      }
+      updateLearnPlacementPreview();
       const ctSel = document.getElementById('learnVidClipType');
       if (ctSel) {
         if (txt.includes('放')) ctSel.value = 'sentence';
-        else if (txt.trim() === '桌子') ctSel.value = 'word_loc';
+        else if (['桌子','書櫃','冰箱'].includes(txt.trim())) ctSel.value = 'word_loc';
         else if (hit && txt.trim() === hit.name) ctSel.value = 'word_noun';
       }
     }
@@ -2876,7 +3235,7 @@
       document.getElementById('learnVidPreviewBox').classList.remove('hidden');
       document.getElementById('btnConfirmLearnUpload').classList.remove('hidden');
       document.getElementById('btnCancelLearnUpload').classList.remove('hidden');
-      document.getElementById('learnVidStatus').textContent = '👀 請播放預覽並確認上方的「標註名稱、對應物件、語料類型、語者編號」無誤後，再按「✅ 2. 確認解析並上傳」！';
+      document.getElementById('learnVidStatus').textContent = '👀 請播放預覽並確認上方的「標註名稱、對應物件、參照物、空間關係、語者編號」無誤後，再按「✅ 2. 確認解析並上傳」！';
     }
 
     function cancelLearnVideoSelection() {
@@ -2900,7 +3259,16 @@
       const objId = document.getElementById('learnVidObjSelect').value || state.objects[0].id;
       const obj = state.objects.find(o => o.id === objId) || state.objects[0];
       const clipType = document.getElementById('learnVidClipType')?.value || 'sentence';
-      const label = document.getElementById('learnVidLabel').value.trim() || (clipType === 'word_noun' ? obj.name : (clipType === 'word_loc' ? '桌子' : `${obj.name}放在桌子上`));
+      const ground = (document.getElementById('learnVidGroundSelect')?.value || '').trim();
+      const relation = (document.getElementById('learnVidRelationSelect')?.value || '').trim();
+      if (!ground || !relation) {
+        alert('請選擇必填欄位：「參照物 (ground)」與「空間關係 (relation)」！');
+        return;
+      }
+      const placementLabel = buildPlacementLabel(ground, relation);
+      const groundSigned = document.getElementById('learnVidGroundSignedSelect')?.value || '';
+      const ndhRole = document.getElementById('learnVidNdhRoleSelect')?.value || '';
+      const label = document.getElementById('learnVidLabel').value.trim() || (clipType === 'word_noun' ? obj.name : (clipType === 'word_loc' ? getGroundZh(ground) : `${obj.name}放在${formatPlacementZh(ground, relation)}`));
       const signerId = (document.getElementById('learnVidSignerId')?.value || '').trim();
       if (!signerId || /[\u4e00-\u9fff]/.test(signerId)) {
         alert('為了隱私保護，語者代號請勿填寫真實姓名！請改填匿名代號（如 D01、D02）。');
@@ -2987,6 +3355,7 @@
           id: 'vid_' + Date.now(), dataSource, clipType,
           sentenceId: clipType === 'sentence' ? (SENTENCE_MAP[obj.id]?.id || '') : '',
           label, signerId, objectId: obj.id, ruleId: obj.ruleId,
+          ground, relation, placementLabel, groundSigned, ndhRole,
           objectFeature: obj.shapeDesc || '', classifierTag: obj.classifierTag || '',
           dhShape: obj.handshape, expectedDhShape: obj.handshape,
           observedDhShape: analysis?.observedDh || '', observedDhShapeChecked: '否',
@@ -3120,6 +3489,11 @@
         sentenceId: '',
         objectId: obj.id,
         ruleId: obj.ruleId,
+        ground: 'table',
+        relation: 'on',
+        placementLabel: 'table_on',
+        groundSigned: '',
+        ndhRole: '',
         expectedDhShape: obj.handshape,
         observedDhShape: obj.handshape,
         dhShape: obj.handshape,
@@ -3311,10 +3685,11 @@
       }
     }
 
-    // Build EXACT same 42-column Google Sheet payload as record.html & google_apps_script.gs v2.1!
+    // Build EXACT same 47-column Google Sheet payload as record.html & google_apps_script.gs v2.2!
     function buildSheetRowFromSample(s) {
       const rule = state.rules.find(r => r.id === s.ruleId);
       const obj = state.objects.find(o => o.id === s.objectId);
+      const normP = normalizeSamplePlacementFields({ ...s });
       const analysis = s.frames?.length >= 5 ? analyzeLandmarkSequence(s.frames, s.objectId) : null;
       const startMs = Math.round(s.frames?.[0]?.timestampMs || 0);
       const endMs = Math.round(s.frames?.[s.frames.length - 1]?.timestampMs || 0);
@@ -3344,6 +3719,11 @@
         sentence_id: s.sentenceId || (clipType === 'sentence' ? (SENTENCE_MAP[s.objectId]?.id || '') : ''),
         label: s.label || '',
         object_id: s.objectId || '',
+        ground: normP.ground,
+        relation: normP.relation,
+        placement_label: normP.placementLabel,
+        ground_signed: normP.groundSigned,
+        ndh_role: normP.ndhRole,
         object_feature: obj?.shapeDesc || s.objectFeature || '',
         classifier_tag: obj?.classifierTag || s.classifierTag || '',
         rule_code: clipType === 'word_handshape' ? '手形教學' : (clipType === 'word_noun' ? '單詞名詞' : (clipType === 'word_loc' ? '單詞處所' : (rule ? rule.code : '自訂'))),
@@ -3602,8 +3982,8 @@
     async function runSheetBackupAndMigrate() {
       const url = getGsEndpoint();
       if (!url) { document.getElementById('gsSyncMessage').textContent = '請先設定 Google Apps Script 網址並儲存。'; return; }
-      if (!confirm('即將執行「試算表自動備份＋42 欄研究結構升級 (v2.1)」：\n1. 先在 Google 雲端硬碟另存整份試算表備份副本（絕不刪除任何原始資料）\n2. 還原 frame_count 日期誤判並強制數字欄純數字格式\n3. 標記非放動作為待人工確認、只算「放」時段手形並新增 put_start_ms/put_end_ms\n4. 統一物件辭典／Sentences／Samples、匯出骨架 JSON 到硬碟、清空 consent_signed\n5. 匿名化 Evaluations.comment 與硬碟檔名/資料夾並鎖定 PRIVATE\n\n確認執行？')) return;
-      document.getElementById('gsSyncMessage').textContent = '🛠️ 正在備份試算表並執行非破壞性資料清理與欄位升級 (v2.1)...';
+      if (!confirm('即將執行「試算表自動備份＋47 欄研究結構升級 (v2.2)」：\n1. 先在 Google 雲端硬碟另存整份試算表備份副本（絕不刪除任何原始資料）\n2. 新增 ground / relation / placement_label / ground_signed / ndh_role 欄位（舊資料預設 table / on / table_on）\n3. 還原 frame_count 日期誤判並強制數字欄純數字格式\n4. 標記非放動作為待人工確認、只算「放」時段手形並保留 put_start_ms/put_end_ms\n5. 統一物件辭典／Sentences／Samples、匯出骨架 JSON 到硬碟、匿名化 Evaluations 與硬碟檔名並鎖定 PRIVATE\n\n確認執行？')) return;
+      document.getElementById('gsSyncMessage').textContent = '🛠️ 正在備份試算表並執行非破壞性資料清理與欄位升級 (v2.2)...';
       try {
         const res = await fetch(url, {
           method: 'POST',
@@ -3611,7 +3991,7 @@
           body: JSON.stringify({ action: 'backup_and_migrate' })
         });
         const d = await res.json();
-        if (!d.ok) throw new Error(d.error || '遷移失敗（請確認 Apps Script 已貼上最新 v2.1 並部署「新版本」）');
+        if (!d.ok) throw new Error(d.error || '遷移失敗（請確認 Apps Script 已貼上最新 v2.2 並部署「新版本」）');
         const reviewTxt = (d.manual_review_list || []).length ? `；待人工確認(${d.manual_review_list.length})：${d.manual_review_list.join('、')}` : '；無待人工確認樣本';
         document.getElementById('gsSyncMessage').innerHTML =
           `✅ 備份與升級完成！<a href="${d.backup_url}" target="_blank" style="color:var(--primary);font-weight:700;">📄 備份副本</a> · Samples <b>${d.total_samples}</b> 筆 · 可訓(是) <b>${d.use_for_training_yes}</b> 筆（待填同意書即可訓：<b>${d.ready_pending_consent_count || 0}</b> 筆）· 匯出骨架 <b>${d.exported_landmarks_files || 0}</b> 檔 · 硬碟改名 <b>${(d.renamed_drive_items || []).length}</b> 項${reviewTxt}`;
@@ -3637,7 +4017,10 @@
           const expDh = obj?.handshape || r.expected_dh_shape || r.dh_shape || '';
           const expNdh = obj?.ndhMode || r.expected_ndh_mode || r.ndh_mode || '';
           const ds = r.data_source || (String(r.sample_id || '').startsWith('demo_') ? 'demo' : 'real');
-          const smp = {
+          const ground = String(r.ground || '').trim() || 'table';
+          const relation = String(r.relation || '').trim() || 'on';
+          const placementLabel = String(r.placement_label || '').trim() || buildPlacementLabel(ground, relation);
+          const smp = normalizeSamplePlacementFields({
             id: String(r.sample_id),
             dataSource: ds,
             clipType: r.clip_type || 'sentence',
@@ -3645,6 +4028,11 @@
             label: String(r.label || '雲端語料'),
             signerId: String(r.signer_id || 'D01'),
             objectId: r.object_id || obj.id,
+            ground,
+            relation,
+            placementLabel,
+            groundSigned: String(r.ground_signed || ''),
+            ndhRole: String(r.ndh_role || ''),
             objectFeature: String(r.object_feature || obj.shapeDesc || ''),
             classifierTag: String(r.classifier_tag || obj.classifierTag || ''),
             ruleId: obj.ruleId,
@@ -3674,7 +4062,7 @@
             landmarksFileUrl: String(r.landmarks_file_url || ''),
             createdAt: String(r.created_at || ''),
             frames
-          };
+          });
           state.samples = state.samples.filter(x => x.id !== smp.id);
           state.samples.unshift(smp);
           await idbPut('samples', smp);
@@ -3715,11 +4103,13 @@
       document.getElementById('participantSyncBanner')?.classList.remove('hidden');
     }
 
-    // Export Complete 41-Column Linguistic Annotation Table (excluding raw compact_landmarks)
+    // Export Complete 47-Column Linguistic Annotation Table (excluding raw compact_landmarks, adding duration_ms)
     function exportLinguisticAnnotationCsv() {
       if (!state.samples.length) return;
       const cols = [
-        'sample_id','signer_id','data_source','clip_type','sentence_id','label','object_id','object_feature','classifier_tag','rule_code',
+        'sample_id','signer_id','data_source','clip_type','sentence_id','label','object_id',
+        'ground','relation','placement_label','ground_signed','ndh_role',
+        'object_feature','classifier_tag','rule_code',
         'expected_dh_shape','observed_dh_shape','observed_dh_shape_checked','dh_palm','dh_aperture','intended_size','expected_ndh_mode','observed_ndh_mode',
         'handedness','fps','frame_count','start_ms','end_ms','duration_ms','put_start_ms','put_end_ms','ndh_hold_pct','path_dy','brow_up_max','put_status','is_put_verified',
         'actual_order','order_type','referent_mentioned_before','review_status','use_for_training','consent_signed',
@@ -3736,7 +4126,7 @@
         }).map(esc).join(',');
       });
       triggerDownload(new Blob(['\uFEFF' + [cols.join(','), ...rows].join('\n')], { type: 'text/csv;charset=utf-8' }), 'tsl_put_linguistic_annotations.csv');
-      document.getElementById('recMessage').textContent = `📊 已匯出 ${rows.length} 筆完整研究標註表（含預期/實際手形、語序、同意書、審核與訓練資格）！`;
+      document.getElementById('recMessage').textContent = `📊 已匯出 ${rows.length} 筆完整研究標註表（含參照物、空間關係、預期/實際手形、語序、同意書與訓練資格）！`;
     }
 
     // Landmark-Driven Side-by-Side Avatar Controls (Ch8 Slide 31)
@@ -3916,7 +4306,14 @@
       }
 
       const smps = await idbGetAll('samples');
-      if (smps.length) state.samples = smps; else { await persistConfig(); await seedDemoSamples(); }
+      if (smps.length) {
+        state.samples = smps.map(normalizeSamplePlacementFields);
+      } else {
+        await persistConfig();
+        await seedDemoSamples();
+      }
+      updateRecPlacementPreview();
+      updateLearnPlacementPreview();
       setRecordSource('sim'); renderAll(); runRecLoop(); requestAnimationFrame(runAvatarLoop);
     })();
   </script>

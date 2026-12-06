@@ -719,13 +719,16 @@
       };
     }
 
-    // Build EXACT same 42-column Google Sheet payload as Admin index.html & Apps Script v2.1!
+    // Build EXACT same 47-column Google Sheet payload as Admin index.html & Apps Script v2.2!
     function buildIdenticalSheetRow(task, sampleId, frames) {
       const startMs = Math.round(frames[0]?.timestampMs || 0);
       const endMs = Math.round(frames[frames.length - 1]?.timestampMs || 0);
       const maxBrow = frames.reduce((m, f) => Math.max(m, f?.face?.browUp || 0), 0);
       const m = computePutMetrics(frames, task.clipType);
       const reviewStatus = (task.clipType === 'sentence' && m.putStatus !== '已驗證為放') ? '待人工確認' : '正常';
+      const ground = String(task.ground || 'table').trim() || 'table';
+      const relation = String(task.relation || 'on').trim() || 'on';
+      const placementLabel = String(task.placementLabel || `${ground}_${relation}`).trim();
       return {
         sample_id: sampleId,
         signer_id: app.signerId,
@@ -734,6 +737,11 @@
         sentence_id: task.sentenceId || '',
         label: task.label,
         object_id: task.objectId,
+        ground,
+        relation,
+        placement_label: placementLabel,
+        ground_signed: '',
+        ndh_role: '',
         object_feature: task.objectFeature || '',
         classifier_tag: task.classifierTag || '',
         rule_code: task.ruleCode,
