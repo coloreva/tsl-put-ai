@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>台灣手語語料錄製引導｜受試者專屬頁面</title>
+  <title>臺灣手語空間表達錄製｜受試者專屬頁面</title>
   <style>
     :root {
       --bg: #f6f3ee;
@@ -177,8 +177,8 @@
     <!-- Minimal Clean Header -->
     <div class="between">
       <div>
-        <h1>🤟 台灣手語語料錄製平台</h1>
-        <div class="muted">《台灣手語「放」共構結構研究》受試者專屬錄製頁</div>
+        <h1>🤟 臺灣手語空間表達錄製</h1>
+        <div class="muted">《臺灣手語放置事件的空間表達：物體落點與空間關係的 AI 辨識》受試者專屬錄製頁</div>
       </div>
       <div class="row" style="gap:6px;">
         <span id="connStatusBadge" class="pill">⏳ 檢查連線...</span>
@@ -192,7 +192,7 @@
     <section id="view-welcome" class="card space-y">
       <div>
         <h2>錄製前說明事項（請先閱讀）</h2>
-        <p class="muted" style="margin:4px 0 0;">感謝您協助本研究錄製台灣手語語料！全程只需約 4～6 分鐘，共 9 小題，請依畫面提示一題一題輕鬆比出即可。</p>
+        <p class="muted" style="margin:4px 0 0;">感謝您協助本研究錄製台灣手語語料！全程共 <b id="welcomeTotalCount">29</b> 小題（26 句＋3 個地點單詞），請依畫面提示一題一題輕鬆比出即可。</p>
       </div>
 
       <div class="subcard">
@@ -207,8 +207,9 @@
 
       <div class="grid-2">
         <div>
-          <label class="field-label">您的受試者匿名代號（請勿填真實姓名，例如：D02、D03）</label>
-          <input id="welcomeSignerId" type="text" value="D02" placeholder="例如：D02、D03（請用英文加數字代號）" />
+          <label class="field-label">您的受試者匿名編號（由系統自動分配）</label>
+          <input id="welcomeSignerId" type="text" value="" readonly placeholder="按下開始後自動分配編號" style="background:var(--surface-alt);color:var(--fg);font-weight:700;cursor:default;" />
+          <div id="welcomeSignerDisplay" class="muted" style="margin-top:4px;font-weight:700;">您的編號：尚未分配（按下開始後自動取得）</div>
         </div>
         <div>
           <label class="field-label">您的慣用手（主手）</label>
@@ -236,14 +237,14 @@
     </section>
 
     <!-- ===================================================== -->
-    <!-- STEP 1: GUIDED TASK RECORDER (1 TO 9)                 -->
+    <!-- STEP 1: GUIDED TASK RECORDER (DYNAMIC TOTAL)          -->
     <!-- ===================================================== -->
     <section id="view-record" class="card space-y hidden">
       <!-- Progress Header -->
       <div class="space-y-sm">
         <div class="between">
-          <span id="taskCounterPill" class="pill" style="color:var(--primary);border-color:var(--primary);">第 1 題 ／ 共 9 題</span>
-          <span id="signerInfoBadge" class="muted">受試者：D02 · 右撇子</span>
+          <span id="taskCounterPill" class="pill" style="color:var(--primary);border-color:var(--primary);">第 1 題 ／ 共 29 題</span>
+          <span id="signerInfoBadge" class="muted">受試者：— · 右撇子</span>
         </div>
         <div class="progress-track"><div id="progressFill" class="progress-fill" style="width:0%;"></div></div>
         <div id="stepDots" class="step-dots"></div>
@@ -252,6 +253,9 @@
       <!-- Big Clear Prompt Card (Non-leading! No fixed word order!) -->
       <div class="prompt-box">
         <div id="taskCategoryTag" class="muted" style="font-weight:700;">請用您平常最自然的台灣手語表達以下句意（不限語序或比法）</div>
+        <div id="taskImageWrap" class="hidden" style="margin:10px auto 6px;">
+          <img id="taskPromptImage" alt="題目提示照片" style="max-width:100%;max-height:240px;border-radius:12px;border:1px solid var(--border);object-fit:contain;" />
+        </div>
         <div id="taskSentenceText" class="prompt-sentence">蘋果放在桌子上</div>
       </div>
 
@@ -308,13 +312,16 @@
       <div style="text-align:center;padding:8px 0;">
         <div style="font-size:52px;line-height:1.1;">🎉</div>
         <h1 style="margin-top:8px;">全部錄製完成！謝謝您的合作！</h1>
-        <p id="doneSummaryText" class="muted" style="font-size:15px;margin-top:6px;">
-          您已順利完成全部 <b id="doneTotalCount">9</b> 題台灣手語語料錄製並安全回傳給研究者。
+        <div class="pill" style="margin-top:10px;font-size:14px;color:var(--primary);border-color:var(--primary);">
+          您的編號是 <b id="doneSignerCodeBanner">—</b>
+        </div>
+        <p id="doneSummaryText" class="muted" style="font-size:15px;margin-top:8px;">
+          您已順利完成全部 <b id="doneTotalCount">29</b> 題台灣手語語料錄製並安全回傳給研究者。
         </p>
         <div id="offlineBackupBox" class="subcard hidden" style="margin-top:12px;border-color:var(--warn);text-align:center;">
           <div style="color:var(--warn);font-weight:700;font-size:14px;">⚠️ 提醒：此網頁開啟時未帶入研究者的「受試者專屬連結」，資料尚未自動上傳雲端！</div>
           <div style="margin-top:8px;">
-            <button class="btn btn-primary" onclick="downloadOfflineBackupJson()">⬇️ 下載本次 9 題骨架備份檔 (.json) 傳給研究者</button>
+            <button class="btn btn-primary" onclick="downloadOfflineBackupJson()">⬇️ 下載本次 <span id="offlineTotalCount">29</span> 題骨架備份檔 (.json) 傳給研究者</button>
           </div>
         </div>
       </div>
@@ -323,7 +330,7 @@
         <div style="font-weight:700;font-size:15px;">📋 研究說明與受試者權益事項</div>
         <ul class="notice-list">
           <li><b>研究用途</b>：您提供的手語影片與關鍵點骨架資料，僅供國立中正大學《手語語言學與人工智慧專題》課程研究與模型辨識分析使用，不會公開散布或作其他商業用途。</li>
-          <li><b>隱私保護</b>：所有語料皆以代號（<b id="doneSignerCode">D02</b>）建檔管理，報告與論文呈現時均不會揭露您的真實姓名。</li>
+          <li><b>隱私保護</b>：所有語料皆以代號（<b id="doneSignerCode">—</b>）建檔管理，報告與論文呈現時均不會揭露您的真實姓名。</li>
           <li><b>退出與刪除權</b>：若您事後希望撤回或刪除任何一段影片與資料，隨時聯繫研究者並告知您的代號即可全數移除。</li>
           <li><b>再次致謝</b>：每位手語使用者的自然表達差異，都是讓手語 AI 更懂台灣手語最寶貴的基礎，由衷感謝您的幫忙！</li>
         </ul>
@@ -388,10 +395,10 @@
 
   <script>
     // =========================================================================
-    // 1. 錄製題庫設定（共 9 題：不引導固定語序，尊重台灣手語自然彈性）
-    //    ※ 欄位設計與管理員介面 index.html / Apps Script 100% 完全一致（39 欄位）
+    // 1. 錄製題庫設定（第二組語料第 1 輪：26 句＋3 個地點單詞＝29 題）
+    //    ※ 舊版 9 題保留於 RECORDING_TASKS_V1_OLD 備查（依第 0 節規則不刪除）
     // =========================================================================
-    const RECORDING_TASKS = [
+    const RECORDING_TASKS_V1_OLD = [
       {
         sentenceId: 'S01', label: '蘋果放在桌子上',
         clipType: 'sentence', objectId: 'obj_apple', ruleCode: '規則二',
@@ -448,11 +455,47 @@
       }
     ];
 
+    const RECORDING_TASKS = [
+      { sentenceId: 'P2-01', label: '蘋果放在桌子上', clipType: 'sentence', objectId: 'obj_apple', objectZh: '蘋果', strategy: '直接用名詞', spaceZh: '桌上', ground: 'table', relation: 'on', placementLabel: 'table_on', taskGroup: '訓練', ruleCode: '規則二', objectFeature: '較小圓形物', classifierTag: '', dhShape: '', dhPalm: '', ndhMode: '' },
+      { sentenceId: 'P2-02', label: '蘋果放在桌子下面（地上）', clipType: 'sentence', objectId: 'obj_apple', objectZh: '蘋果', strategy: '直接用名詞', spaceZh: '桌下', ground: 'table', relation: 'under', placementLabel: 'table_under', taskGroup: '訓練', ruleCode: '規則二', objectFeature: '較小圓形物', classifierTag: '', dhShape: '', dhPalm: '', ndhMode: '' },
+      { sentenceId: 'P2-03', label: '蘋果放在書櫃最上面那一層', clipType: 'sentence', objectId: 'obj_apple', objectZh: '蘋果', strategy: '直接用名詞', spaceZh: '書櫃最上層', ground: 'shelf', relation: 'top_level', placementLabel: 'shelf_top_level', taskGroup: '訓練', ruleCode: '規則二', objectFeature: '較小圓形物', classifierTag: '', dhShape: '', dhPalm: '', ndhMode: '' },
+      { sentenceId: 'P2-04', label: '蘋果放進書櫃中間那一層', clipType: 'sentence', objectId: 'obj_apple', objectZh: '蘋果', strategy: '直接用名詞', spaceZh: '書櫃中間層', ground: 'shelf', relation: 'in', placementLabel: 'shelf_in', taskGroup: '訓練', ruleCode: '規則二', objectFeature: '較小圓形物', classifierTag: '', dhShape: '', dhPalm: '', ndhMode: '' },
+      { sentenceId: 'P2-05', label: '蘋果放進冰箱裡面', clipType: 'sentence', objectId: 'obj_apple', objectZh: '蘋果', strategy: '直接用名詞', spaceZh: '冰箱裡', ground: 'fridge', relation: 'in', placementLabel: 'fridge_in', taskGroup: '訓練', ruleCode: '規則二', objectFeature: '較小圓形物', classifierTag: '', dhShape: '', dhPalm: '', ndhMode: '' },
+      { sentenceId: 'P2-06', label: '衣服放在桌子上', clipType: 'sentence', objectId: 'obj_clothes', objectZh: '衣服', strategy: '一般的放', spaceZh: '桌上', ground: 'table', relation: 'on', placementLabel: 'table_on', taskGroup: '訓練', ruleCode: '規則一', objectFeature: '無固定形狀', classifierTag: '', dhShape: '', dhPalm: '', ndhMode: '' },
+      { sentenceId: 'P2-07', label: '衣服放在桌子下面（地上）', clipType: 'sentence', objectId: 'obj_clothes', objectZh: '衣服', strategy: '一般的放', spaceZh: '桌下', ground: 'table', relation: 'under', placementLabel: 'table_under', taskGroup: '訓練', ruleCode: '規則一', objectFeature: '無固定形狀', classifierTag: '', dhShape: '', dhPalm: '', ndhMode: '' },
+      { sentenceId: 'P2-08', label: '衣服放在書櫃最上面那一層', clipType: 'sentence', objectId: 'obj_clothes', objectZh: '衣服', strategy: '一般的放', spaceZh: '書櫃最上層', ground: 'shelf', relation: 'top_level', placementLabel: 'shelf_top_level', taskGroup: '測試2', ruleCode: '規則一', objectFeature: '無固定形狀', classifierTag: '', dhShape: '', dhPalm: '', ndhMode: '' },
+      { sentenceId: 'P2-09', label: '衣服放進書櫃中間那一層', clipType: 'sentence', objectId: 'obj_clothes', objectZh: '衣服', strategy: '一般的放', spaceZh: '書櫃中間層', ground: 'shelf', relation: 'in', placementLabel: 'shelf_in', taskGroup: '訓練', ruleCode: '規則一', objectFeature: '無固定形狀', classifierTag: '', dhShape: '', dhPalm: '', ndhMode: '' },
+      { sentenceId: 'P2-10', label: '書放在桌子上', clipType: 'sentence', objectId: 'obj_book', objectZh: '書', strategy: '取形（整體代形詞）', spaceZh: '桌上', ground: 'table', relation: 'on', placementLabel: 'table_on', taskGroup: '訓練', ruleCode: '規則三', objectFeature: '平面 / 扁平物', classifierTag: '', dhShape: '', dhPalm: '', ndhMode: '' },
+      { sentenceId: 'P2-11', label: '書放在桌子下面（地上）', clipType: 'sentence', objectId: 'obj_book', objectZh: '書', strategy: '取形（整體代形詞）', spaceZh: '桌下', ground: 'table', relation: 'under', placementLabel: 'table_under', taskGroup: '測試2', ruleCode: '規則三', objectFeature: '平面 / 扁平物', classifierTag: '', dhShape: '', dhPalm: '', ndhMode: '' },
+      { sentenceId: 'P2-12', label: '書放在書櫃最上面那一層', clipType: 'sentence', objectId: 'obj_book', objectZh: '書', strategy: '取形（整體代形詞）', spaceZh: '書櫃最上層', ground: 'shelf', relation: 'top_level', placementLabel: 'shelf_top_level', taskGroup: '訓練', ruleCode: '規則三', objectFeature: '平面 / 扁平物', classifierTag: '', dhShape: '', dhPalm: '', ndhMode: '' },
+      { sentenceId: 'P2-13', label: '書放進書櫃中間那一層', clipType: 'sentence', objectId: 'obj_book', objectZh: '書', strategy: '取形（整體代形詞）', spaceZh: '書櫃中間層', ground: 'shelf', relation: 'in', placementLabel: 'shelf_in', taskGroup: '訓練', ruleCode: '規則三', objectFeature: '平面 / 扁平物', classifierTag: '', dhShape: '', dhPalm: '', ndhMode: '' },
+      { sentenceId: 'P2-14', label: '用手拿著杯子，放在桌子上', clipType: 'sentence', objectId: 'obj_cup', objectZh: '手持杯子', strategy: '操弄', spaceZh: '桌上', ground: 'table', relation: 'on', placementLabel: 'table_on', taskGroup: '訓練', ruleCode: '規則三', objectFeature: '圓柱形（手拿著）', classifierTag: '', dhShape: '', dhPalm: '', ndhMode: '' },
+      { sentenceId: 'P2-15', label: '用手拿著杯子，放在桌子下面（地上）', clipType: 'sentence', objectId: 'obj_cup', objectZh: '手持杯子', strategy: '操弄', spaceZh: '桌下', ground: 'table', relation: 'under', placementLabel: 'table_under', taskGroup: '訓練', ruleCode: '規則三', objectFeature: '圓柱形（手拿著）', classifierTag: '', dhShape: '', dhPalm: '', ndhMode: '' },
+      { sentenceId: 'P2-16', label: '用手拿著杯子，放在書櫃最上面那一層', clipType: 'sentence', objectId: 'obj_cup', objectZh: '手持杯子', strategy: '操弄', spaceZh: '書櫃最上層', ground: 'shelf', relation: 'top_level', placementLabel: 'shelf_top_level', taskGroup: '訓練', ruleCode: '規則三', objectFeature: '圓柱形（手拿著）', classifierTag: '', dhShape: '', dhPalm: '', ndhMode: '' },
+      { sentenceId: 'P2-17', label: '用手拿著杯子，放進書櫃中間那一層', clipType: 'sentence', objectId: 'obj_cup', objectZh: '手持杯子', strategy: '操弄', spaceZh: '書櫃中間層', ground: 'shelf', relation: 'in', placementLabel: 'shelf_in', taskGroup: '訓練', ruleCode: '規則三', objectFeature: '圓柱形（手拿著）', classifierTag: '', dhShape: '', dhPalm: '', ndhMode: '' },
+      { sentenceId: 'P2-18', label: '用手拿著杯子，放進冰箱裡面', clipType: 'sentence', objectId: 'obj_cup', objectZh: '手持杯子', strategy: '操弄', spaceZh: '冰箱裡', ground: 'fridge', relation: 'in', placementLabel: 'fridge_in', taskGroup: '測試2', ruleCode: '規則三', objectFeature: '圓柱形（手拿著）', classifierTag: '', dhShape: '', dhPalm: '', ndhMode: '' },
+      { sentenceId: 'P2-19', label: '橘子放在桌子下面（地上）', clipType: 'sentence', objectId: 'obj_orange', objectZh: '橘子', strategy: '直接用名詞', spaceZh: '桌下', ground: 'table', relation: 'under', placementLabel: 'table_under', taskGroup: '測試3', ruleCode: '規則二', objectFeature: '較小圓形物', classifierTag: '', dhShape: '', dhPalm: '', ndhMode: '' },
+      { sentenceId: 'P2-20', label: '橘子放在書櫃最上面那一層', clipType: 'sentence', objectId: 'obj_orange', objectZh: '橘子', strategy: '直接用名詞', spaceZh: '書櫃最上層', ground: 'shelf', relation: 'top_level', placementLabel: 'shelf_top_level', taskGroup: '測試3', ruleCode: '規則二', objectFeature: '較小圓形物', classifierTag: '', dhShape: '', dhPalm: '', ndhMode: '' },
+      { sentenceId: 'P2-21', label: '毛巾放在桌子下面（地上）', clipType: 'sentence', objectId: 'obj_towel', objectZh: '毛巾', strategy: '一般的放', spaceZh: '桌下', ground: 'table', relation: 'under', placementLabel: 'table_under', taskGroup: '測試3', ruleCode: '規則一', objectFeature: '無固定形狀', classifierTag: '', dhShape: '', dhPalm: '', ndhMode: '' },
+      { sentenceId: 'P2-22', label: '毛巾放在書櫃最上面那一層', clipType: 'sentence', objectId: 'obj_towel', objectZh: '毛巾', strategy: '一般的放', spaceZh: '書櫃最上層', ground: 'shelf', relation: 'top_level', placementLabel: 'shelf_top_level', taskGroup: '測試3', ruleCode: '規則一', objectFeature: '無固定形狀', classifierTag: '', dhShape: '', dhPalm: '', ndhMode: '' },
+      { sentenceId: 'P2-23', label: '報紙放在桌子下面（地上）', clipType: 'sentence', objectId: 'obj_newspaper', objectZh: '報紙', strategy: '取形（整體代形詞）', spaceZh: '桌下', ground: 'table', relation: 'under', placementLabel: 'table_under', taskGroup: '測試3', ruleCode: '規則三', objectFeature: '平面 / 薄片狀', classifierTag: '', dhShape: '', dhPalm: '', ndhMode: '' },
+      { sentenceId: 'P2-24', label: '報紙放在書櫃最上面那一層', clipType: 'sentence', objectId: 'obj_newspaper', objectZh: '報紙', strategy: '取形（整體代形詞）', spaceZh: '書櫃最上層', ground: 'shelf', relation: 'top_level', placementLabel: 'shelf_top_level', taskGroup: '測試3', ruleCode: '規則三', objectFeature: '平面 / 薄片狀', classifierTag: '', dhShape: '', dhPalm: '', ndhMode: '' },
+      { sentenceId: 'P2-25', label: '用手拿著碗，放在桌子下面（地上）', clipType: 'sentence', objectId: 'obj_bowl', objectZh: '手持碗', strategy: '操弄', spaceZh: '桌下', ground: 'table', relation: 'under', placementLabel: 'table_under', taskGroup: '測試3', ruleCode: '規則三', objectFeature: '碗形（手拿著）', classifierTag: '', dhShape: '', dhPalm: '', ndhMode: '' },
+      { sentenceId: 'P2-26', label: '用手拿著碗，放在書櫃最上面那一層', clipType: 'sentence', objectId: 'obj_bowl', objectZh: '手持碗', strategy: '操弄', spaceZh: '書櫃最上層', ground: 'shelf', relation: 'top_level', placementLabel: 'shelf_top_level', taskGroup: '測試3', ruleCode: '規則三', objectFeature: '碗形（手拿著）', classifierTag: '', dhShape: '', dhPalm: '', ndhMode: '' },
+      // 1d. 3 個地點單詞（固定排在最後第 27～29 題，不參與打亂）
+      { sentenceId: 'P2-W1', label: '桌子', clipType: 'word_loc', objectId: '', objectZh: '桌子', strategy: '', spaceZh: '單詞', ground: 'table', relation: '', placementLabel: 'table_word', taskGroup: '單詞', ruleCode: '', objectFeature: '', classifierTag: '', dhShape: '', dhPalm: '', ndhMode: '' },
+      { sentenceId: 'P2-W2', label: '書櫃', clipType: 'word_loc', objectId: '', objectZh: '書櫃', strategy: '', spaceZh: '單詞', ground: 'shelf', relation: '', placementLabel: 'shelf_word', taskGroup: '單詞', ruleCode: '', objectFeature: '', classifierTag: '', dhShape: '', dhPalm: '', ndhMode: '' },
+      { sentenceId: 'P2-W3', label: '冰箱', clipType: 'word_loc', objectId: '', objectZh: '冰箱', strategy: '', spaceZh: '單詞', ground: 'fridge', relation: '', placementLabel: 'fridge_word', taskGroup: '單詞', ruleCode: '', objectFeature: '', classifierTag: '', dhShape: '', dhPalm: '', ndhMode: '' }
+    ];
+
     const app = {
       endpoint: '',
-      signerId: 'D02',
+      signerId: '',
+      signerLockedFromUrl: false,
       handedness: 'right',
       privacyBlackBg: false,
+      tasks: RECORDING_TASKS.map(t => ({ ...t })),
+      submitCounts: {},
       taskIdx: 0,
       completed: new Set(),
       stream: null,
@@ -472,10 +515,61 @@
       localBackup: []
     };
 
+    // Deterministic per-signer shuffle (only shuffles the 26 sentences; 3 location words stay fixed at the end)
+    function hashSeed(str) {
+      let h = 2166136261 >>> 0;
+      for (let i = 0; i < str.length; i++) {
+        h ^= str.charCodeAt(i);
+        h = Math.imul(h, 16777619);
+      }
+      return h >>> 0;
+    }
+    function mulberry32(a) {
+      return function () {
+        a |= 0;
+        a = (a + 0x6D2B79F5) | 0;
+        let t = Math.imul(a ^ (a >>> 15), 1 | a);
+        t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+      };
+    }
+    function buildOrderedTasksForSigner(signerId) {
+      const sentences = RECORDING_TASKS.filter(t => t.clipType !== 'word_loc').map(t => ({ ...t }));
+      const locWords = RECORDING_TASKS.filter(t => t.clipType === 'word_loc').map(t => ({ ...t }));
+      const rng = mulberry32(hashSeed(String(signerId || 'TEST01')));
+      for (let i = sentences.length - 1; i > 0; i--) {
+        const j = Math.floor(rng() * (i + 1));
+        [sentences[i], sentences[j]] = [sentences[j], sentences[i]];
+      }
+      return [...sentences, ...locWords];
+    }
+
+    function updateWelcomeSignerUI(id, suffix = '') {
+      const inputEl = document.getElementById('welcomeSignerId');
+      const dispEl = document.getElementById('welcomeSignerDisplay');
+      if (id) {
+        if (inputEl) inputEl.value = `您的編號：${id}`;
+        if (dispEl) dispEl.textContent = `您的編號：${id}${suffix}`;
+      } else {
+        if (inputEl) inputEl.value = '';
+        if (dispEl) dispEl.textContent = suffix || '您的編號：尚未分配（按下開始後自動取得）';
+      }
+    }
+
     // =========================================================================
     // 2. READ ENCODED ENDPOINT FROM LINK (?k=...&signer=...) & CLEAN URL BAR
     // =========================================================================
     (function bootstrapEndpoint() {
+      const total = RECORDING_TASKS.length;
+      const wTotal = document.getElementById('welcomeTotalCount');
+      const dTotal = document.getElementById('doneTotalCount');
+      const oTotal = document.getElementById('offlineTotalCount');
+      if (wTotal) wTotal.textContent = String(total);
+      if (dTotal) dTotal.textContent = String(total);
+      if (oTotal) oTotal.textContent = String(total);
+      const pill = document.getElementById('taskCounterPill');
+      if (pill) pill.textContent = `第 1 題 ／ 共 ${total} 題`;
+
       const params = new URLSearchParams(window.location.search);
       let ep = params.get('api') || '';
       if (!ep && params.get('k')) {
@@ -486,8 +580,36 @@
       }
       // Priority: 1. Shareable link (?k=...) -> 2. sessionStorage -> 3. Researcher's own browser localStorage!
       app.endpoint = (sessionStorage.getItem('TSL_RECORD_EP') || localStorage.getItem('TSL_GS_ENDPOINT') || '').trim();
-      const sParam = params.get('signer');
-      if (sParam) document.getElementById('welcomeSignerId').value = sParam;
+
+      // 3b. Signer ID resolution: URL ?signer= override > saved auto ID (online) / practice ID (offline)
+      const sParam = (params.get('signer') || '').trim();
+      if (sParam) {
+        app.signerId = sParam;
+        app.signerLockedFromUrl = true;
+        sessionStorage.setItem('TSL_URL_SIGNER_ID', sParam);
+        updateWelcomeSignerUI(sParam, '（由研究者連結指定）');
+      } else if (sessionStorage.getItem('TSL_URL_SIGNER_ID')) {
+        app.signerId = sessionStorage.getItem('TSL_URL_SIGNER_ID');
+        app.signerLockedFromUrl = true;
+        updateWelcomeSignerUI(app.signerId, '（由研究者連結指定）');
+      } else if (app.endpoint) {
+        const savedAutoId = (localStorage.getItem('TSL_AUTO_SIGNER_ID') || '').trim();
+        if (savedAutoId) {
+          app.signerId = savedAutoId;
+          updateWelcomeSignerUI(savedAutoId, '（沿用本機已分配編號）');
+        } else {
+          updateWelcomeSignerUI('', '您的編號：尚未分配（按下開始後自動取得）');
+        }
+      } else {
+        const savedPracticeId = (localStorage.getItem('TSL_PRACTICE_SIGNER_ID') || '').trim();
+        if (savedPracticeId) {
+          app.signerId = savedPracticeId;
+          updateWelcomeSignerUI(savedPracticeId, '（練習模式，不佔正式編號）');
+        } else {
+          updateWelcomeSignerUI('', '您的編號：尚未分配（練習模式將使用 TEST01，不佔正式編號）');
+        }
+      }
+
       const connBadge = document.getElementById('connStatusBadge');
       if (app.endpoint) {
         if (connBadge) {
@@ -719,16 +841,18 @@
       };
     }
 
-    // Build EXACT same 47-column Google Sheet payload as Admin index.html & Apps Script v2.2!
-    function buildIdenticalSheetRow(task, sampleId, frames) {
+    // Build Google Sheet payload (adds take, task_group, task_order per section 3)
+    function buildIdenticalSheetRow(task, sampleId, frames, taskOrder = 1) {
       const startMs = Math.round(frames[0]?.timestampMs || 0);
       const endMs = Math.round(frames[frames.length - 1]?.timestampMs || 0);
       const maxBrow = frames.reduce((m, f) => Math.max(m, f?.face?.browUp || 0), 0);
       const m = computePutMetrics(frames, task.clipType);
       const reviewStatus = (task.clipType === 'sentence' && m.putStatus !== '已驗證為放') ? '待人工確認' : '正常';
       const ground = String(task.ground || 'table').trim() || 'table';
-      const relation = String(task.relation || 'on').trim() || 'on';
-      const placementLabel = String(task.placementLabel || `${ground}_${relation}`).trim();
+      const relation = task.clipType === 'word_loc'
+        ? String(task.relation || '').trim()
+        : (String(task.relation || 'on').trim() || 'on');
+      const placementLabel = String(task.placementLabel || (relation ? `${ground}_${relation}` : `${ground}_word`)).trim();
       return {
         sample_id: sampleId,
         signer_id: app.signerId,
@@ -740,6 +864,9 @@
         ground,
         relation,
         placement_label: placementLabel,
+        take: 'T1',
+        task_group: task.taskGroup || '',
+        task_order: taskOrder,
         ground_signed: '',
         ndh_role: '',
         object_feature: task.objectFeature || '',
@@ -889,20 +1016,63 @@
     }
 
     // =========================================================================
-    // 5. GUIDED SESSION WORKFLOW (WELCOME -> TASK 1..7 -> REPLAY -> SUBMIT -> DONE)
+    // 5. GUIDED SESSION WORKFLOW (WELCOME -> TASK 1..29 -> REPLAY -> SUBMIT -> DONE)
     // =========================================================================
     async function beginRecordingSession() {
-      const rawId = (document.getElementById('welcomeSignerId').value || '').trim();
-      if (!rawId || /[\u4e00-\u9fff]/.test(rawId)) {
-        alert('為了保護您的隱私，受試者代號請勿填寫真實姓名！請改填英文加數字的匿名代號（例如：D02、D03）。');
-        return;
-      }
-      app.signerId = rawId;
       app.handedness = document.getElementById('welcomeHandedness').value || 'right';
       app.privacyBlackBg = Boolean(document.getElementById('chkPrivacyBlackBg').checked);
 
       const btn = document.getElementById('btnBeginSession');
-      btn.disabled = true; btn.textContent = '⏳ 正在啟動攝影機...';
+      btn.disabled = true;
+
+      // 3b. Resolve signer ID if not already assigned (URL ?signer= > saved localStorage > Apps Script next_signer_id / practice TEST01)
+      if (!app.signerId) {
+        if (app.endpoint) {
+          btn.textContent = '⏳ 正在向系統取得您的匿名編號...';
+          try {
+            const res = await fetch(app.endpoint, {
+              method: 'POST',
+              headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+              body: JSON.stringify({ action: 'next_signer_id', handedness: app.handedness })
+            });
+            const d = await res.json();
+            const assignedId = String(d.signer_id || d.signerId || d.id || '').trim();
+            if (!d.ok || !assignedId) {
+              throw new Error(d.error || '回傳編號為空');
+            }
+            app.signerId = assignedId;
+            localStorage.setItem('TSL_AUTO_SIGNER_ID', assignedId);
+            updateWelcomeSignerUI(assignedId, '（已自動分配並記憶於本機）');
+          } catch (err) {
+            alert('無法自動取得受試者編號，請確認 Apps Script 已支援 next_signer_id 並重新部署（或於網址加上 &signer=P01 手動指定）：' + err.message);
+            btn.disabled = false;
+            btn.textContent = '🎥 我了解說明，開啟鏡頭開始第 1 題';
+            return;
+          }
+        } else {
+          const practiceId = (localStorage.getItem('TSL_PRACTICE_SIGNER_ID') || 'TEST01').trim();
+          localStorage.setItem('TSL_PRACTICE_SIGNER_ID', practiceId);
+          app.signerId = practiceId;
+          updateWelcomeSignerUI(practiceId, '（練習模式，不佔正式編號）');
+        }
+      }
+
+      if (/[\u4e00-\u9fff]/.test(app.signerId)) {
+        alert('為了保護您的隱私，受試者代號請勿填寫真實姓名！請改用英文加數字的匿名代號（例如：P01、P02）。');
+        btn.disabled = false;
+        btn.textContent = '🎥 我了解說明，開啟鏡頭開始第 1 題';
+        return;
+      }
+
+      // 2. Build deterministic per-signer task order (26 shuffled sentences + 3 fixed location words at the end)
+      app.tasks = buildOrderedTasksForSigner(app.signerId);
+      try {
+        app.submitCounts = JSON.parse(localStorage.getItem(`TSL_SUBMIT_COUNTS_${app.signerId}`) || '{}') || {};
+      } catch (e) {
+        app.submitCounts = {};
+      }
+
+      btn.textContent = '⏳ 正在啟動攝影機...';
       try {
         app.stream = await navigator.mediaDevices.getUserMedia({ video: { width: 640, height: 400 }, audio: false });
         const vid = document.getElementById('liveCamVideo');
@@ -910,7 +1080,7 @@
         await vid.play();
         document.getElementById('view-welcome').classList.add('hidden');
         document.getElementById('view-record').classList.remove('hidden');
-        document.getElementById('signerInfoBadge').textContent = `受試者：${app.signerId} · ${app.handedness === 'right' ? '右撇子' : '左撇子'}`;
+        document.getElementById('signerInfoBadge').textContent = `您的編號：${app.signerId} · ${app.handedness === 'right' ? '右撇子' : '左撇子'}`;
         loadTaskUI(0);
         runCameraLoop();
       } catch (err) {
@@ -926,15 +1096,30 @@
       app.videoBlob = null;
       if (app.replayUrl) { URL.revokeObjectURL(app.replayUrl); app.replayUrl = null; }
 
-      const task = RECORDING_TASKS[idx];
-      const total = RECORDING_TASKS.length;
+      const task = app.tasks[idx];
+      const total = app.tasks.length;
       document.getElementById('taskCounterPill').textContent = `第 ${idx + 1} 題 ／ 共 ${total} 題`;
       document.getElementById('progressFill').style.width = `${Math.round((app.completed.size / total) * 100)}%`;
-      document.getElementById('stepDots').innerHTML = RECORDING_TASKS.map((t, i) =>
-        `<span class="step-dot ${app.completed.has(i) ? 'done' : (i === idx ? 'active' : '')}">${i + 1}. ${t.label.replace('放在桌子上', '')}</span>`
-      ).join('');
+      document.getElementById('stepDots').innerHTML = app.tasks.map((t, i) => {
+        const shortText = t.objectZh && t.spaceZh ? `${t.objectZh}·${t.spaceZh}` : (t.objectZh || t.label);
+        return `<span class="step-dot ${app.completed.has(i) ? 'done' : (i === idx ? 'active' : '')}">${i + 1}. ${shortText}</span>`;
+      }).join('');
 
-      document.getElementById('taskCategoryTag').textContent = '請用您平常最自然的台灣手語表達以下句意（不限語序或比法）';
+      document.getElementById('taskCategoryTag').textContent = task.clipType === 'word_loc'
+        ? '請打出這個詞（只打一個詞，不用打句子）'
+        : '請用您平常最自然的台灣手語表達以下句意（不限語序或比法）';
+
+      // 5. Reserved image prompt slot (shows photo above text if task.imageUrl is provided)
+      const imgWrap = document.getElementById('taskImageWrap');
+      const imgEl = document.getElementById('taskPromptImage');
+      if (task.imageUrl) {
+        imgEl.src = task.imageUrl;
+        imgWrap.classList.remove('hidden');
+      } else {
+        imgEl.removeAttribute('src');
+        imgWrap.classList.add('hidden');
+      }
+
       document.getElementById('taskSentenceText').textContent = task.label;
 
       // Show live canvas, hide replay video
@@ -1090,10 +1275,22 @@
       btnSubmit.disabled = true; btnRetake.disabled = true;
       btnSubmit.textContent = app.endpoint ? '☁️ 安全送出中...' : '💾 暫存本機中...';
 
-      const task = RECORDING_TASKS[app.taskIdx];
-      const sampleId = `rec_${app.signerId}_${task.objectId}_${Date.now()}`;
-      const row = buildIdenticalSheetRow(task, sampleId, app.frames);
-      app.localBackup.push({ ...row, frames: app.frames });
+      const task = app.tasks[app.taskIdx];
+      const taskOrder = app.taskIdx + 1;
+      const sampleId = `rec_${app.signerId}_${task.sentenceId}_T1_${Date.now()}`;
+      const row = buildIdenticalSheetRow(task, sampleId, app.frames, taskOrder);
+
+      // 4. Standardized filename: {signerId}_{物體}_{空間}_T1_A[_r2].{ext}
+      const prevCnt = Number(app.submitCounts[task.sentenceId] || 0);
+      const curCnt = prevCnt + 1;
+      const safeObj = String(task.objectZh || task.label).replace(/[\\/:*?"<>|\s]+/g, '_');
+      const safeSpace = String(task.spaceZh || '').replace(/[\\/:*?"<>|\s]+/g, '_');
+      const mime = app.videoMime || app.videoBlob?.type || 'video/webm';
+      const ext = mime.includes('mp4') ? 'mp4' : 'webm';
+      const retakeSuffix = curCnt > 1 ? `_r${curCnt}` : '';
+      const videoFileName = `${app.signerId}_${safeObj}_${safeSpace}_T1_A${retakeSuffix}.${ext}`;
+
+      app.localBackup.push({ ...row, video_file_name: videoFileName, frames: app.frames });
 
       let vidOk = false;
       try {
@@ -1128,9 +1325,6 @@
           if (app.videoBlob && app.videoBlob.size > 0 && app.videoBlob.size <= 12 * 1024 * 1024) {
             setMsg('🎬 正在回傳本題影片至 Google 雲端硬碟...');
             const b64 = await blobToBase64(app.videoBlob);
-            const safeLabel = task.label.replace(/[\\/:*?"<>|\s]+/g, '_');
-            const mime = app.videoMime || app.videoBlob.type || 'video/webm';
-            const ext = mime.includes('mp4') ? 'mp4' : 'webm';
             const res2 = await fetch(app.endpoint, {
               method: 'POST',
               headers: { 'Content-Type': 'text/plain;charset=utf-8' },
@@ -1140,7 +1334,7 @@
                 signer_id: app.signerId,
                 label: task.label,
                 mime_type: mime,
-                file_name: `${app.signerId}_${safeLabel}_${Date.now()}.${ext}`,
+                file_name: videoFileName,
                 base64_data: b64
               })
             });
@@ -1151,8 +1345,11 @@
           }
         }
 
+        app.submitCounts[task.sentenceId] = curCnt;
+        try { localStorage.setItem(`TSL_SUBMIT_COUNTS_${app.signerId}`, JSON.stringify(app.submitCounts)); } catch (e) {}
+
         app.completed.add(app.taskIdx);
-        if (app.taskIdx + 1 < RECORDING_TASKS.length) {
+        if (app.taskIdx + 1 < app.tasks.length) {
           btnRetake.disabled = false;
           loadTaskUI(app.taskIdx + 1);
           if (app.endpoint) {
@@ -1176,8 +1373,13 @@
       if (app.loopId) cancelAnimationFrame(app.loopId);
       document.getElementById('view-record').classList.add('hidden');
       document.getElementById('view-done').classList.remove('hidden');
-      document.getElementById('doneTotalCount').textContent = String(RECORDING_TASKS.length);
+      const total = app.tasks.length;
+      document.getElementById('doneTotalCount').textContent = String(total);
+      const offTotal = document.getElementById('offlineTotalCount');
+      if (offTotal) offTotal.textContent = String(total);
       document.getElementById('doneSignerCode').textContent = app.signerId;
+      const doneBanner = document.getElementById('doneSignerCodeBanner');
+      if (doneBanner) doneBanner.textContent = app.signerId;
       const sumEl = document.getElementById('doneSummaryText');
       if (app.endpoint && app.uploadedRows > 0) {
         sumEl.innerHTML = `✅ 已成功上傳 <b>${app.uploadedRows}</b> 題完整骨架至研究資料庫，並備份 <b>${app.uploadedVideos}</b> 部影片（權限已設為限制存取）！`;
@@ -1214,7 +1416,7 @@
                 eval_id: 'ev_' + Date.now(),
                 evaluator_id: app.signerId,
                 role: '受試者（錄製頁回饋）',
-                sentence: `完成全部 ${RECORDING_TASKS.length} 題錄製`,
+                sentence: `完成全部 ${app.tasks.length} 題錄製`,
                 semantic_score: score,
                 form_score: score,
                 timing_score: score,

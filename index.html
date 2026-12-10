@@ -3,8 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>台灣手語「放」共構辨識與卡通生成系統（本機真實鏡頭 MediaPipe 版）</title>
-  <meta name="description" content="台灣手語「放」(PUT) 代形詞共構結構：即時雙手 MediaPipe Landmark 錄影、IndexedDB 語料資料庫、可擴充語言學規則引擎、可解釋 AI 辨識與卡通人物手語生成。" />
+  <title>臺灣手語放置事件的空間表達：物體落點與空間關係的 AI 辨識</title>
+  <meta name="description" content="臺灣手語「放」(PUT) 代形詞共構結構：即時雙手 MediaPipe Landmark 錄影、IndexedDB 語料資料庫、可擴充語言學規則引擎與可解釋 AI 辨識。" />
   <style>
     :root {
       --bg: #f6f4ef;
@@ -127,8 +127,8 @@
     <header class="header">
       <div>
         <div class="kicker">TSL Linguistics × MediaPipe × Explainable AI</div>
-        <h1>台灣手語「放」共構辨識與卡通生成系統</h1>
-        <p class="subtitle">本機實戰版：支援真實鏡頭 42 點雙手即時追蹤、錄影存檔、IndexedDB 資料庫、可擴充語言規則與卡通人物生成</p>
+        <h1>臺灣手語放置事件的空間表達：物體落點與空間關係的 AI 辨識</h1>
+        <p class="subtitle">本機實戰版：支援真實鏡頭 42 點雙手即時追蹤、錄影存檔、IndexedDB 資料庫、可擴充語言規則與可解釋 AI 辨識</p>
       </div>
       <div class="row">
         <div class="subcard row" style="padding: 6px 10px;">
@@ -144,8 +144,8 @@
       <button class="tab-btn" data-tab="record" data-active="true" onclick="switchTab('record')">1. 錄影與語料資料庫</button>
       <button class="tab-btn" data-tab="rules" data-active="false" onclick="switchTab('rules')">2. 教 AI 語言現象規則</button>
       <button class="tab-btn" data-tab="recognize" data-active="false" onclick="switchTab('recognize')">3. AI 共構句子辨識</button>
-      <button class="tab-btn" data-tab="avatar" data-active="false" onclick="switchTab('avatar')">4. 卡通人物生成手語</button>
-      <button class="tab-btn" data-tab="learn" data-active="false" onclick="switchTab('learn')">5. AI 自主學習中心</button>
+      <button id="tabBtnAvatar" class="tab-btn hidden" data-tab="avatar" data-active="false" onclick="switchTab('avatar')">4. 卡通人物生成手語</button>
+      <button id="tabBtnLearn" class="tab-btn" data-tab="learn" data-active="false" onclick="switchTab('learn')">4. AI 自主學習中心</button>
     </nav>
 
     <!-- TAB 1: RECORD & DATABASE -->
@@ -160,8 +160,8 @@
             <label style="font-size:12px;display:inline-flex;align-items:center;gap:4px;cursor:pointer;">
               <input id="chkHolisticOnly" type="checkbox" checked /> 純黑底骨架（保護隱私）
             </label>
-            <button id="srcCamBtn" class="btn btn-sm" onclick="setRecordSource('camera')">真實鏡頭 (Holistic)</button>
-            <button id="srcSimBtn" class="btn btn-sm" onclick="setRecordSource('sim')">示範模擬串流</button>
+            <button id="srcCamBtn" class="btn btn-sm btn-primary" onclick="setRecordSource('camera')">真實鏡頭 (Holistic)</button>
+            <button id="srcSimBtn" class="btn btn-sm hidden" onclick="setRecordSource('sim')">示範模擬串流</button>
           </div>
         </div>
 
@@ -181,7 +181,7 @@
           <span id="liveHolisticReadout" style="color:var(--sage);font-weight:600;">臉部＋姿勢：待命</span>
         </div>
 
-        <div id="simPickerBar" class="subcard row">
+        <div id="simPickerBar" class="subcard row hidden">
           <span class="muted" style="font-weight:600;">示範動作來源：</span>
           <select id="simActionSelect" style="width:auto;min-width:210px;"></select>
         </div>
@@ -466,7 +466,7 @@
         <div class="between">
           <div>
             <h2>物件外形 → 「放」代形詞對照辭典</h2>
-            <p class="muted" style="margin:0;">新增物件後，AI 辨識與卡通人物動畫立即自動生效</p>
+            <p class="muted" style="margin:0;">新增物件後，AI 辨識立即自動生效</p>
           </div>
           <button class="btn btn-sm" onclick="toggleNewObjectForm()">＋ 新增物件</button>
         </div>
@@ -820,7 +820,7 @@
             <div class="between">
               <b style="font-size:12px;">多人聾人跨語者實驗與混淆表（Confusion Matrix）</b>
               <div class="row">
-                <button class="btn btn-sm" onclick="generateMultiSignerDemoCorpus()">＋ 模擬示範 3 人 (demo)</button>
+                <button id="btnGenMultiSignerDemo" class="btn btn-sm hidden" onclick="generateMultiSignerDemoCorpus()">＋ 模擬示範 3 人 (demo)</button>
                 <button id="btnExportLosoCsv" class="btn btn-sm" onclick="exportLosoReport()" disabled>匯出評測與混淆表 CSV</button>
               </div>
             </div>
@@ -889,7 +889,7 @@
           <div class="between">
             <div class="row">
               <button class="btn btn-primary btn-sm" onclick="approveAiProposal(false)">✅ 同意存入知識庫</button>
-              <button class="btn btn-sm" onclick="approveAiProposal(true)">✅ 存入並看卡通示範</button>
+              <button id="btnApproveAndAvatar" class="btn btn-sm" onclick="approveAiProposal(false)">✅ 存入</button>
             </div>
             <button class="btn btn-sm" onclick="rejectAiProposal()">✕ 駁回</button>
           </div>
@@ -959,6 +959,12 @@
   </script>
 
   <script>
+    // =========================================================================
+    // FEATURE TOGGLES (6b / 6d: hide without deleting code; set true to restore)
+    // =========================================================================
+    const ENABLE_SIM_STREAM = false;
+    const ENABLE_AVATAR = false;
+
     // =========================================================================
     // REAL 3D LANDMARK GEOMETRY CLASSIFIER (HANDSHAPE + PALM ORIENTATION)
     // =========================================================================
@@ -1108,7 +1114,10 @@
       { id: 'obj_book', name: '書', shapeDesc: '平面 / 扁平物', classifierTag: '/ 手 /', semanticFocus: '表示書作為平面物放在桌上', lexicalGloss: '書本', ruleId: 'rule_3', handshape: 'Open B', palm: 'down', ndhMode: 'Open B_down', note: '平面 / 扁平物，代形詞 / 手 /，表示書作為平面物放在桌上' },
       { id: 'obj_pineapple', name: '鳳梨', shapeDesc: '較大的立體水果', classifierTag: '依大小調整', semanticFocus: '表示較大的水果體積', lexicalGloss: '鳳梨', ruleId: 'rule_3', handshape: 'Bent 5', palm: 'up', ndhMode: 'Open B_down', note: '較大的立體水果，代形詞依大小調整，表示較大的水果體積' },
       { id: 'obj_newspaper', name: '報紙', shapeDesc: '平面 / 薄片狀', classifierTag: '/ 手 /', semanticFocus: '表示報紙攤放或放置在桌上', lexicalGloss: '報紙', ruleId: 'rule_3', handshape: 'Open B', palm: 'down', ndhMode: 'Open B_down', note: '平面 / 薄片狀，代形詞 / 手 /，表示報紙攤放或放置在桌上' },
-      { id: 'obj_umbrella', name: '雨傘', shapeDesc: '長條形', classifierTag: '/ 一 /', semanticFocus: '表示長條物放在桌面上', lexicalGloss: '雨傘', ruleId: 'rule_3', handshape: '1', palm: 'up', ndhMode: 'Open B_down', note: '長條形，代形詞 / 一 /，表示長條物放在桌面上' }
+      { id: 'obj_umbrella', name: '雨傘', shapeDesc: '長條形', classifierTag: '/ 一 /', semanticFocus: '表示長條物放在桌面上', lexicalGloss: '雨傘', ruleId: 'rule_3', handshape: '1', palm: 'up', ndhMode: 'Open B_down', note: '長條形，代形詞 / 一 /，表示長條物放在桌面上' },
+      { id: 'obj_orange', name: '橘子', shapeDesc: '較小圓形物', classifierTag: '依大小調整', semanticFocus: '表示較小的圓形水果（新物體測試）', lexicalGloss: '橘子', ruleId: 'rule_2', handshape: 'Open O', palm: 'up', ndhMode: 'Open B_down', note: '較小圓形物，新物體測試（直接用名詞）' },
+      { id: 'obj_towel', name: '毛巾', shapeDesc: '無固定形狀', classifierTag: '一般放 (8-084)', semanticFocus: '無固定外形，使用一般詞彙放（新物體測試）', lexicalGloss: '毛巾＋獨立放 (8-084)', ruleId: 'rule_1', handshape: 'Open B', palm: 'up', ndhMode: 'Open B_up', note: '無固定外形，新物體測試（一般的放）' },
+      { id: 'obj_bowl', name: '碗', shapeDesc: '碗形（手拿著）', classifierTag: '操弄', semanticFocus: '手持碗的操弄放置（新物體測試）', lexicalGloss: '碗', ruleId: 'rule_3', handshape: 'C', palm: 'up', ndhMode: 'Open B_down', note: '碗形（手拿著），新物體測試（操弄）' }
     ];
 
     let state = {
@@ -1117,7 +1126,7 @@
       rules: JSON.parse(JSON.stringify(DEFAULT_RULES)),
       objects: JSON.parse(JSON.stringify(DEFAULT_OBJECTS)),
       samples: [],
-      recSource: 'sim',
+      recSource: ENABLE_SIM_STREAM ? 'sim' : 'camera',
       isRecording: false,
       recStream: null,
       mediaRecorder: null,
@@ -1270,10 +1279,9 @@
     const DEFAULT_PLACEMENT_COMBOS = [
       ['table', 'on'],
       ['table', 'under'],
-      ['shelf', 'on'],
       ['shelf', 'top_level'],
-      ['fridge', 'in'],
-      ['fridge', 'on']
+      ['shelf', 'in'],
+      ['fridge', 'in']
     ];
 
     function getGroundZh(code) {
@@ -1290,6 +1298,7 @@
       return `${g}_${r}`;
     }
     function formatPlacementZh(ground, relation) {
+      if (!relation) return `${getGroundZh(ground)}·單詞 (${String(ground || 'table')}_word)`;
       return `${getGroundZh(ground)}·${getRelationZh(relation)} (${buildPlacementLabel(ground, relation)})`;
     }
 
@@ -1297,8 +1306,13 @@
     function normalizeSamplePlacementFields(s) {
       if (!s || typeof s !== 'object') return s;
       const ground = String(s.ground || 'table').trim() || 'table';
-      const relation = String(s.relation || 'on').trim() || 'on';
-      const placementLabel = buildPlacementLabel(ground, relation);
+      const isLocWord = s.clipType === 'word_loc' || s.clip_type === 'word_loc';
+      const relation = isLocWord
+        ? String(s.relation || '').trim()
+        : (String(s.relation || 'on').trim() || 'on');
+      const placementLabel = isLocWord
+        ? (String(s.placementLabel || s.placement_label || `${ground}_word`).trim())
+        : buildPlacementLabel(ground, relation);
       const groundSigned = String(s.groundSigned ?? s.ground_signed ?? '').trim();
       const ndhRole = String(s.ndhRole ?? s.ndh_role ?? '').trim();
       s.ground = ground;
@@ -1937,10 +1951,18 @@
     // RECORDER LOOP WITH REAL MEDIAPIPE HOLISTIC (FACE 478 + POSE 33 + HANDS 42)
     let simTick = 0;
     function setRecordSource(src) {
+      if (!ENABLE_SIM_STREAM && src === 'sim') src = 'camera';
       state.recSource = src;
       document.getElementById('srcCamBtn').classList.toggle('btn-primary', src === 'camera');
-      document.getElementById('srcSimBtn').classList.toggle('btn-primary', src === 'sim');
-      document.getElementById('simPickerBar').classList.toggle('hidden', src === 'camera');
+      const simBtn = document.getElementById('srcSimBtn');
+      const simBar = document.getElementById('simPickerBar');
+      if (simBtn) {
+        simBtn.classList.toggle('hidden', !ENABLE_SIM_STREAM);
+        simBtn.classList.toggle('btn-primary', ENABLE_SIM_STREAM && src === 'sim');
+      }
+      if (simBar) {
+        simBar.classList.toggle('hidden', !ENABLE_SIM_STREAM || src === 'camera');
+      }
       if (src === 'camera') return startRealCamera();
       stopRealCamera();
       document.getElementById('recStatusText').textContent = '待命（Holistic 示範串流）';
@@ -1957,6 +1979,13 @@
         document.getElementById('recStatusText').textContent = window.realMediaPipe?.ready ? 'Holistic 553點 即時偵測中' : '鏡頭已啟動';
         return true;
       } catch (e) {
+        if (!ENABLE_SIM_STREAM) {
+          document.getElementById('recMessage').textContent = '無法啟動攝影機，請確認瀏覽器已允許使用鏡頭';
+          document.getElementById('recStatusText').textContent = '攝影機未啟動';
+          state.recSource = 'camera';
+          document.getElementById('srcCamBtn').classList.add('btn-primary');
+          return false;
+        }
         document.getElementById('recMessage').textContent = `無法啟動攝影機（${e.message}），切回示範模擬串流。`;
         state.recSource = 'sim';
         document.getElementById('srcCamBtn').classList.remove('btn-primary');
@@ -2062,7 +2091,7 @@
             document.getElementById('liveNdhReadout').textContent = ndh ? `非主手：${formatHandshapeTag(ndh.handshape)}（${ndh.occluded ? '🛡️ 交叉遮擋記憶中' : `掌心${ndh.palm === 'down' ? '朝下' : ndh.palm === 'up' ? '朝上' : '朝側'}`}）` : '非主手：未入鏡';
             document.getElementById('liveHolisticReadout').textContent = `臉部 ${faceCount} · 姿勢 ${poseCount}${faceSummary && faceSummary.browUp > 0.35 ? ' · 挑眉' : ''}`;
           }
-        } else {
+        } else if (ENABLE_SIM_STREAM && state.recSource === 'sim') {
           const objId = document.getElementById('simActionSelect').value || state.objects[0].id;
           const seq = synthesizeSequence({ objectId: objId }, 15, 2.5);
           const f = seq[Math.floor((simTick / 3) % seq.length)];
@@ -2070,6 +2099,15 @@
           document.getElementById('liveDhReadout').textContent = `主手：${formatHandshapeTag(f.dominant.handshape)}（掌心${f.dominant.palm === 'up' ? '朝上' : '朝下'}）`;
           document.getElementById('liveNdhReadout').textContent = f.nonDominant ? `非主手：${formatHandshapeTag(f.nonDominant.handshape)}（掌心${f.nonDominant.palm === 'down' ? '朝下' : '朝上'}）` : '非主手：無';
           document.getElementById('liveHolisticReadout').textContent = '臉部 1 · 姿勢 1（示範）';
+        } else {
+          ctx.fillStyle = '#0f1417';
+          ctx.fillRect(0, 0, canvas.width, canvas.height);
+          drawViewfinderCorners(ctx, canvas.width, canvas.height);
+          ctx.fillStyle = '#cbd5e1';
+          ctx.font = 'bold 15px -apple-system, BlinkMacSystemFont, "Noto Sans TC", sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText('請允許瀏覽器使用攝影機，或點擊「真實鏡頭 (Holistic)」啟動鏡頭', canvas.width / 2, canvas.height / 2);
+          ctx.textAlign = 'left';
         }
       }
       requestAnimationFrame(runRecLoop);
@@ -2079,13 +2117,15 @@
       if (state.isRecording) { stopRecording(); return; }
       if (state.recSource !== 'camera' || !state.recStream) {
         const btn = document.getElementById('btnStartRec');
-        btn.disabled = true; btn.textContent = '⏳ 自動開啟真實鏡頭中...';
-        document.getElementById('recMessage').textContent = '🎥 偵測到您目前在示範模式，已自動幫您切換並開啟「真實鏡頭」！';
+        btn.disabled = true; btn.textContent = '⏳ 正在開啟真實鏡頭...';
+        document.getElementById('recMessage').textContent = ENABLE_SIM_STREAM
+          ? '🎥 偵測到您目前在示範模式，已自動幫您切換並開啟「真實鏡頭」！'
+          : '🎥 正在開啟真實鏡頭...';
         const camOk = await setRecordSource('camera');
         btn.disabled = false;
         if (!camOk) {
           btn.textContent = '● 開始錄影與擷取';
-          document.getElementById('recMessage').textContent = '⚠️ 無法開啟真實鏡頭（請允許瀏覽器相機權限後再按一次「開始錄影與擷取」）。';
+          document.getElementById('recMessage').textContent = '無法啟動攝影機，請確認瀏覽器已允許使用鏡頭';
           return;
         }
         await new Promise(r => setTimeout(r, 300));
@@ -2669,7 +2709,8 @@
         const r = state.rules.find(x => x.id === o.ruleId);
         const clTag = o.classifierTag || `/ ${o.handshape} /`;
         const focus = o.semanticFocus || o.note || '';
-        return `<tr><td><b>${o.name}</b></td><td>${o.shapeDesc || ''}</td><td><span class="pill" style="color:var(--primary);font-weight:700;">${clTag}</span></td><td style="font-size:12px;">${focus}</td><td><span class="pill">${r?r.code:''}</span><div class="muted" style="font-size:11px;margin-top:2px;">${o.handshape} · 掌心${o.palm==='up'?'朝上':'朝下'}</div></td><td style="text-align:right;"><button class="btn btn-sm" onclick="previewObjectInAvatar('${o.name}')">卡通示範</button> <button class="btn btn-sm" onclick="deleteObject('${o.id}')">刪除</button></td></tr>`;
+        const avatarBtn = ENABLE_AVATAR ? `<button class="btn btn-sm" onclick="previewObjectInAvatar('${o.name}')">卡通示範</button> ` : '';
+        return `<tr><td><b>${o.name}</b></td><td>${o.shapeDesc || ''}</td><td><span class="pill" style="color:var(--primary);font-weight:700;">${clTag}</span></td><td style="font-size:12px;">${focus}</td><td><span class="pill">${r?r.code:''}</span><div class="muted" style="font-size:11px;margin-top:2px;">${o.handshape} · 掌心${o.palm==='up'?'朝上':'朝下'}</div></td><td style="text-align:right;">${avatarBtn}<button class="btn btn-sm" onclick="deleteObject('${o.id}')">刪除</button></td></tr>`;
       }).join('');
     }
 
@@ -2733,7 +2774,7 @@
         ]
       };
     }
-    function previewObjectInAvatar(name) { switchTab('avatar'); document.getElementById('avatarSentenceInput').value = `${name}放在桌子上`; generateAvatarSign(); }
+    function previewObjectInAvatar(name) { if (!ENABLE_AVATAR) return; switchTab('avatar'); document.getElementById('avatarSentenceInput').value = `${name}放在桌子上`; generateAvatarSign(); }
     function generateAvatarSign() { state.avatarPlan = parseSentenceToPlan(document.getElementById('avatarSentenceInput').value); state.avatarProgress = 0; state.avatarPlaying = true; renderAvatarSidePanel(); }
     function renderAvatarSidePanel() {
       const p = state.avatarPlan; if (!p) return;
@@ -2933,6 +2974,7 @@
     }
 
     function runAvatarLoop(ts) {
+      if (!ENABLE_AVATAR) return;
       if (!state.avatarLastTs) state.avatarLastTs = ts;
       const dt = (ts - state.avatarLastTs) / 1000; state.avatarLastTs = ts;
       if (state.activeTab === 'avatar') {
@@ -3525,7 +3567,7 @@
       await appendLearningLog(corrected ? `✏️ 糾錯學習：「${obj.name}」原推 ${p.handshape} → 修正為【${rule.code} / ${sh}】` : `✅ AI 自主學會：「${obj.name}放在桌子上」→【${rule.code} / ${sh}】`);
       document.getElementById('aiProposalCard').classList.add('hidden'); state.currentProposal = null;
       renderAll(); await trainSelfLearningModel();
-      if (goAvatar) previewObjectInAvatar(obj.name);
+      if (goAvatar && ENABLE_AVATAR) previewObjectInAvatar(obj.name);
     }
 
     function rejectAiProposal() { if (state.currentProposal) appendLearningLog(`✕ 駁回提案：「${state.currentProposal.noun}」`); document.getElementById('aiProposalCard').classList.add('hidden'); state.currentProposal = null; }
@@ -3553,8 +3595,9 @@
     }
 
     function switchTab(t) {
+      if (t === 'avatar' && !ENABLE_AVATAR) return;
       state.activeTab = t;
-      ['record','rules','recognize','avatar','learn'].forEach(k => document.getElementById('tab-'+k).classList.toggle('hidden', k!==t));
+      ['record','rules','recognize','avatar','learn'].forEach(k => document.getElementById('tab-'+k).classList.toggle('hidden', k!==t || (k==='avatar' && !ENABLE_AVATAR)));
       document.querySelectorAll('.tab-btn').forEach(b => b.setAttribute('data-active', String(b.dataset.tab===t)));
       if (t === 'learn') renderLearnTab();
     }
@@ -3722,6 +3765,9 @@
         ground: normP.ground,
         relation: normP.relation,
         placement_label: normP.placementLabel,
+        take: s.take || '',
+        task_group: s.taskGroup || '',
+        task_order: s.taskOrder || '',
         ground_signed: normP.groundSigned,
         ndh_role: normP.ndhRole,
         object_feature: obj?.shapeDesc || s.objectFeature || '',
@@ -4013,13 +4059,14 @@
         for (const r of (data.samples || [])) {
           const frames = unpackFramesFromSheet(r.compact_landmarks, r.handedness || 'right');
           if (!frames.length && !r.video_url) continue;
-          const obj = state.objects.find(o => o.id === r.object_id) || state.objects[0];
-          const expDh = obj?.handshape || r.expected_dh_shape || r.dh_shape || '';
-          const expNdh = obj?.ndhMode || r.expected_ndh_mode || r.ndh_mode || '';
+          const isLocWord = (r.clip_type || 'sentence') === 'word_loc';
+          const obj = state.objects.find(o => o.id === r.object_id) || (isLocWord ? null : state.objects[0]);
+          const expDh = r.expected_dh_shape || r.dh_shape || obj?.handshape || '';
+          const expNdh = r.expected_ndh_mode || r.ndh_mode || obj?.ndhMode || '';
           const ds = r.data_source || (String(r.sample_id || '').startsWith('demo_') ? 'demo' : 'real');
           const ground = String(r.ground || '').trim() || 'table';
-          const relation = String(r.relation || '').trim() || 'on';
-          const placementLabel = String(r.placement_label || '').trim() || buildPlacementLabel(ground, relation);
+          const relation = isLocWord ? String(r.relation || '').trim() : (String(r.relation || '').trim() || 'on');
+          const placementLabel = String(r.placement_label || '').trim() || (isLocWord ? `${ground}_word` : buildPlacementLabel(ground, relation));
           const smp = normalizeSamplePlacementFields({
             id: String(r.sample_id),
             dataSource: ds,
@@ -4027,19 +4074,22 @@
             sentenceId: String(r.sentence_id || (r.clip_type === 'sentence' ? (SENTENCE_MAP[r.object_id]?.id || '') : '')),
             label: String(r.label || '雲端語料'),
             signerId: String(r.signer_id || 'D01'),
-            objectId: r.object_id || obj.id,
+            objectId: isLocWord ? String(r.object_id || '') : (r.object_id || obj?.id || ''),
             ground,
             relation,
             placementLabel,
+            take: String(r.take || ''),
+            taskGroup: String(r.task_group || ''),
+            taskOrder: r.task_order ? Number(r.task_order) : '',
             groundSigned: String(r.ground_signed || ''),
             ndhRole: String(r.ndh_role || ''),
-            objectFeature: String(r.object_feature || obj.shapeDesc || ''),
-            classifierTag: String(r.classifier_tag || obj.classifierTag || ''),
-            ruleId: obj.ruleId,
+            objectFeature: String(r.object_feature || obj?.shapeDesc || ''),
+            classifierTag: String(r.classifier_tag || obj?.classifierTag || ''),
+            ruleId: obj?.ruleId || '',
             dhShape: expDh, expectedDhShape: expDh,
             observedDhShape: String(r.observed_dh_shape || ''),
             observedDhShapeChecked: String(r.observed_dh_shape_checked || '否'),
-            dhPalm: r.dh_palm || obj.palm || 'up',
+            dhPalm: r.dh_palm || obj?.palm || 'up',
             dhAperture: String(r.dh_aperture || ''),
             intendedSize: String(r.intended_size || ''),
             ndhMode: expNdh, expectedNdhMode: expNdh,
@@ -4312,9 +4362,25 @@
         await persistConfig();
         await seedDemoSamples();
       }
+      // Apply feature toggles (6b: ENABLE_SIM_STREAM, 6d: ENABLE_AVATAR)
+      document.getElementById('srcSimBtn')?.classList.toggle('hidden', !ENABLE_SIM_STREAM);
+      document.getElementById('simPickerBar')?.classList.toggle('hidden', !ENABLE_SIM_STREAM);
+      document.getElementById('btnGenMultiSignerDemo')?.classList.toggle('hidden', !ENABLE_SIM_STREAM);
+      document.getElementById('tabBtnAvatar')?.classList.toggle('hidden', !ENABLE_AVATAR);
+      const learnTabBtn = document.getElementById('tabBtnLearn');
+      if (learnTabBtn) learnTabBtn.textContent = ENABLE_AVATAR ? '5. AI 自主學習中心' : '4. AI 自主學習中心';
+      const approveAvatarBtn = document.getElementById('btnApproveAndAvatar');
+      if (approveAvatarBtn) {
+        approveAvatarBtn.textContent = ENABLE_AVATAR ? '✅ 存入並看卡通示範' : '✅ 存入';
+        approveAvatarBtn.setAttribute('onclick', `approveAiProposal(${ENABLE_AVATAR ? 'true' : 'false'})`);
+      }
+
       updateRecPlacementPreview();
       updateLearnPlacementPreview();
-      setRecordSource('sim'); renderAll(); runRecLoop(); requestAnimationFrame(runAvatarLoop);
+      setRecordSource(ENABLE_SIM_STREAM ? 'sim' : 'camera');
+      renderAll();
+      runRecLoop();
+      if (ENABLE_AVATAR) requestAnimationFrame(runAvatarLoop);
     })();
   </script>
 </body>
