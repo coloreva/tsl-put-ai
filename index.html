@@ -282,10 +282,10 @@
           <div>
             <label class="field-label">取樣 FPS & 知情同意</label>
             <select id="recFpsSelect">
-              <option value="15" selected>15 FPS（建議）</option>
+              <option value="30" selected>30 FPS（建議）</option>
+              <option value="15">15 FPS</option>
               <option value="12">12 FPS</option>
               <option value="10">10 FPS</option>
-              <option value="30">30 FPS</option>
             </select>
             <label style="display:flex;align-items:center;gap:5px;font-size:11px;margin-top:5px;cursor:pointer;">
               <input id="chkConsentSigned" type="checkbox" />
@@ -398,6 +398,10 @@
               <button class="btn btn-sm" onclick="syncUploadAllToGs()">⬆️ 上傳真實語料</button>
               <button class="btn btn-sm btn-primary" onclick="syncPullFromGs()">⬇️ 同步下載</button>
               <button class="btn btn-sm" onclick="copyShareableGsLink()" title="複製獨立乾淨的受試者錄製頁 (record.html) 專屬連結，對方看不到任何後台設定">🔒 複製受試者連結</button>
+              <label style="display:inline-flex;align-items:center;gap:4px;font-size:11px;cursor:pointer;" title="勾選後複製的連結會加上 &video=1，受試者頁將預設同時錄真人影片（受試者仍可自行改回只錄骨架）">
+                <input id="chkLinkWithVideo" type="checkbox" />
+                <span>連結預設錄真人影片</span>
+              </label>
               <button class="btn btn-sm" style="border-color:var(--warn);color:var(--warn);" onclick="runSheetBackupAndMigrate()" title="自動先在雲端硬碟備份一份副本，再補齊 39 欄研究欄位、標記 demo/duplicate/待人工確認、匿名化代號與重算放驗證（絕不刪原始資料）">🛠️ 備份並清理試算表</button>
             </div>
           </div>
@@ -932,7 +936,8 @@
           },
           runningMode: 'VIDEO',
           numFaces: 1,
-          outputFaceBlendshapes: true
+          outputFaceBlendshapes: true,
+          outputFacialTransformationMatrixes: true
         }),
         PoseLandmarker.createFromOptions(fileset, {
           baseOptions: {
@@ -1460,7 +1465,26 @@
       return issues;
     }
 
-    function analyzeLandmarkSequence(frames, contextObjectId) {
+    function inferEffectiveFps(frames, fpsHint = 15) {
+      const dts = [];
+      for (let i = 1; i < (frames || []).length; i++) {
+        const t0 = frames[i - 1]?.timestampMs, t1 = frames[i]?.timestampMs;
+        if (typeof t0 === 'number' && typeof t1 === 'number' && t1 > t0) {
+          const dt = t1 - t0;
+          if (dt >= 8 && dt <= 250) dts.push(dt);
+        }
+      }
+      if (dts.length >= 3) {
+        dts.sort((a, b) => a - b);
+        const medDt = dts[Math.floor(dts.length / 2)];
+        const inliers = dts.filter(d => d >= medDt * 0.5 && d <= medDt * 1.5);
+        const avgDt = inliers.length ? (inliers.reduce((a, b) => a + b, 0) / inliers.length) : medDt;
+        return Math.max(5, Math.min(60, 1000 / avgDt));
+      }
+      return Math.max(5, Math.min(60, Number(fpsHint) || 15));
+    }
+
+    function analyzeLandmarkSequence(frames, contextObjectId, fpsHint = null) {
       if (!frames || frames.length < 5) return { isPut: false, putStatus: '非放動作', observedDh: '', observedNdh: '非主手未偵測到', sentence: '影格過少', trace: ['影格不足'] };
       const trace = [];
       const ctxObj = state.objects.find(o => o.id === contextObjectId) || null;
@@ -1470,16 +1494,25 @@
       const rawValid = sourceFrames.filter(f => f && f.dominant);
       if (rawValid.length < 5) return { isPut: false, putStatus: '非放動作', observedDh: '', observedNdh: '非主手未偵測到', sentence: '未偵測到足夠主手影格', trace: ['主手影格不足'] };
 
-      // 0. Hand-over-Hand Occlusion Carry-Forward (非主手交叉遮擋記憶補強)
-      let lastNdh = null, lastNdhIdx = -99, occludedCount = 0;
+      // 3g. FPS normalization: reference 15 FPS -> k = effectiveFps / 15 (30 FPS => k ≈ 2)
+      const FPS_REF = 15;
+      const effectiveFps = inferEffectiveFps(rawValid, fpsHint || 15);
+      const k = Math.max(0.5, Math.min(4.0, effectiveFps / FPS_REF));
+      const stepMs = 1000 / Math.max(1, effectiveFps);
+      const getTs = (f, idx) => (typeof f.timestampMs === 'number' && !isNaN(f.timestampMs)) ? Math.round(f.timestampMs) : Math.round(idx * stepMs);
+      trace.push(`⏱️ 實際取樣率：約 ${effectiveFps.toFixed(1)} FPS（時間換算係數 k=${k.toFixed(2)}，基準 ${FPS_REF} FPS）`);
+
+      // 0. Hand-over-Hand Occlusion Carry-Forward (非主手交叉遮擋記憶補強，依 k 換算幀數)
+      let lastNdh = null, lastNdhIdx = -999, occludedCount = 0;
       const occStart = Math.floor(rawValid.length * 0.30);
+      const occMaxFrames = Math.round(18 * k);
       const valid = rawValid.map((f, i) => {
         if (f.nonDominant) {
           lastNdh = f.nonDominant;
           lastNdhIdx = i;
           return f;
         }
-        if (i >= occStart && lastNdh && (i - lastNdhIdx) <= 18) {
+        if (i >= occStart && lastNdh && (i - lastNdhIdx) <= occMaxFrames) {
           const dp = getPalmCenter(f.dominant);
           const np = getPalmCenter(lastNdh);
           if (dp && np && Math.hypot(dp.x - np.x, dp.y - np.y) < 0.30) {
@@ -1518,13 +1551,12 @@
         }
       }
 
-      const getTs = (f, idx) => (typeof f.timestampMs === 'number' && !isNaN(f.timestampMs)) ? Math.round(f.timestampMs) : Math.round(idx * 66);
-      const winStart = Math.max(0, bestIdx - 6);
-      const winEnd = Math.min(valid.length - 1, bestIdx + 5);
+      const winStart = Math.max(0, bestIdx - Math.round(6 * k));
+      const winEnd = Math.min(valid.length - 1, bestIdx + Math.round(5 * k));
       const contactWin = valid.slice(winStart, winEnd + 1);
       const ndhWin = contactWin.filter(f => f.nonDominant);
 
-      // ① NDH stability & handshape inside contact window (Item 5: explicitly separate NDH-missing vs not-PUT!)
+      // ① NDH stability & handshape inside contact window (per-frame displacement scaled by k!)
       let ndhHoldScore = 0, ndhPalm = 'none', ndhShape = '無';
       const ndhDetected = ndhWin.length >= 2;
       if (ndhDetected) {
@@ -1536,7 +1568,7 @@
         }
         steps.sort((a, b) => a - b);
         const medMv = steps[Math.floor(steps.length * 0.5)];
-        ndhHoldScore = Math.max(0, Math.min(100, Math.round((1 - medMv * 24) * 100)));
+        ndhHoldScore = Math.max(0, Math.min(100, Math.round((1 - medMv * 24 * k) * 100)));
         ndhPalm = majorityVote(ndhWin.map(f => f.nonDominant.palm), ndhWin[ndhWin.length - 1].nonDominant.palm);
         ndhShape = majorityVote(ndhWin.map(f => f.nonDominant.handshape), 'Open B');
       }
@@ -1545,23 +1577,27 @@
         ? `① 非主手（接觸視窗 #${bestIdx + 1}）：${formatHandshapeTag(ndhShape)}（掌心${ndhPalm === 'down' ? '朝下＝桌子' : ndhPalm === 'up' ? '朝上＝一般放底掌' : '朝側'}），穩定度 ${ndhHoldScore}%`
         : '① 非主手未偵測到（骨架中非主手為空，與「沒有打放」分開標記）');
 
-      // ② Item 3: PUT Action Window [putStartIdx .. putEndIdx] & PUT-only observed_dh_shape
+      // ② Item 3: PUT Action Window [putStartIdx .. putEndIdx] & PUT-only observed_dh_shape (FPS-normalized)
       const contactTs = getTs(valid[bestIdx], bestIdx);
+      const backFrames = Math.round(24 * k);
       let putStartIdx = Math.max(0, bestIdx - 1);
       let minDhY = getPalmCenter(valid[bestIdx].dominant).y;
-      for (let i = bestIdx; i >= Math.max(0, bestIdx - 24); i--) {
+      for (let i = bestIdx; i >= Math.max(0, bestIdx - backFrames); i--) {
         if (contactTs - getTs(valid[i], i) > 1200) break;
         const py = getPalmCenter(valid[i].dominant).y;
         if (py <= minDhY) { minDhY = py; putStartIdx = i; }
       }
-      let putEndIdx = Math.min(valid.length - 1, bestIdx + 2);
-      for (let i = bestIdx + 1; i < Math.min(valid.length, bestIdx + 11); i++) {
+      const fwdMin = Math.max(1, Math.round(2 * k));
+      const fwdMax = Math.round(11 * k);
+      const stepMoveThresh = 0.038 / k;
+      let putEndIdx = Math.min(valid.length - 1, bestIdx + fwdMin);
+      for (let i = bestIdx + 1; i < Math.min(valid.length, bestIdx + fwdMax); i++) {
         if (getTs(valid[i], i) - contactTs > 600) break;
         const pPrev = getPalmCenter(valid[i - 1].dominant);
         const pCur = getPalmCenter(valid[i].dominant);
-        if (Math.hypot(pCur.x - pPrev.x, pCur.y - pPrev.y) < 0.038) {
+        if (Math.hypot(pCur.x - pPrev.x, pCur.y - pPrev.y) < stepMoveThresh) {
           putEndIdx = i;
-        } else if (i > bestIdx + 2) {
+        } else if (i > bestIdx + fwdMin) {
           break;
         }
       }
@@ -1573,12 +1609,12 @@
       const spec = HANDSHAPE_SPECS[dhShape] || HANDSHAPE_SPECS['Open O'];
       trace.push(`② 「放」動作時段（${putStartMs}ms → ${putEndMs}ms，共 ${putSegment.length} 幀）主手實際手形：${formatHandshapeTag(dhShape)} (${dhShape}) · 掌心${dhPalm === 'up' ? '朝上' : dhPalm === 'down' ? '朝下' : '朝側'} · ${spec.category}`);
 
-      // ③ Peak-to-Contact downward trajectory & palm-center proximity
+      // ③ Peak-to-Contact downward trajectory & palm-center proximity (FPS-normalized hold window & threshold)
       const contactDh = getPalmCenter(valid[bestIdx].dominant);
       const contactNdh = valid[bestIdx].nonDominant ? getPalmCenter(valid[bestIdx].nonDominant) : null;
       const peakDropDy = contactDh.y - minDhY;
 
-      const holdSlice = valid.slice(Math.max(0, bestIdx - 2), Math.min(valid.length, bestIdx + 5));
+      const holdSlice = valid.slice(Math.max(0, bestIdx - Math.round(2 * k)), Math.min(valid.length, bestIdx + Math.round(5 * k)));
       let tailMove = 0;
       for (let i = 1; i < holdSlice.length; i++) {
         const p0 = getPalmCenter(holdSlice[i - 1].dominant);
@@ -1586,7 +1622,7 @@
         tailMove += Math.hypot(p1.x - p0.x, p1.y - p0.y);
       }
       const avgTailMove = tailMove / Math.max(1, holdSlice.length - 1);
-      const hasHold = avgTailMove < 0.036 * (1 + tol.contactRatio);
+      const hasHold = avgTailMove < (0.036 / k) * (1 + tol.contactRatio);
 
       const isClassifierShape = (dhShape !== 'Open B');
       let nearNdh = false, hx = 1, vy = 1;
@@ -1972,7 +2008,7 @@
     async function startRealCamera() {
       if (state.recStream) return true;
       try {
-        const stream = await navigator.mediaDevices.getUserMedia({ video: { width: 640, height: 360 }, audio: false });
+        const stream = await navigator.mediaDevices.getUserMedia({ video: { width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 30 } }, audio: false });
         state.recStream = stream;
         const vid = document.getElementById('recVideo');
         vid.srcObject = stream; await vid.play();
@@ -1996,6 +2032,69 @@
     }
     function stopRealCamera() { if (state.recStream) { state.recStream.getTracks().forEach(t => t.stop()); state.recStream = null; } }
 
+    const ADMIN_POSE_KEEP = [0, 2, 5, 7, 8, 11, 12, 13, 14, 15, 16, 23, 24];
+    function extractAdminHeadPoseAngles(matrixData, mirroredFPts) {
+      const clampV = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+      if (matrixData && matrixData.length >= 16) {
+        const r01 = matrixData[4], r11 = matrixData[5];
+        const r02 = matrixData[8], r12 = matrixData[9], r22 = matrixData[10];
+        const rad2deg = 180 / Math.PI;
+        return {
+          headPitch: r3(Math.asin(clampV(r12, -1, 1)) * rad2deg),
+          headYaw: r3(Math.atan2(-r02, r22) * rad2deg),
+          headRoll: r3(Math.atan2(-r01, r11) * rad2deg)
+        };
+      }
+      if (mirroredFPts && mirroredFPts.length > 263) {
+        const nose = mirroredFPts[1], rEye = mirroredFPts[33], lEye = mirroredFPts[263];
+        const eyeMid = { x: (rEye.x + lEye.x) / 2, y: (rEye.y + lEye.y) / 2 };
+        const eyeDist = Math.max(0.02, Math.hypot(rEye.x - lEye.x, rEye.y - lEye.y));
+        return {
+          headPitch: r3(((eyeMid.y - nose.y) / eyeDist + 0.35) * 60),
+          headYaw: r3(((nose.x - eyeMid.x) / eyeDist) * 75),
+          headRoll: r3(Math.atan2(rEye.y - lEye.y, rEye.x - lEye.x) * (180 / Math.PI))
+        };
+      }
+      return { headPitch: 0, headYaw: 0, headRoll: 0 };
+    }
+
+    function extractAdminFaceFeatures(faceRes, fPts) {
+      const cats = faceRes?.faceBlendshapes?.[0]?.categories || [];
+      const bsMap = {};
+      for (const c of cats) bsMap[c.categoryName] = Math.round((c.score || 0) * 10000) / 10000;
+      const getBS = n => bsMap[n] || 0;
+      const gazeUp = r3((getBS('eyeLookUpLeft') + getBS('eyeLookUpRight')) / 2);
+      const gazeDown = r3((getBS('eyeLookDownLeft') + getBS('eyeLookDownRight')) / 2);
+      const gazeSide = r3(((getBS('eyeLookOutRight') + getBS('eyeLookInLeft')) - (getBS('eyeLookOutLeft') + getBS('eyeLookInRight'))) / 2);
+      const eyeBlink = r3((getBS('eyeBlinkLeft') + getBS('eyeBlinkRight')) / 2);
+      const eyeWide = r3((getBS('eyeWideLeft') + getBS('eyeWideRight')) / 2);
+      const eyeSquint = r3((getBS('eyeSquintLeft') + getBS('eyeSquintRight')) / 2);
+      const browInnerUp = r3(getBS('browInnerUp'));
+      const browDown = r3((getBS('browDownLeft') + getBS('browDownRight')) / 2);
+      const browOuterUp = r3((getBS('browOuterUpLeft') + getBS('browOuterUpRight')) / 2);
+      const jawOpen = r3(getBS('jawOpen'));
+      const mouthPucker = r3(getBS('mouthPucker'));
+      const mouthFunnel = r3(getBS('mouthFunnel'));
+      const mouthSmile = r3((getBS('mouthSmileLeft') + getBS('mouthSmileRight')) / 2);
+      const mouthPress = r3((getBS('mouthPressLeft') + getBS('mouthPressRight')) / 2);
+      const mouthRoll = r3((getBS('mouthRollLower') + getBS('mouthRollUpper')) / 2);
+      const cheekPuff = r3(getBS('cheekPuff'));
+      const tongueOut = r3(getBS('tongueOut'));
+      const { headPitch, headYaw, headRoll } = extractAdminHeadPoseAngles(faceRes?.facialTransformationMatrixes?.[0]?.data || null, fPts);
+      return {
+        face: {
+          browUp: browInnerUp, mouthOpen: jawOpen,
+          gazeUp, gazeDown, gazeSide,
+          eyeBlink, eyeWide, eyeSquint,
+          browInnerUp, browDown, browOuterUp,
+          jawOpen, mouthPucker, mouthFunnel, mouthSmile, mouthPress, mouthRoll, cheekPuff, tongueOut,
+          headPitch, headYaw, headRoll
+        },
+        blendshapes: bsMap,
+        faceLandmarks: (fPts || []).map(p => [Math.round(p.x * 10000) / 10000, Math.round(p.y * 10000) / 10000, Math.round((p.z || 0) * 10000) / 10000])
+      };
+    }
+
     function runRecLoop() {
       simTick++;
       if (state.activeTab === 'record') {
@@ -2016,45 +2115,59 @@
             const faceRes = window.realMediaPipe.faceDetector ? window.realMediaPipe.faceDetector.detectForVideo(vid, nowTs) : null;
             const poseRes = window.realMediaPipe.poseDetector ? window.realMediaPipe.poseDetector.detectForVideo(vid, nowTs) : null;
 
-            let dh = null, ndh = null, poseSummary = null, faceSummary = null;
+            let dh = null, ndh = null, poseSummary = null, bodySummary = null, faceSummary = null, faceBlendshapes = null, faceLandmarks = null;
             let faceCount = 0, poseCount = 0;
 
-            // Pose (33pt)
+            // Pose (33pt + 3d-C keypoints + 3f body features)
             if (poseRes?.landmarks?.[0]) {
               poseCount = 1;
-              const pPts = poseRes.landmarks[0].map(p => ({ x: 1 - p.x, y: p.y, z: p.z }));
+              const pPts = poseRes.landmarks[0].map(p => ({ x: 1 - p.x, y: p.y, z: p.z || 0, v: p.visibility ?? 1 }));
               drawPoseSkeleton(ctx, pPts, canvas.width, canvas.height);
-              const lSh = pPts[11], rSh = pPts[12], nose = pPts[0];
+              const lSh = pPts[11], rSh = pPts[12], nose = pPts[0], lEar = pPts[7], rEar = pPts[8], lHip = pPts[23], rHip = pPts[24];
+              const shMid = { x: (lSh.x + rSh.x) / 2, y: (lSh.y + rSh.y) / 2, z: (lSh.z + rSh.z) / 2 };
+              const shWidth = Math.max(0.05, Math.hypot(lSh.x - rSh.x, lSh.y - rSh.y));
+              const keypoints = {};
+              for (const kIdx of ADMIN_POSE_KEEP) {
+                const pt = pPts[kIdx];
+                if (pt) keypoints[kIdx] = { x: Math.round(pt.x * 10000) / 10000, y: Math.round(pt.y * 10000) / 10000, z: Math.round(pt.z * 10000) / 10000, v: r3(pt.v) };
+              }
               poseSummary = {
-                nose: { x: nose.x, y: nose.y },
-                shMid: { x: (lSh.x + rSh.x) / 2, y: (lSh.y + rSh.y) / 2 },
-                shWidth: Math.hypot(lSh.x - rSh.x, lSh.y - rSh.y),
-                landmarks: pPts.slice(0, 25).map(p => ({ x: Number(p.x.toFixed(4)), y: Number(p.y.toFixed(4)) }))
+                nose: { x: nose.x, y: nose.y, z: nose.z },
+                shMid,
+                shWidth,
+                keypoints,
+                landmarks: pPts.slice(0, 25).map(p => ({ x: Number(p.x.toFixed(4)), y: Number(p.y.toFixed(4)), z: Number(p.z.toFixed(4)) }))
+              };
+              const hipsVisible = (lHip && rHip && (lHip.v ?? 0) >= 0.4 && (rHip.v ?? 0) >= 0.4);
+              bodySummary = {
+                shTilt: r3((lSh.y - rSh.y) / shWidth),
+                shRotate: r3((lSh.z - rSh.z) / shWidth),
+                shRaise: r3((((lSh.y - lEar.y) + (rSh.y - rEar.y)) / 2) / shWidth),
+                torsoLean: hipsVisible ? r3(shMid.z - ((lHip.z + rHip.z) / 2)) : null,
+                noseToShY: r3((shMid.y - nose.y) / shWidth),
+                noseToShX: r3((nose.x - shMid.x) / shWidth)
               };
             }
 
-            // Face (478pt + Blendshapes)
+            // Face (478pt + 52 Blendshapes + Head Pose Matrix)
             if (faceRes?.faceLandmarks?.[0]) {
               faceCount = 1;
-              const fPts = faceRes.faceLandmarks[0].map(p => ({ x: 1 - p.x, y: p.y, z: p.z }));
+              const fPts = faceRes.faceLandmarks[0].map(p => ({ x: 1 - p.x, y: p.y, z: p.z || 0 }));
               drawRealFaceMesh(ctx, fPts, canvas.width, canvas.height);
-              const cats = faceRes.faceBlendshapes?.[0]?.categories || [];
-              const getBS = name => cats.find(c => c.categoryName === name)?.score || 0;
-              faceSummary = {
-                browUp: Number(getBS('browInnerUp').toFixed(3)),
-                browDown: Number(((getBS('browDownLeft') + getBS('browDownRight')) / 2).toFixed(3)),
-                mouthOpen: Number(getBS('jawOpen').toFixed(3))
-              };
+              const ff = extractAdminFaceFeatures(faceRes, fPts);
+              faceSummary = ff.face;
+              faceBlendshapes = ff.blendshapes;
+              faceLandmarks = ff.faceLandmarks;
             }
 
-            // Hands (42pt) + Pose-Assisted Occlusion Carry-Forward (主副手交叉遮擋記憶)
+            // Hands (42pt with x,y,z) + Pose-Assisted Occlusion Carry-Forward
             const dhTarget = state.handedness === 'right' ? 'Right' : 'Left';
             (handRes.landmarks || []).forEach((lm, idx) => {
               const rawLabel = handRes.handedness?.[idx]?.[0]?.categoryName || 'Right';
-              const mirroredPts = lm.map(p => ({ x: 1 - p.x, y: p.y, z: p.z }));
+              const mirroredPts = lm.map(p => ({ x: 1 - p.x, y: p.y, z: p.z || 0 }));
               const palm = detectPalmOrientation(lm, rawLabel);
               const shape = classifyRealHandshape(lm);
-              const obj = { side: rawLabel, handshape: shape, palm, wrist: { x: mirroredPts[0].x, y: mirroredPts[0].y }, landmarks: mirroredPts };
+              const obj = { side: rawLabel, handshape: shape, palm, wrist: { x: mirroredPts[0].x, y: mirroredPts[0].y, z: mirroredPts[0].z }, landmarks: mirroredPts };
               if (rawLabel === dhTarget) dh = obj; else ndh = obj;
             });
             if (ndh) {
@@ -2063,7 +2176,6 @@
             } else if (dh && state.lastKnownNdh && (nowTs - (state.lastKnownNdhTs || 0)) <= 1000) {
               const dp = getPalmCenter(dh), np = getPalmCenter(state.lastKnownNdh);
               if (dp && np && Math.hypot(dp.x - np.x, dp.y - np.y) < 0.30) {
-                // Anchor gently to Pose non-dominant wrist (idx 15 for Left / 16 for Right) if close
                 const pWrist = poseSummary?.landmarks?.[state.handedness === 'right' ? 15 : 16];
                 let dx = 0, dy = 0;
                 if (pWrist && Math.hypot(pWrist.x - state.lastKnownNdh.wrist.x, pWrist.y - state.lastKnownNdh.wrist.y) < 0.14) {
@@ -2085,11 +2197,22 @@
 
             state.lastLiveFrame = {
               frameIndex: simTick, timestampMs: Math.round(nowTs), phase: 'live',
-              handedness: state.handedness, dominant: dh, nonDominant: ndh, pose: poseSummary, face: faceSummary
+              handedness: state.handedness, dominant: dh, nonDominant: ndh,
+              pose: poseSummary, body: bodySummary, face: faceSummary,
+              blendshapes: faceBlendshapes, faceLandmarks
             };
             document.getElementById('liveDhReadout').textContent = dh ? `主手：${formatHandshapeTag(dh.handshape)}（掌心${dh.palm === 'up' ? '朝上' : dh.palm === 'down' ? '朝下' : '朝側'}）` : '主手：未入鏡';
             document.getElementById('liveNdhReadout').textContent = ndh ? `非主手：${formatHandshapeTag(ndh.handshape)}（${ndh.occluded ? '🛡️ 交叉遮擋記憶中' : `掌心${ndh.palm === 'down' ? '朝下' : ndh.palm === 'up' ? '朝上' : '朝側'}`}）` : '非主手：未入鏡';
-            document.getElementById('liveHolisticReadout').textContent = `臉部 ${faceCount} · 姿勢 ${poseCount}${faceSummary && faceSummary.browUp > 0.35 ? ' · 挑眉' : ''}`;
+            // 3f: Live non-manual readout (gaze, head angles, brows, mouth, shoulder tilt)
+            if (faceSummary || bodySummary) {
+              const gDir = faceSummary ? (faceSummary.gazeUp > 0.35 ? '↑上' : (faceSummary.gazeDown > 0.35 ? '↓下' : (faceSummary.gazeSide > 0.25 ? '→右' : (faceSummary.gazeSide < -0.25 ? '←左' : '●正')))) : '—';
+              const hStr = faceSummary ? `頭P${Math.round(faceSummary.headPitch)}°/Y${Math.round(faceSummary.headYaw)}°/R${Math.round(faceSummary.headRoll)}°` : '頭—';
+              const bmStr = faceSummary ? `眉${faceSummary.browInnerUp.toFixed(2)}/皺${faceSummary.browDown.toFixed(2)} 嘴${faceSummary.jawOpen.toFixed(2)}` : '';
+              const shStr = bodySummary ? `肩斜${bodySummary.shTilt.toFixed(2)}` : '';
+              document.getElementById('liveHolisticReadout').textContent = `眼神${gDir} · ${hStr} · ${bmStr} ${shStr}`.trim();
+            } else {
+              document.getElementById('liveHolisticReadout').textContent = `臉部 ${faceCount} · 姿勢 ${poseCount}`;
+            }
           }
         } else if (ENABLE_SIM_STREAM && state.recSource === 'sim') {
           const objId = document.getElementById('simActionSelect').value || state.objects[0].id;
@@ -2306,6 +2429,8 @@
       const sourceFile = dataSource === 'real' ? 'webcam_admin' : 'simulated_demo';
       const sourceNote = dataSource === 'real' ? '管理員鏡頭錄製' : '示範模擬串流';
 
+      const measuredFps = Math.round(inferEffectiveFps(state.lastLandmarks, Number(document.getElementById('recFpsSelect').value) || 30) * 10) / 10;
+
       if (state.overwriteSampleId) {
         const idx = state.samples.findIndex(x => x.id === state.overwriteSampleId);
         if (idx !== -1) {
@@ -2320,7 +2445,7 @@
             putStatus,
             reviewStatus, consentSigned, useForTraining,
             sourceFile, sourceNote: `已重錄覆蓋 (${sourceNote})`, createdAt: nowIso,
-            handedness: state.handedness, fps: Number(document.getElementById('recFpsSelect').value) || 15,
+            handedness: state.handedness, fps: measuredFps,
             frameCount: state.lastLandmarks.length, frames: state.lastLandmarks
           };
           state.samples[idx] = updated; await idbPut('samples', updated);
@@ -2347,7 +2472,7 @@
         actualOrder: '', orderType: analysis?.detectedOrderType || '', referentMentionedBefore: '',
         reviewStatus, consentSigned, useForTraining,
         sourceFile, sourceNote, createdAt: nowIso,
-        handedness: state.handedness, fps: Number(document.getElementById('recFpsSelect').value) || 15,
+        handedness: state.handedness, fps: measuredFps,
         frameCount: state.lastLandmarks.length, frames: state.lastLandmarks
       };
       state.samples.unshift(smp); await idbPut('samples', smp);
@@ -3333,7 +3458,7 @@
         const vid = document.createElement('video');
         vid.src = url; vid.muted = true; vid.playsInline = true;
         await new Promise((res, rej) => { vid.onloadedmetadata = res; vid.onerror = rej; });
-        const dur = Math.min(6.0, Math.max(1.2, vid.duration || 2.5)), fps = 12, total = Math.round(dur * fps);
+        const dur = Math.min(6.0, Math.max(1.2, vid.duration || 2.5)), fps = 30, total = Math.round(dur * fps);
 
         // Item 2: Duplicate video upload check (same source_file + same signer_id + similar duration!)
         const dup = state.samples.find(s =>
@@ -3354,7 +3479,8 @@
         let mpTs = Math.round(performance.now()) + 5000;
 
         if (window.realMediaPipe?.ready && window.realMediaPipe.detector) {
-          let vidLastNdh = null, vidLastNdhIdx = -99;
+          let vidLastNdh = null, vidLastNdhIdx = -999;
+          const occMaxVid = Math.round(15 * (fps / 15));
           for (let i = 0; i < total; i++) {
             vid.currentTime = Math.min(dur - 0.04, i / fps);
             await new Promise(r => { vid.onseeked = r; setTimeout(r, 150); });
@@ -3363,13 +3489,13 @@
             let dh = null, ndh = null;
             (res.landmarks || []).forEach((lm, idx) => {
               const rawLabel = res.handedness?.[idx]?.[0]?.categoryName || 'Right';
-              const pts = lm.map(p => ({ x: 1 - p.x, y: p.y, z: p.z }));
-              const hand = { side: rawLabel, handshape: classifyRealHandshape(lm), palm: detectPalmOrientation(lm, rawLabel), wrist: { x: pts[0].x, y: pts[0].y }, landmarks: pts };
+              const pts = lm.map(p => ({ x: 1 - p.x, y: p.y, z: p.z || 0 }));
+              const hand = { side: rawLabel, handshape: classifyRealHandshape(lm), palm: detectPalmOrientation(lm, rawLabel), wrist: { x: pts[0].x, y: pts[0].y, z: pts[0].z }, landmarks: pts };
               if (rawLabel === dhTarget) dh = hand; else ndh = hand;
             });
             if (ndh) {
               vidLastNdh = ndh; vidLastNdhIdx = i;
-            } else if (dh && vidLastNdh && (i - vidLastNdhIdx) <= 15) {
+            } else if (dh && vidLastNdh && (i - vidLastNdhIdx) <= occMaxVid) {
               const dp = getPalmCenter(dh), np = getPalmCenter(vidLastNdh);
               if (dp && np && Math.hypot(dp.x - np.x, dp.y - np.y) < 0.30) {
                 ndh = { ...vidLastNdh, occluded: true };
@@ -3617,12 +3743,14 @@
 
     function r3(v) { return Math.round((Number(v) || 0) * 1000) / 1000; }
 
-    // Item 6: Strict UNIFORM TIME-INTERVAL sampling across ALL frames for compact_landmarks preview (full frames saved separately to Drive JSON!)
-    function packFramesForSheet(frames, maxFrames = 64) {
+    // 3c & 3g: Uniform time-interval packing with 7-element fc & FPS-aware fallback timestamps (< 50k chars)
+    function packFramesForSheet(frames, maxFrames = 128, fpsHint = 30) {
       if (!frames || !frames.length) return '[]';
       const src = frames.filter(Boolean);
       if (!src.length) return '[]';
-      const getTs = (f, idx) => (typeof f.timestampMs === 'number' && !isNaN(f.timestampMs)) ? f.timestampMs : idx * 66;
+      const safeFps = inferEffectiveFps(src, fpsHint);
+      const stepMs = 1000 / Math.max(1, safeFps);
+      const getTs = (f, idx) => (typeof f.timestampMs === 'number' && !isNaN(f.timestampMs)) ? f.timestampMs : idx * stepMs;
       const t0 = getTs(src[0], 0);
       const t1 = getTs(src[src.length - 1], src.length - 1);
       const span = Math.max(1, t1 - t0);
@@ -3653,12 +3781,22 @@
             (h.landmarks || []).slice(0, 21).flatMap(p => [r3(p.x), r3(p.y)])
           ] : null;
           const p = f.pose ? [r3(f.pose.nose?.x ?? 0.5), r3(f.pose.nose?.y ?? 0.28), r3(f.pose.shMid?.x ?? 0.5), r3(f.pose.shMid?.y ?? 0.56), r3(f.pose.shWidth ?? 0.30)] : null;
-          const fc = f.face ? [r3(f.face.browUp || 0), r3(f.face.mouthOpen || 0)] : null;
-          out.push([i, Math.round(f.timestampMs || i * 66), packHand(f.dominant), packHand(f.nonDominant), p, fc]);
+          const fc = f.face ? [
+            r3(f.face.browUp ?? f.face.browInnerUp ?? 0),
+            r3(f.face.mouthOpen ?? f.face.jawOpen ?? 0),
+            r3(f.face.gazeUp || 0),
+            r3(f.face.gazeDown || 0),
+            r3(f.face.gazeSide || 0),
+            r3(f.face.headPitch || 0),
+            r3(f.face.headYaw || 0)
+          ] : null;
+          out.push([i, Math.round(getTs(f, i)), packHand(f.dominant), packHand(f.nonDominant), p, fc]);
         }
         return JSON.stringify(out);
       };
       let str = encode(maxFrames);
+      if (str.length > 45000) str = encode(96);
+      if (str.length > 45000) str = encode(64);
       if (str.length > 45000) str = encode(44);
       if (str.length > 45000) str = encode(28);
       return str;
@@ -3689,7 +3827,18 @@
           dominant: unpackHand(row[2]),
           nonDominant: unpackHand(row[3]),
           pose: row[4] ? { nose: { x: row[4][0], y: row[4][1] }, shMid: { x: row[4][2], y: row[4][3] }, shWidth: row[4][4] } : null,
-          face: row[5] ? { browUp: row[5][0], mouthOpen: row[5][1] } : null
+          // 3c backwards compatible: old 2-element fc pads gaze/head with 0
+          face: row[5] ? {
+            browUp: Number(row[5][0] || 0),
+            mouthOpen: Number(row[5][1] || 0),
+            browInnerUp: Number(row[5][0] || 0),
+            jawOpen: Number(row[5][1] || 0),
+            gazeUp: Number(row[5][2] || 0),
+            gazeDown: Number(row[5][3] || 0),
+            gazeSide: Number(row[5][4] || 0),
+            headPitch: Number(row[5][5] || 0),
+            headYaw: Number(row[5][6] || 0)
+          } : null
         }));
       } catch (e) { return []; }
     }
@@ -3733,7 +3882,7 @@
       const rule = state.rules.find(r => r.id === s.ruleId);
       const obj = state.objects.find(o => o.id === s.objectId);
       const normP = normalizeSamplePlacementFields({ ...s });
-      const analysis = s.frames?.length >= 5 ? analyzeLandmarkSequence(s.frames, s.objectId) : null;
+      const analysis = s.frames?.length >= 5 ? analyzeLandmarkSequence(s.frames, s.objectId, s.fps) : null;
       const startMs = Math.round(s.frames?.[0]?.timestampMs || 0);
       const endMs = Math.round(s.frames?.[s.frames.length - 1]?.timestampMs || 0);
       const putStartMs = Math.round(s.putStartMs || analysis?.putStartMs || 0);
@@ -3804,7 +3953,7 @@
         created_at: /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/.test(String(s.createdAt || '')) ? s.createdAt : '',
         video_url: s.videoUrl || '',
         landmarks_file_url: s.landmarksFileUrl || '',
-        compact_landmarks: packFramesForSheet(s.frames, 64)
+        compact_landmarks: packFramesForSheet(s.frames, 128, s.fps || 30)
       };
     }
 
@@ -3834,7 +3983,7 @@
               const targetW = 480, targetH = Math.max(240, Math.round((vid.videoHeight / Math.max(1, vid.videoWidth)) * targetW) || 270);
               const cv = document.createElement('canvas'); cv.width = targetW; cv.height = targetH;
               const ctx = cv.getContext('2d');
-              const stream = cv.captureStream(15);
+              const stream = cv.captureStream(30);
               const mime = MediaRecorder.isTypeSupported('video/webm;codecs=vp8') ? 'video/webm;codecs=vp8' : 'video/webm';
               const mr = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: 450000 });
               const chunks = [];
@@ -4137,10 +4286,13 @@
       if (!url) { document.getElementById('gsSyncMessage').textContent = '請先設定 Google Apps Script 網址，才能產生受試者專屬連結！'; return; }
       const encoded = btoa(unescape(encodeURIComponent(url)));
       const recordPageUrl = new URL('record.html', base).href;
-      const shareUrl = `${recordPageUrl}?k=${encodeURIComponent(encoded)}`;
+      const withVideo = Boolean(document.getElementById('chkLinkWithVideo')?.checked);
+      const shareUrl = `${recordPageUrl}?k=${encodeURIComponent(encoded)}${withVideo ? '&video=1' : ''}`;
       if (navigator.clipboard?.writeText) {
         navigator.clipboard.writeText(shareUrl).then(() => {
-          document.getElementById('gsSyncMessage').textContent = '🔒 已複製「受試者專屬錄製頁 (record.html)」連結！對方點開只會看到乾淨的不限語序錄影頁，看不到任何管理後台或他人資料。';
+          document.getElementById('gsSyncMessage').textContent = withVideo
+            ? '🔒 已複製「受試者專屬連結（預設同時錄真人影片 &video=1）」！受試者仍可自行改回只錄骨架。'
+            : '🔒 已複製「受試者專屬錄製頁 (record.html)」連結（預設只錄骨架）！對方點開只會看到乾淨的錄影頁。';
         });
       } else {
         prompt('請複製以下受試者專屬錄製連結：', shareUrl);

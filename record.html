@@ -181,6 +181,7 @@
         <div class="muted">《臺灣手語放置事件的空間表達：物體落點與空間關係的 AI 辨識》受試者專屬錄製頁</div>
       </div>
       <div class="row" style="gap:6px;">
+        <span id="bgUploadBadge" class="pill hidden" style="color:var(--sage);border-color:var(--sage);">☁️ 已上傳 0/0</span>
         <span id="connStatusBadge" class="pill">⏳ 檢查連線...</span>
         <span id="mpReadyBadge" class="pill">⏳ 載入手部追蹤模型中...</span>
       </div>
@@ -201,7 +202,7 @@
           <li><b>入鏡範圍</b>：請讓「<b>頭臉、肩膀、雙手與手臂</b>」都清楚落在畫面中，避免手指被畫面邊緣裁切。</li>
           <li><b>自然表達</b>：請依照您平時最自然的台灣手語語序與速度表達即可，不需要刻意放慢。</li>
           <li><b>每題皆可重看重錄</b>：錄完後系統會立即重播給您確認；若不滿意可隨時重錄，確認無誤再勾選同意送出。</li>
-          <li><b>隱私與資料用途</b>：本語料僅供國立中正大學手語語言學研究與 AI 模型訓練分析使用，絕不做商業用途；您也可選擇「純黑底骨架錄影」隱藏真實臉部畫面。</li>
+          <li><b>快速存檔</b>：按送出後資料會先安全存在您的瀏覽器本機並立即進入下一題，於背景自動上傳，不需久等。</li>
         </ul>
       </div>
 
@@ -220,10 +221,137 @@
         </div>
       </div>
 
-      <label class="subcard row" style="cursor:pointer;font-size:14px;">
-        <input id="chkPrivacyBlackBg" type="checkbox" style="width:18px;height:18px;accent-color:var(--sage);" />
-        <span><b>純黑底隱私骨架模式</b>（勾選後影片僅保留臉部與雙手骨架線條，不顯示真人影像；不勾選則保留原畫面與骨架）</span>
-      </label>
+      <!-- 3d-A. 手語者背景資訊（全部選填、不問姓名、可略過） -->
+      <div class="subcard space-y-sm">
+        <div style="font-weight:700;font-size:14px;">👤 手語者背景資訊（全部選填，可略過直接開始）</div>
+        <div class="muted" style="font-size:12px;">這些資訊有助於分析臺灣手語的地區與習得背景差異，不會詢問真實姓名，不填也可以直接開始錄製。</div>
+        <div class="grid-2">
+          <div>
+            <label class="field-label">您的聽力</label>
+            <select id="bgHearing">
+              <option value="">（選填／可略過）</option>
+              <option value="聾">聾</option>
+              <option value="重聽">重聽</option>
+              <option value="聽人">聽人</option>
+              <option value="不想回答">不想回答</option>
+            </select>
+          </div>
+          <div>
+            <label class="field-label">年齡</label>
+            <select id="bgAgeGroup">
+              <option value="">（選填／可略過）</option>
+              <option value="20 以下">20 以下</option>
+              <option value="20–29">20–29</option>
+              <option value="30–39">30–39</option>
+              <option value="40–49">40–49</option>
+              <option value="50–59">50–59</option>
+              <option value="60 以上">60 以上</option>
+              <option value="不想回答">不想回答</option>
+            </select>
+          </div>
+          <div>
+            <label class="field-label">幾歲開始學台灣手語</label>
+            <select id="bgAcqAge">
+              <option value="">（選填／可略過）</option>
+              <option value="出生就會（家人用手語）">出生就會（家人用手語）</option>
+              <option value="6 歲以前">6 歲以前</option>
+              <option value="6–12 歲">6–12 歲</option>
+              <option value="13 歲以後">13 歲以後</option>
+              <option value="不想回答">不想回答</option>
+            </select>
+          </div>
+          <div>
+            <label class="field-label">家中有聾人家人嗎</label>
+            <select id="bgDeafFamily">
+              <option value="">（選填／可略過）</option>
+              <option value="有（父母）">有（父母）</option>
+              <option value="有（其他家人）">有（其他家人）</option>
+              <option value="沒有">沒有</option>
+              <option value="不想回答">不想回答</option>
+            </select>
+          </div>
+          <div>
+            <label class="field-label">是否讀過啟聰學校</label>
+            <select id="bgSchool">
+              <option value="">（選填／可略過）</option>
+              <option value="是">是</option>
+              <option value="否">否</option>
+              <option value="不想回答">不想回答</option>
+            </select>
+          </div>
+          <div>
+            <label class="field-label">主要在哪裡學手語或使用手語</label>
+            <select id="bgRegion">
+              <option value="">（選填／可略過）</option>
+              <option value="北部">北部</option>
+              <option value="中部">中部</option>
+              <option value="南部">南部</option>
+              <option value="東部">東部</option>
+              <option value="外島">外島</option>
+              <option value="不想回答">不想回答</option>
+            </select>
+          </div>
+          <div>
+            <label class="field-label">平常每天用手語嗎</label>
+            <select id="bgDailyUse">
+              <option value="">（選填／可略過）</option>
+              <option value="每天">每天</option>
+              <option value="常常">常常</option>
+              <option value="偶爾">偶爾</option>
+              <option value="不想回答">不想回答</option>
+            </select>
+          </div>
+          <div>
+            <label class="field-label">這次怎麼錄</label>
+            <select id="bgRecSetting">
+              <option value="">（選填／可略過）</option>
+              <option value="自己對著鏡頭">自己對著鏡頭</option>
+              <option value="有人在鏡頭旁邊當對方">有人在鏡頭旁邊當對方</option>
+            </select>
+          </div>
+        </div>
+      </div>
+
+      <!-- 3e. 錄影方式（預設只錄骨架，取消勾選才錄真人原始影片） -->
+      <div class="subcard space-y-sm">
+        <div style="font-weight:700;font-size:14px;">🎥 錄影方式（請選擇）</div>
+        <div style="font-size:13px;color:var(--fg);line-height:1.65;">
+          <div><b>☑ 只錄骨架（不錄真人影片）</b> ← 預設<br />只記錄您的手、臉、身體的<b>位置點和動作數字</b>，畫面上是黑底線條，<b>不會存您的真人影像</b>。存檔比較快。</div>
+          <div style="margin-top:6px;"><b>☐ 取消勾選 → 同時錄真人影片</b><br />除了骨架，也會存您的<b>真人影片（包含臉部）</b>。研究者之後可以重新看您的手語，分析更準確，對研究幫助很大。影片會在背景上傳，不用等待。</div>
+          <div class="muted" style="margin-top:6px;">兩種都可以，請依您的意願選擇。真人影片只依您下面勾選的「資料使用範圍」使用；若勾「公開資料集」，臉部會遮蔽。</div>
+        </div>
+        <label class="row" style="cursor:pointer;font-size:14px;padding:8px 10px;background:#fff;border:1px solid var(--border);border-radius:10px;">
+          <input id="chkSkeletonOnly" type="checkbox" checked onchange="updateVideoModeNotice()" style="width:18px;height:18px;accent-color:var(--sage);" />
+          <span><b>只錄骨架（不錄真人影片）</b></span>
+        </label>
+        <div id="videoFaceNotice" class="muted hidden" style="color:var(--primary);font-weight:700;font-size:12px;">
+          🎬 已選擇「同時錄真人影片（包含臉部影像）」，影片會於背景自動上傳，只依下方同意範圍使用。
+        </div>
+      </div>
+
+      <!-- 3e. 資料使用範圍同意勾選框（至少勾第一項才能開始） -->
+      <div class="subcard space-y-sm" style="border-color:var(--sage);background:#f3faf7;">
+        <div style="font-weight:700;font-size:14px;color:var(--sage);">📋 資料使用範圍（可複選，至少勾選第一項才能開始）</div>
+        <div class="muted" style="font-size:12px;">資料包含手部、身體及臉部關鍵點與表情動作數字；若未勾選「只錄骨架」，亦包含真人臉部影像。未勾選的用途不會使用您的資料。</div>
+        <div class="space-y-sm" style="font-size:14px;">
+          <label class="row" style="cursor:pointer;">
+            <input id="consentScopeResearch" class="consent-scope-chk" type="checkbox" value="research" style="width:18px;height:18px;accent-color:var(--sage);" />
+            <span><b>本研究（期末報告與後續博士研究）使用</b>（必填）</span>
+          </label>
+          <label class="row" style="cursor:pointer;">
+            <input id="consentScopeAcademic" class="consent-scope-chk" type="checkbox" value="other_academic" style="width:18px;height:18px;accent-color:var(--sage);" />
+            <span>其他手語學術研究使用</span>
+          </label>
+          <label class="row" style="cursor:pointer;">
+            <input id="consentScopeTeaching" class="consent-scope-chk" type="checkbox" value="teaching" style="width:18px;height:18px;accent-color:var(--sage);" />
+            <span>教學使用（課堂展示）</span>
+          </label>
+          <label class="row" style="cursor:pointer;">
+            <input id="consentScopePublic" class="consent-scope-chk" type="checkbox" value="public_masked" style="width:18px;height:18px;accent-color:var(--sage);" />
+            <span>公開資料集（<b>臉部會遮蔽</b>）</span>
+          </label>
+        </div>
+      </div>
 
       <div id="welcomeWarning" class="subcard hidden" style="border-color:var(--warn);font-size:13px;color:var(--warn);">
         ⚠️ 目前網址未帶入研究者的回傳連結（僅作本機練習預覽）。請確認您是使用研究者提供的「受試者專屬連結」開啟本頁。
@@ -283,13 +411,13 @@
 
       <!-- Controls B: Replay Review & Consent Submit -->
       <div id="controlsReview" class="space-y-sm hidden">
-        <div class="subcard" style="text-align:center;font-size:14px;font-weight:700;">
-          👀 上方正在重播您剛剛錄製的影片，請確認畫面與手語內容是否滿意：
+        <div id="reviewNoticeText" class="subcard" style="text-align:center;font-size:14px;font-weight:700;">
+          👀 上方正在重播您剛剛錄製的內容，請確認畫面與手語內容是否滿意：
         </div>
 
         <label class="consent-box">
           <input id="chkClipConsent" type="checkbox" onchange="updateSubmitBtnState()" />
-          <span>我已觀看重播並確認本段手語內容正確，<b>同意送出本段影片與骨架資料</b>供本學術研究使用。</span>
+          <span>我已觀看重播並確認本段手語內容正確，<b>同意送出本段手語資料</b>供本學術研究使用。</span>
         </label>
 
         <div class="row" style="justify-content:center;">
@@ -310,16 +438,19 @@
     <!-- ===================================================== -->
     <section id="view-done" class="card space-y hidden">
       <div style="text-align:center;padding:8px 0;">
-        <div style="font-size:52px;line-height:1.1;">🎉</div>
-        <h1 style="margin-top:8px;">全部錄製完成！謝謝您的合作！</h1>
+        <div id="doneEmoji" style="font-size:52px;line-height:1.1;">🎉</div>
+        <h1 id="doneTitleHeading" style="margin-top:8px;">全部錄製完成！謝謝您的合作！</h1>
         <div class="pill" style="margin-top:10px;font-size:14px;color:var(--primary);border-color:var(--primary);">
           您的編號是 <b id="doneSignerCodeBanner">—</b>
+        </div>
+        <div id="doneUploadPendingBanner" class="subcard hidden" style="margin-top:12px;border-color:var(--primary);background:#fff5f2;color:var(--primary);font-weight:700;font-size:14px;">
+          ⏳ 資料上傳中，請不要關閉視窗（剩 <span id="donePendingCount">0</span> 筆）
         </div>
         <p id="doneSummaryText" class="muted" style="font-size:15px;margin-top:8px;">
           您已順利完成全部 <b id="doneTotalCount">29</b> 題台灣手語語料錄製並安全回傳給研究者。
         </p>
         <div id="offlineBackupBox" class="subcard hidden" style="margin-top:12px;border-color:var(--warn);text-align:center;">
-          <div style="color:var(--warn);font-weight:700;font-size:14px;">⚠️ 提醒：此網頁開啟時未帶入研究者的「受試者專屬連結」，資料尚未自動上傳雲端！</div>
+          <div id="offlineBackupTitle" style="color:var(--warn);font-weight:700;font-size:14px;">⚠️ 提醒：此網頁開啟時未帶入研究者的「受試者專屬連結」，資料尚未自動上傳雲端！</div>
           <div style="margin-top:8px;">
             <button class="btn btn-primary" onclick="downloadOfflineBackupJson()">⬇️ 下載本次 <span id="offlineTotalCount">29</span> 題骨架備份檔 (.json) 傳給研究者</button>
           </div>
@@ -329,16 +460,20 @@
       <div class="subcard space-y-sm">
         <div style="font-weight:700;font-size:15px;">📋 研究說明與受試者權益事項</div>
         <ul class="notice-list">
-          <li><b>研究用途</b>：您提供的手語影片與關鍵點骨架資料，僅供國立中正大學《手語語言學與人工智慧專題》課程研究與模型辨識分析使用，不會公開散布或作其他商業用途。</li>
+          <li><b>研究用途</b>：您提供的手語資料僅依您勾選的「資料使用範圍」於國立中正大學手語語言學研究與模型分析使用，不會作商業用途。</li>
           <li><b>隱私保護</b>：所有語料皆以代號（<b id="doneSignerCode">—</b>）建檔管理，報告與論文呈現時均不會揭露您的真實姓名。</li>
-          <li><b>退出與刪除權</b>：若您事後希望撤回或刪除任何一段影片與資料，隨時聯繫研究者並告知您的代號即可全數移除。</li>
+          <li><b>退出與刪除權</b>：若您事後希望撤回或刪除任何一段資料，隨時聯繫研究者並告知您的代號即可全數移除。</li>
           <li><b>再次致謝</b>：每位手語使用者的自然表達差異，都是讓手語 AI 更懂台灣手語最寶貴的基礎，由衷感謝您的幫忙！</li>
         </ul>
       </div>
 
-      <!-- Optional 10-second usability feedback (writes to same Evaluations sheet!) -->
+      <!-- Optional feedback + 3d-D signer_comment -->
       <div class="subcard space-y-sm">
-        <div style="font-weight:700;font-size:14px;">💬 選填：給研究者的使用體驗建議（可略過）</div>
+        <div style="font-weight:700;font-size:14px;">💬 選填：題目回饋與使用體驗建議（可略過）</div>
+        <div>
+          <label class="field-label">哪一題比較難打或不確定？（選填）</label>
+          <textarea id="doneSignerComment" rows="2" placeholder="例如：書櫃中間層不知道要怎麼表示、手持碗比較難打..."></textarea>
+        </div>
         <div class="grid-2">
           <div>
             <label class="field-label">整體操作是否清楚好懂？</label>
@@ -377,7 +512,7 @@
         }),
         FaceLandmarker.createFromOptions(fileset, {
           baseOptions: { modelAssetPath: 'https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task', delegate: 'GPU' },
-          runningMode: 'VIDEO', numFaces: 1, outputFaceBlendshapes: true
+          runningMode: 'VIDEO', numFaces: 1, outputFaceBlendshapes: true, outputFacialTransformationMatrixes: true
         }),
         PoseLandmarker.createFromOptions(fileset, {
           baseOptions: { modelAssetPath: 'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task', delegate: 'GPU' },
@@ -488,12 +623,21 @@
       { sentenceId: 'P2-W3', label: '冰箱', clipType: 'word_loc', objectId: '', objectZh: '冰箱', strategy: '', spaceZh: '單詞', ground: 'fridge', relation: '', placementLabel: 'fridge_word', taskGroup: '單詞', ruleCode: '', objectFeature: '', classifierTag: '', dhShape: '', dhPalm: '', ndhMode: '' }
     ];
 
+    const APP_VERSION = 'record-v2.1-1210';
+    const MEDIAPIPE_VERSION = 'tasks-vision@0.10.14';
+    const TARGET_FPS = 30;
+    const POSE_KEEP_INDICES = [0, 2, 5, 7, 8, 11, 12, 13, 14, 15, 16, 23, 24];
+    const QUEUE_DB_NAME = 'TSL_RECORD_QUEUE_DB_V1';
+
     const app = {
       endpoint: '',
       signerId: '',
       signerLockedFromUrl: false,
       handedness: 'right',
-      privacyBlackBg: false,
+      skeletonOnly: true,
+      privacyBlackBg: true,
+      consentScope: '',
+      signerBg: {},
       tasks: RECORDING_TASKS.map(t => ({ ...t })),
       submitCounts: {},
       taskIdx: 0,
@@ -506,13 +650,26 @@
       frames: [],
       recTimer: null,
       recStartTime: 0,
+      taskShownAt: 0,
+      promptToRecMs: 0,
+      clipDurationMs: 0,
+      retakeCount: 0,
+      videoWidth: 0,
+      videoHeight: 0,
+      actualFps: TARGET_FPS,
+      recTickStats: { total: 0, dh: 0, ndh: 0, face: 0, pose: 0, shWidths: [], lumaSamples: [] },
       mediaRecorder: null,
       videoChunks: [],
       videoBlob: null,
+      videoMime: 'video/webm',
       replayUrl: null,
+      replayFrameIdx: 0,
+      replayLastTick: 0,
       uploadedRows: 0,
       uploadedVideos: 0,
-      localBackup: []
+      localBackup: [],
+      queueDb: null,
+      queueRunning: false
     };
 
     // Deterministic per-signer shuffle (only shuffles the 26 sentences; 3 location words stay fixed at the end)
@@ -556,8 +713,137 @@
       }
     }
 
+    function updateVideoModeNotice() {
+      const skelOnly = Boolean(document.getElementById('chkSkeletonOnly')?.checked);
+      app.skeletonOnly = skelOnly;
+      app.privacyBlackBg = skelOnly;
+      const notice = document.getElementById('videoFaceNotice');
+      if (notice) notice.classList.toggle('hidden', skelOnly);
+    }
+
+    function readSignerBackgroundFromUI() {
+      return {
+        signer_hearing: document.getElementById('bgHearing')?.value || '',
+        signer_age_group: document.getElementById('bgAgeGroup')?.value || '',
+        signer_acq_age: document.getElementById('bgAcqAge')?.value || '',
+        signer_deaf_family: document.getElementById('bgDeafFamily')?.value || '',
+        signer_school: document.getElementById('bgSchool')?.value || '',
+        signer_region: document.getElementById('bgRegion')?.value || '',
+        signer_daily_use: document.getElementById('bgDailyUse')?.value || '',
+        rec_setting: document.getElementById('bgRecSetting')?.value || ''
+      };
+    }
+
+    function readConsentScopeFromUI() {
+      return Array.from(document.querySelectorAll('.consent-scope-chk:checked')).map(el => el.value).join(',');
+    }
+
+    function detectDeviceType() {
+      const ua = navigator.userAgent || '';
+      const isTablet = /iPad|Tablet|PlayBook|Silk/i.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+      const isMobile = !isTablet && /Mobi|Android|iPhone|iPod/i.test(ua);
+      const kind = isTablet ? '平板' : (isMobile ? '手機' : '電腦');
+      let browser = 'Other';
+      if (/Edg\//i.test(ua)) browser = 'Edge';
+      else if (/Chrome\//i.test(ua) && !/Chromium/i.test(ua)) browser = 'Chrome';
+      else if (/Safari\//i.test(ua) && !/Chrome\//i.test(ua)) browser = 'Safari';
+      else if (/Firefox\//i.test(ua)) browser = 'Firefox';
+      return `${kind} / ${browser}`;
+    }
+
     // =========================================================================
-    // 2. READ ENCODED ENDPOINT FROM LINK (?k=...&signer=...) & CLEAN URL BAR
+    // 2. INDEXEDDB PERSISTENT QUEUE (3h: instant submit + offline resume)
+    // =========================================================================
+    function openQueueDb() {
+      return new Promise(resolve => {
+        if (!window.indexedDB) return resolve(null);
+        const req = indexedDB.open(QUEUE_DB_NAME, 1);
+        req.onupgradeneeded = e => {
+          const db = e.target.result;
+          if (!db.objectStoreNames.contains('queue')) db.createObjectStore('queue', { keyPath: 'sample_id' });
+          if (!db.objectStoreNames.contains('backups')) db.createObjectStore('backups', { keyPath: 'sample_id' });
+        };
+        req.onsuccess = e => { app.queueDb = e.target.result; resolve(app.queueDb); };
+        req.onerror = () => resolve(null);
+      });
+    }
+    function qPut(storeName, val) {
+      return new Promise(res => {
+        if (!app.queueDb) return res();
+        try {
+          const tx = app.queueDb.transaction(storeName, 'readwrite');
+          tx.objectStore(storeName).put(val);
+          tx.oncomplete = () => res();
+          tx.onerror = () => res();
+        } catch (e) { res(); }
+      });
+    }
+    function qGetAll(storeName) {
+      return new Promise(res => {
+        if (!app.queueDb) return res([]);
+        try {
+          const tx = app.queueDb.transaction(storeName, 'readonly');
+          const r = tx.objectStore(storeName).getAll();
+          r.onsuccess = () => res(r.result || []);
+          r.onerror = () => res([]);
+        } catch (e) { res([]); }
+      });
+    }
+
+    async function refreshUploadStatusUI() {
+      const badge = document.getElementById('bgUploadBadge');
+      const items = await qGetAll('queue');
+      const relevant = app.endpoint ? items.filter(it => it.endpoint) : [];
+      if (!relevant.length) {
+        if (badge) badge.classList.add('hidden');
+        updateDoneUploadGate(0, 0, 0);
+        return;
+      }
+      const total = relevant.length;
+      const done = relevant.filter(it => it.status === 'done').length;
+      const failed = relevant.filter(it => it.status === 'failed').length;
+      const pending = total - done;
+      if (badge) {
+        badge.classList.remove('hidden');
+        if (pending === 0) {
+          badge.textContent = `☁️ 已上傳 ${done}/${total}`;
+          badge.style.color = '#247a68';
+          badge.style.borderColor = '#247a68';
+        } else if (!navigator.onLine || failed > 0) {
+          badge.textContent = `⚠️ 待補傳 ${pending} 筆（已傳 ${done}/${total}）`;
+          badge.style.color = '#c97a16';
+          badge.style.borderColor = '#c97a16';
+        } else {
+          badge.textContent = `☁️ 上傳中 ${done}/${total}`;
+          badge.style.color = '#c95238';
+          badge.style.borderColor = '#c95238';
+        }
+      }
+      updateDoneUploadGate(done, total, pending);
+    }
+
+    function updateDoneUploadGate(done, total, pending) {
+      const doneView = document.getElementById('view-done');
+      if (!doneView || doneView.classList.contains('hidden')) return;
+      const banner = document.getElementById('doneUploadPendingBanner');
+      const cntEl = document.getElementById('donePendingCount');
+      const titleEl = document.getElementById('doneTitleHeading');
+      const sumEl = document.getElementById('doneSummaryText');
+      if (!app.endpoint) return;
+      if (pending > 0) {
+        if (banner) banner.classList.remove('hidden');
+        if (cntEl) cntEl.textContent = String(pending);
+        if (titleEl) titleEl.textContent = '題目已錄完，背景上傳中…';
+        if (sumEl) sumEl.innerHTML = `已完成全部 <b>${app.tasks.length}</b> 題錄製（已上傳 <b>${done}/${total}</b> 筆，請保持視窗開啟直到上傳完成）。`;
+      } else {
+        if (banner) banner.classList.add('hidden');
+        if (titleEl) titleEl.textContent = '全部完成，謝謝您！';
+        if (sumEl) sumEl.innerHTML = `✅ 已成功上傳 <b>${done}</b> 題完整骨架${app.uploadedVideos > 0 ? `與 <b>${app.uploadedVideos}</b> 部真人影片` : ''}至研究資料庫（權限已設為限制存取）！`;
+      }
+    }
+
+    // =========================================================================
+    // 2b. READ ENCODED ENDPOINT FROM LINK (?k=...&signer=...&video=1)
     // =========================================================================
     (function bootstrapEndpoint() {
       const total = RECORDING_TASKS.length;
@@ -578,10 +864,36 @@
       if (ep && ep.startsWith('https://')) {
         sessionStorage.setItem('TSL_RECORD_EP', ep);
       }
-      // Priority: 1. Shareable link (?k=...) -> 2. sessionStorage -> 3. Researcher's own browser localStorage!
       app.endpoint = (sessionStorage.getItem('TSL_RECORD_EP') || localStorage.getItem('TSL_GS_ENDPOINT') || '').trim();
 
-      // 3b. Signer ID resolution: URL ?signer= override > saved auto ID (online) / practice ID (offline)
+      // 3e. Researcher link parameter &video=1 defaults to recording raw video (unchecks skeleton-only)
+      const videoParam = params.get('video');
+      if (videoParam === '1') {
+        sessionStorage.setItem('TSL_DEFAULT_VIDEO', '1');
+      } else if (videoParam === '0') {
+        sessionStorage.setItem('TSL_DEFAULT_VIDEO', '0');
+      }
+      const chkSkel = document.getElementById('chkSkeletonOnly');
+      if (chkSkel) {
+        chkSkel.checked = sessionStorage.getItem('TSL_DEFAULT_VIDEO') !== '1';
+      }
+      updateVideoModeNotice();
+
+      // Restore saved optional background selections if present
+      try {
+        const savedBg = JSON.parse(localStorage.getItem('TSL_SIGNER_BG') || '{}') || {};
+        const map = {
+          bgHearing: 'signer_hearing', bgAgeGroup: 'signer_age_group', bgAcqAge: 'signer_acq_age',
+          bgDeafFamily: 'signer_deaf_family', bgSchool: 'signer_school', bgRegion: 'signer_region',
+          bgDailyUse: 'signer_daily_use', bgRecSetting: 'rec_setting'
+        };
+        Object.entries(map).forEach(([elId, key]) => {
+          const el = document.getElementById(elId);
+          if (el && savedBg[key]) el.value = savedBg[key];
+        });
+      } catch (e) {}
+
+      // 3b. Signer ID resolution
       const sParam = (params.get('signer') || '').trim();
       if (sParam) {
         app.signerId = sParam;
@@ -628,13 +940,28 @@
       if (window.location.search && window.history?.replaceState) {
         window.history.replaceState({}, '', window.location.pathname);
       }
+
+      // Open IndexedDB queue and resume any unfinished uploads from previous session
+      openQueueDb().then(async () => {
+        await refreshUploadStatusUI();
+        if (app.endpoint && navigator.onLine) processUploadQueue(true);
+      });
+      window.addEventListener('online', () => {
+        if (app.endpoint) processUploadQueue(true);
+      });
+      window.addEventListener('offline', () => {
+        refreshUploadStatusUI();
+      });
     })();
 
     // =========================================================================
-    // 3. IDENTICAL GEOMETRY, PUT VERIFICATION & UNIFORM PACKING AS ADMIN index.html
+    // 3. GEOMETRY, NON-MANUAL FEATURES (3c/3f), FPS-SCALED PUT VERIFICATION (3g)
     // =========================================================================
     function dist3(a, b) { return Math.hypot(a.x - b.x, a.y - b.y, (a.z || 0) - (b.z || 0)); }
+    function r1(v) { return Math.round((Number(v) || 0) * 10) / 10; }
     function r3(v) { return Math.round((Number(v) || 0) * 1000) / 1000; }
+    function r4(v) { return Math.round((Number(v) || 0) * 10000) / 10000; }
+    function clamp(v, lo, hi) { return Math.max(lo, Math.min(hi, v)); }
     function formatIsoTime(d = new Date()) {
       const pad = n => String(n).padStart(2, '0');
       return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
@@ -681,12 +1008,159 @@
       return best ? best[0] : fallback;
     }
 
-    // Item 6: Strict UNIFORM TIME-INTERVAL sampling across ALL frames for compact_landmarks preview (full frames uploaded separately to Drive JSON!)
-    function packFramesForSheet(frames, maxFrames = 64) {
+    // 3c & 3f: Head pose angles (degrees): headPitch (抬頭+/低頭-), headYaw (轉向手語者自己的右+), headRoll (向右肩歪頭+)
+    function extractHeadPoseAngles(matrixData, mirroredFPts) {
+      if (matrixData && matrixData.length >= 16) {
+        // MediaPipe 4x4 column-major matrix: col0=[0..2], col1=[4..6], col2=[8..10]
+        const r01 = matrixData[4], r11 = matrixData[5];
+        const r02 = matrixData[8], r12 = matrixData[9], r22 = matrixData[10];
+        const rad2deg = 180 / Math.PI;
+        const headPitch = r3(Math.asin(clamp(r12, -1, 1)) * rad2deg);
+        const headYaw = r3(Math.atan2(-r02, r22) * rad2deg);
+        const headRoll = r3(Math.atan2(-r01, r11) * rad2deg);
+        return { headPitch, headYaw, headRoll };
+      }
+      if (mirroredFPts && mirroredFPts.length > 263) {
+        // Fallback approximation from mirrored face landmarks (+x = signer's own right, +y = down)
+        const nose = mirroredFPts[1];
+        const rEye = mirroredFPts[33];  // signer's right eye
+        const lEye = mirroredFPts[263]; // signer's left eye
+        const eyeMid = { x: (rEye.x + lEye.x) / 2, y: (rEye.y + lEye.y) / 2 };
+        const eyeDist = Math.max(0.02, Math.hypot(rEye.x - lEye.x, rEye.y - lEye.y));
+        const headPitch = r3(((eyeMid.y - nose.y) / eyeDist + 0.35) * 60);
+        const headYaw = r3(((nose.x - eyeMid.x) / eyeDist) * 75);
+        const headRoll = r3(Math.atan2(rEye.y - lEye.y, rEye.x - lEye.x) * (180 / Math.PI));
+        return { headPitch, headYaw, headRoll };
+      }
+      return { headPitch: 0, headYaw: 0, headRoll: 0 };
+    }
+
+    // 3c, 3e, 3f: Full non-manual facial features + all 52 blendshapes + 478 landmarks
+    function extractFaceFeatures(fRes, mirroredFPts) {
+      const cats = fRes?.faceBlendshapes?.[0]?.categories || [];
+      const bsMap = {};
+      for (const c of cats) bsMap[c.categoryName] = r4(c.score || 0);
+      const getBS = n => bsMap[n] || 0;
+
+      // Anatomical eye gaze (signer's own right = positive, own left = negative)
+      const gazeUp = r3((getBS('eyeLookUpLeft') + getBS('eyeLookUpRight')) / 2);
+      const gazeDown = r3((getBS('eyeLookDownLeft') + getBS('eyeLookDownRight')) / 2);
+      const lookRight = (getBS('eyeLookOutRight') + getBS('eyeLookInLeft')) / 2;
+      const lookLeft = (getBS('eyeLookOutLeft') + getBS('eyeLookInRight')) / 2;
+      const gazeSide = r3(lookRight - lookLeft);
+
+      const eyeBlink = r3((getBS('eyeBlinkLeft') + getBS('eyeBlinkRight')) / 2);
+      const eyeWide = r3((getBS('eyeWideLeft') + getBS('eyeWideRight')) / 2);
+      const eyeSquint = r3((getBS('eyeSquintLeft') + getBS('eyeSquintRight')) / 2);
+
+      const browInnerUp = r3(getBS('browInnerUp'));
+      const browDown = r3((getBS('browDownLeft') + getBS('browDownRight')) / 2);
+      const browOuterUp = r3((getBS('browOuterUpLeft') + getBS('browOuterUpRight')) / 2);
+
+      const jawOpen = r3(getBS('jawOpen'));
+      const mouthPucker = r3(getBS('mouthPucker'));
+      const mouthFunnel = r3(getBS('mouthFunnel'));
+      const mouthSmile = r3((getBS('mouthSmileLeft') + getBS('mouthSmileRight')) / 2);
+      const mouthPress = r3((getBS('mouthPressLeft') + getBS('mouthPressRight')) / 2);
+      const mouthRoll = r3((getBS('mouthRollLower') + getBS('mouthRollUpper')) / 2);
+      const cheekPuff = r3(getBS('cheekPuff'));
+      const tongueOut = r3(getBS('tongueOut'));
+
+      const matData = fRes?.facialTransformationMatrixes?.[0]?.data || null;
+      const { headPitch, headYaw, headRoll } = extractHeadPoseAngles(matData, mirroredFPts);
+
+      const face = {
+        browUp: browInnerUp,     // legacy alias
+        mouthOpen: jawOpen,      // legacy alias
+        gazeUp, gazeDown, gazeSide,
+        eyeBlink, eyeWide, eyeSquint,
+        browInnerUp, browDown, browOuterUp,
+        jawOpen, mouthPucker, mouthFunnel, mouthSmile, mouthPress, mouthRoll, cheekPuff, tongueOut,
+        headPitch, headYaw, headRoll
+      };
+      const faceLandmarks = (mirroredFPts || []).map(p => [r4(p.x), r4(p.y), r4(p.z || 0)]);
+      return { face, blendshapes: bsMap, faceLandmarks };
+    }
+
+    // 3d-C & 3f: Pose keypoints (elbows/wrists/hips/eyes/ears) + structured body metrics
+    function extractBodyAndPose(rawPoseLm) {
+      if (!rawPoseLm || rawPoseLm.length < 25) return { pose: null, body: null, pPts: null };
+      const pPts = rawPoseLm.map(p => ({ x: 1 - p.x, y: p.y, z: p.z || 0, v: p.visibility ?? 1 }));
+      const nose = pPts[0], lEar = pPts[7], rEar = pPts[8];
+      const lSh = pPts[11], rSh = pPts[12], lHip = pPts[23], rHip = pPts[24];
+      const shMid = { x: (lSh.x + rSh.x) / 2, y: (lSh.y + rSh.y) / 2, z: (lSh.z + rSh.z) / 2 };
+      const shWidth = Math.max(0.05, Math.hypot(lSh.x - rSh.x, lSh.y - rSh.y));
+
+      const keypoints = {};
+      for (const idx of POSE_KEEP_INDICES) {
+        const pt = pPts[idx];
+        if (pt) keypoints[idx] = { x: r4(pt.x), y: r4(pt.y), z: r4(pt.z), v: r3(pt.v) };
+      }
+
+      // 3f body features (all normalized by shWidth):
+      // shTilt: right shoulder higher => rSh.y < lSh.y => lSh.y - rSh.y > 0 (右肩高為+)
+      const shTilt = r3((lSh.y - rSh.y) / shWidth);
+      const shRotate = r3((lSh.z - rSh.z) / shWidth);
+      const shRaise = r3((((lSh.y - lEar.y) + (rSh.y - rEar.y)) / 2) / shWidth);
+      const hipsVisible = (lHip && rHip && (lHip.v ?? 0) >= 0.4 && (rHip.v ?? 0) >= 0.4);
+      const torsoLean = hipsVisible ? r3(shMid.z - ((lHip.z + rHip.z) / 2)) : null;
+      const noseToShY = r3((shMid.y - nose.y) / shWidth);
+      const noseToShX = r3((nose.x - shMid.x) / shWidth);
+
+      const pose = {
+        nose: { x: r4(nose.x), y: r4(nose.y), z: r4(nose.z) },
+        shMid: { x: r4(shMid.x), y: r4(shMid.y), z: r4(shMid.z) },
+        shWidth: r4(shWidth),
+        keypoints
+      };
+      const body = { shTilt, shRotate, shRaise, torsoLean, noseToShY, noseToShX };
+      return { pose, body, pPts };
+    }
+
+    let lumaCanvas = null;
+    function sampleFrameBrightness(vid) {
+      try {
+        if (!lumaCanvas) { lumaCanvas = document.createElement('canvas'); lumaCanvas.width = 32; lumaCanvas.height = 20; }
+        const lctx = lumaCanvas.getContext('2d', { willReadFrequently: true });
+        lctx.drawImage(vid, 0, 0, 32, 20);
+        const d = lctx.getImageData(0, 0, 32, 20).data;
+        let sum = 0, cnt = 0;
+        for (let i = 0; i < d.length; i += 4) {
+          sum += 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
+          cnt++;
+        }
+        return cnt ? sum / cnt : 0;
+      } catch (e) { return 0; }
+    }
+
+    // Infer actual effective FPS from frame timestamps (falls back to fpsHint or TARGET_FPS)
+    function inferEffectiveFps(frames, fpsHint = TARGET_FPS) {
+      const dts = [];
+      for (let i = 1; i < (frames || []).length; i++) {
+        const t0 = frames[i - 1]?.timestampMs, t1 = frames[i]?.timestampMs;
+        if (typeof t0 === 'number' && typeof t1 === 'number' && t1 > t0) {
+          const dt = t1 - t0;
+          if (dt >= 8 && dt <= 250) dts.push(dt);
+        }
+      }
+      if (dts.length >= 3) {
+        dts.sort((a, b) => a - b);
+        const medDt = dts[Math.floor(dts.length / 2)];
+        const inliers = dts.filter(d => d >= medDt * 0.5 && d <= medDt * 1.5);
+        const avgDt = inliers.length ? (inliers.reduce((a, b) => a + b, 0) / inliers.length) : medDt;
+        return clamp(1000 / avgDt, 5, 60);
+      }
+      return clamp(Number(fpsHint) || TARGET_FPS, 5, 60);
+    }
+
+    // 3c & 3g: Uniform time-interval packing with 7-element fc & FPS-aware fallback timestamps (strictly < 50k chars)
+    function packFramesForSheet(frames, maxFrames = 128, fpsHint = TARGET_FPS) {
       if (!frames || !frames.length) return '[]';
       const src = frames.filter(Boolean);
       if (!src.length) return '[]';
-      const getTs = (f, idx) => (typeof f.timestampMs === 'number' && !isNaN(f.timestampMs)) ? f.timestampMs : idx * 66;
+      const safeFps = inferEffectiveFps(src, fpsHint);
+      const stepMs = 1000 / Math.max(1, safeFps);
+      const getTs = (f, idx) => (typeof f.timestampMs === 'number' && !isNaN(f.timestampMs)) ? f.timestampMs : idx * stepMs;
       const t0 = getTs(src[0], 0);
       const t1 = getTs(src[src.length - 1], src.length - 1);
       const span = Math.max(1, t1 - t0);
@@ -717,19 +1191,30 @@
             (h.landmarks || []).slice(0, 21).flatMap(p => [r3(p.x), r3(p.y)])
           ] : null;
           const p = f.pose ? [r3(f.pose.nose?.x ?? 0.5), r3(f.pose.nose?.y ?? 0.28), r3(f.pose.shMid?.x ?? 0.5), r3(f.pose.shMid?.y ?? 0.56), r3(f.pose.shWidth ?? 0.30)] : null;
-          const fc = f.face ? [r3(f.face.browUp || 0), r3(f.face.mouthOpen || 0)] : null;
-          out.push([i, Math.round(f.timestampMs || i * 66), packHand(f.dominant), packHand(f.nonDominant), p, fc]);
+          // 3c: 7-element fc = [browUp, mouthOpen, gazeUp, gazeDown, gazeSide, headPitch, headYaw]
+          const fc = f.face ? [
+            r3(f.face.browUp ?? f.face.browInnerUp ?? 0),
+            r3(f.face.mouthOpen ?? f.face.jawOpen ?? 0),
+            r3(f.face.gazeUp || 0),
+            r3(f.face.gazeDown || 0),
+            r3(f.face.gazeSide || 0),
+            r3(f.face.headPitch || 0),
+            r3(f.face.headYaw || 0)
+          ] : null;
+          out.push([i, Math.round(getTs(f, i)), packHand(f.dominant), packHand(f.nonDominant), p, fc]);
         }
         return JSON.stringify(out);
       };
       let str = encode(maxFrames);
+      if (str.length > 45000) str = encode(96);
+      if (str.length > 45000) str = encode(64);
       if (str.length > 45000) str = encode(44);
       if (str.length > 45000) str = encode(28);
       return str;
     }
 
-    // Item 3 & 5: PUT-segment-only observed_dh_shape + put_start_ms / put_end_ms (NEVER marks TRUE when ndh_hold_pct < 50!)
-    function computePutMetrics(frames, clipType) {
+    // 3g: FPS-scaled PUT metrics (reference 15 FPS -> k = effectiveFps / 15)
+    function computePutMetrics(frames, clipType, fpsHint = TARGET_FPS) {
       if (clipType !== 'sentence') {
         return { observedDh: '', observedNdh: '', ndhHoldPct: 0, pathDy: 0, putStartMs: 0, putEndMs: 0, putStatus: '不適用（單詞/手形）', isPutVerified: false };
       }
@@ -737,14 +1222,21 @@
       if (rawValid.length < 5) {
         return { observedDh: '', observedNdh: '非主手未偵測到', ndhHoldPct: 0, pathDy: 0, putStartMs: 0, putEndMs: 0, putStatus: '非主手未偵測到', isPutVerified: false };
       }
-      let lastNdh = null, lastNdhIdx = -99;
+      const FPS_REF = 15;
+      const effectiveFps = inferEffectiveFps(rawValid, fpsHint);
+      const k = clamp(effectiveFps / FPS_REF, 0.5, 4.0);
+      const stepMs = 1000 / Math.max(1, effectiveFps);
+      const getTs = (f, idx) => (typeof f.timestampMs === 'number' && !isNaN(f.timestampMs)) ? Math.round(f.timestampMs) : Math.round(idx * stepMs);
+
+      let lastNdh = null, lastNdhIdx = -999;
       const occStart = Math.floor(rawValid.length * 0.30);
+      const occMaxFrames = Math.round(15 * k);
       const valid = rawValid.map((f, i) => {
         if (f.nonDominant && getPalmCenter(f.nonDominant)) {
           lastNdh = f.nonDominant; lastNdhIdx = i;
           return f;
         }
-        if (i >= occStart && lastNdh && (i - lastNdhIdx) <= 15) {
+        if (i >= occStart && lastNdh && (i - lastNdhIdx) <= occMaxFrames) {
           const dp = getPalmCenter(f.dominant), np = getPalmCenter(lastNdh);
           if (dp && np && Math.hypot(dp.x - np.x, dp.y - np.y) < 0.30) {
             return { ...f, nonDominant: lastNdh };
@@ -752,13 +1244,14 @@
         }
         return f;
       });
-      const getTs = (f, idx) => (typeof f.timestampMs === 'number' && !isNaN(f.timestampMs)) ? Math.round(f.timestampMs) : Math.round(idx * 66);
+
       const ndhAll = valid.filter(f => f.nonDominant);
       if (ndhAll.length < 2) {
         let bestDrop = 0, dropStart = 0, dropEnd = valid.length - 1;
+        const dropSpan = Math.round(18 * k);
         for (let i = 0; i < valid.length; i++) {
           const y0 = getPalmCenter(valid[i].dominant)?.y ?? 0;
-          for (let j = i + 1; j < Math.min(valid.length, i + 18); j++) {
+          for (let j = i + 1; j < Math.min(valid.length, i + dropSpan); j++) {
             const dy = (getPalmCenter(valid[j].dominant)?.y ?? 0) - y0;
             if (dy > bestDrop) { bestDrop = dy; dropStart = i; dropEnd = j; }
           }
@@ -772,6 +1265,7 @@
           isPutVerified: false
         };
       }
+
       let bestIdx = valid.length - 1, bestScore = Infinity;
       const searchStart = Math.floor(valid.length * 0.15);
       for (let i = searchStart; i < valid.length; i++) {
@@ -787,23 +1281,26 @@
         if (sc < bestScore) { bestScore = sc; bestIdx = i; }
       }
 
-      // PUT segment start: peak height (minDhY) up to 1.2s (or 24 frames) before contact
       const contactTs = getTs(valid[bestIdx], bestIdx);
+      const backFrames = Math.round(24 * k);
       let putStartIdx = Math.max(0, bestIdx - 1);
       let minDhY = getPalmCenter(valid[bestIdx].dominant)?.y ?? 1;
-      for (let i = bestIdx; i >= Math.max(0, bestIdx - 24); i--) {
+      for (let i = bestIdx; i >= Math.max(0, bestIdx - backFrames); i--) {
         if (contactTs - getTs(valid[i], i) > 1200) break;
         const py = getPalmCenter(valid[i].dominant)?.y;
         if (py !== undefined && py <= minDhY) { minDhY = py; putStartIdx = i; }
       }
-      // PUT segment end: hold frames up to 0.6s (or 10 frames) after contact
-      let putEndIdx = Math.min(valid.length - 1, bestIdx + 2);
-      for (let i = bestIdx + 1; i < Math.min(valid.length, bestIdx + 11); i++) {
+
+      const fwdMin = Math.max(1, Math.round(2 * k));
+      const fwdMax = Math.round(11 * k);
+      const stepMoveThresh = 0.038 / k;
+      let putEndIdx = Math.min(valid.length - 1, bestIdx + fwdMin);
+      for (let i = bestIdx + 1; i < Math.min(valid.length, bestIdx + fwdMax); i++) {
         if (getTs(valid[i], i) - contactTs > 600) break;
         const pPrev = getPalmCenter(valid[i - 1].dominant), pCur = getPalmCenter(valid[i].dominant);
-        if (pPrev && pCur && Math.hypot(pCur.x - pPrev.x, pCur.y - pPrev.y) < 0.038) {
+        if (pPrev && pCur && Math.hypot(pCur.x - pPrev.x, pCur.y - pPrev.y) < stepMoveThresh) {
           putEndIdx = i;
-        } else if (i > bestIdx + 2) {
+        } else if (i > bestIdx + fwdMin) {
           break;
         }
       }
@@ -812,7 +1309,8 @@
       const putEndMs = getTs(valid[putEndIdx], putEndIdx);
       const observedDh = majorityVote(putSegment.map(f => f.dominant.handshape), valid[bestIdx].dominant.handshape || '');
 
-      const win = valid.slice(Math.max(0, bestIdx - 6), Math.min(valid.length, bestIdx + 6));
+      const winHalf = Math.round(6 * k);
+      const win = valid.slice(Math.max(0, bestIdx - winHalf), Math.min(valid.length, bestIdx + winHalf));
       const ndhWin = win.filter(f => f.nonDominant);
       if (ndhWin.length < 2) {
         return { observedDh, observedNdh: '非主手未偵測到', ndhHoldPct: 0, pathDy: 0, putStartMs, putEndMs, putStatus: '非主手未偵測到', isPutVerified: false };
@@ -828,7 +1326,7 @@
       }
       steps.sort((a, b) => a - b);
       const med = steps.length ? steps[Math.floor(steps.length * 0.5)] : 1;
-      const ndhHoldPct = Math.max(0, Math.min(100, Math.round((1 - med * 24) * 100)));
+      const ndhHoldPct = Math.max(0, Math.min(100, Math.round((1 - med * 24 * k) * 100)));
 
       const cDh = getPalmCenter(valid[bestIdx].dominant), cNdh = getPalmCenter(valid[bestIdx].nonDominant);
       const pathDy = r3(Math.max(0, (cDh?.y || 0) - minDhY));
@@ -841,18 +1339,73 @@
       };
     }
 
-    // Build Google Sheet payload (adds take, task_group, task_order per section 3)
+    // 3f: Non-manual per-clip summary (put window if detected, else whole clip)
+    function computeNonManualSummary(frames, putStartMs, putEndMs) {
+      const all = (frames || []).filter(Boolean);
+      const inPut = (putEndMs > putStartMs)
+        ? all.filter(f => typeof f.timestampMs === 'number' && f.timestampMs >= putStartMs && f.timestampMs <= putEndMs)
+        : [];
+      const usePut = inPut.length > 0;
+      const win = usePut ? inPut : all;
+      const meanOf = (list, getter) => {
+        const vals = list.map(getter).filter(v => typeof v === 'number' && !isNaN(v));
+        if (!vals.length) return '';
+        return r3(vals.reduce((a, b) => a + b, 0) / vals.length);
+      };
+      const maxOf = (list, getter) => {
+        const vals = list.map(getter).filter(v => typeof v === 'number' && !isNaN(v));
+        if (!vals.length) return 0;
+        return r3(Math.max(...vals));
+      };
+      return {
+        nm_window: usePut ? 'put' : 'whole',
+        gaze_up_put: meanOf(win, f => f.face?.gazeUp),
+        gaze_side_put: meanOf(win, f => f.face?.gazeSide),
+        head_pitch_put: meanOf(win, f => f.face?.headPitch),
+        head_yaw_put: meanOf(win, f => f.face?.headYaw),
+        brow_inner_max: maxOf(all, f => f.face?.browInnerUp ?? f.face?.browUp),
+        jaw_open_max: maxOf(all, f => f.face?.jawOpen ?? f.face?.mouthOpen),
+        mouth_pucker_max: maxOf(all, f => f.face?.mouthPucker),
+        sh_tilt_put: meanOf(win, f => f.body?.shTilt),
+        torso_lean_put: meanOf(win, f => f.body?.torsoLean),
+        nose_to_sh_y_put: meanOf(win, f => f.body?.noseToShY)
+      };
+    }
+
+    // Build Google Sheet payload (includes sections 3, 3c, 3d, 3e, 3f, 3g)
     function buildIdenticalSheetRow(task, sampleId, frames, taskOrder = 1) {
       const startMs = Math.round(frames[0]?.timestampMs || 0);
       const endMs = Math.round(frames[frames.length - 1]?.timestampMs || 0);
-      const maxBrow = frames.reduce((m, f) => Math.max(m, f?.face?.browUp || 0), 0);
-      const m = computePutMetrics(frames, task.clipType);
+      const actualFps = app.actualFps || inferEffectiveFps(frames, TARGET_FPS);
+      const maxBrow = frames.reduce((m, f) => Math.max(m, f?.face?.browInnerUp ?? f?.face?.browUp ?? 0), 0);
+      const m = computePutMetrics(frames, task.clipType, actualFps);
+      const nm = computeNonManualSummary(frames, m.putStartMs, m.putEndMs);
       const reviewStatus = (task.clipType === 'sentence' && m.putStatus !== '已驗證為放') ? '待人工確認' : '正常';
       const ground = String(task.ground || 'table').trim() || 'table';
       const relation = task.clipType === 'word_loc'
         ? String(task.relation || '').trim()
         : (String(task.relation || 'on').trim() || 'on');
       const placementLabel = String(task.placementLabel || (relation ? `${ground}_${relation}` : `${ground}_word`)).trim();
+
+      const st = app.recTickStats || { total: 0, dh: 0, ndh: 0, face: 0, pose: 0, shWidths: [], lumaSamples: [] };
+      const denom = Math.max(1, st.total || frames.length);
+      const dhPct = st.total ? Math.round((st.dh / denom) * 100) : Math.round((frames.filter(f => f?.dominant).length / Math.max(1, frames.length)) * 100);
+      const ndhPct = st.total ? Math.round((st.ndh / denom) * 100) : Math.round((frames.filter(f => f?.nonDominant).length / Math.max(1, frames.length)) * 100);
+      const facePct = st.total ? Math.round((st.face / denom) * 100) : Math.round((frames.filter(f => f?.face).length / Math.max(1, frames.length)) * 100);
+      const posePct = st.total ? Math.round((st.pose / denom) * 100) : Math.round((frames.filter(f => f?.pose).length / Math.max(1, frames.length)) * 100);
+      const camDistProxy = st.shWidths.length
+        ? r3(st.shWidths.reduce((a, b) => a + b, 0) / st.shWidths.length)
+        : (frames.some(f => f?.pose?.shWidth) ? r3(frames.filter(f => f?.pose?.shWidth).reduce((a, f) => a + f.pose.shWidth, 0) / frames.filter(f => f?.pose?.shWidth).length) : '');
+      const brightnessMean = st.lumaSamples.length
+        ? r1(st.lumaSamples.reduce((a, b) => a + b, 0) / st.lumaSamples.length)
+        : '';
+      const tz = (Intl?.DateTimeFormat?.().resolvedOptions?.().timeZone) || '';
+      const nowStr = formatIsoTime(new Date());
+      const videoMode = app.skeletonOnly ? 'skeleton_only' : 'with_video';
+      const videoUploadStatus = app.skeletonOnly
+        ? 'skeleton_only'
+        : (app.endpoint ? 'queued' : 'practice_local_only');
+
       return {
         sample_id: sampleId,
         signer_id: app.signerId,
@@ -881,7 +1434,7 @@
         expected_ndh_mode: task.ndhMode,
         observed_ndh_mode: m.observedNdh,
         handedness: app.handedness,
-        fps: 15,
+        fps: r3(actualFps),
         frame_count: frames.length,
         start_ms: startMs,
         end_ms: endMs,
@@ -900,10 +1453,44 @@
         consent_signed: '',
         source_file: 'webcam_record.html',
         source_note: '受試者錄製頁(record.html)',
-        created_at: formatIsoTime(new Date()),
+        created_at: nowStr,
         video_url: '',
         landmarks_file_url: '',
-        compact_landmarks: packFramesForSheet(frames, 64)
+        compact_landmarks: packFramesForSheet(frames, 128, actualFps),
+        // 3d-A. Signer background
+        signer_hearing: app.signerBg.signer_hearing || '',
+        signer_age_group: app.signerBg.signer_age_group || '',
+        signer_acq_age: app.signerBg.signer_acq_age || '',
+        signer_deaf_family: app.signerBg.signer_deaf_family || '',
+        signer_school: app.signerBg.signer_school || '',
+        signer_region: app.signerBg.signer_region || '',
+        signer_daily_use: app.signerBg.signer_daily_use || '',
+        rec_setting: app.signerBg.rec_setting || '',
+        // 3d-B. Per-clip auto metrics
+        retake_count: app.retakeCount || 0,
+        prompt_to_rec_ms: app.promptToRecMs || 0,
+        clip_duration_ms: app.clipDurationMs || Math.max(0, endMs - startMs),
+        video_width: app.videoWidth || 0,
+        video_height: app.videoHeight || 0,
+        actual_fps: r3(actualFps),
+        device_type: detectDeviceType(),
+        dh_detect_pct: dhPct,
+        ndh_detect_pct: ndhPct,
+        face_detect_pct: facePct,
+        pose_detect_pct: posePct,
+        cam_distance_proxy: camDistProxy,
+        brightness_mean: brightnessMean,
+        local_time: nowStr,
+        timezone: tz,
+        // 3e. Video mode, privacy, consent scope, versions
+        video_mode: videoMode,
+        privacy_mode: Boolean(app.skeletonOnly),
+        video_upload_status: videoUploadStatus,
+        consent_scope: app.consentScope || '',
+        app_version: APP_VERSION,
+        mediapipe_version: MEDIAPIPE_VERSION,
+        // 3f. Non-manual summary
+        ...nm
       };
     }
 
@@ -925,11 +1512,12 @@
     }
 
     function drawPose(ctx, pts, W, H) {
-      if (!pts || pts.length < 25) return;
+      if (!pts) return;
       ctx.save(); ctx.strokeStyle = '#3be0c2'; ctx.lineWidth = 2.4; ctx.lineCap = 'round';
       for (const [a, b] of POSE_CONNS) {
-        if (!pts[a] || !pts[b]) continue;
-        ctx.beginPath(); ctx.moveTo(pts[a].x * W, pts[a].y * H); ctx.lineTo(pts[b].x * W, pts[b].y * H); ctx.stroke();
+        const pa = pts[a], pb = pts[b];
+        if (!pa || !pb) continue;
+        ctx.beginPath(); ctx.moveTo(pa.x * W, pa.y * H); ctx.lineTo(pb.x * W, pb.y * H); ctx.stroke();
       }
       ctx.restore();
     }
@@ -957,12 +1545,38 @@
       ctx.stroke(); ctx.restore();
     }
 
+    function drawSkeletonReplayFrame(ctx, W, H, frame) {
+      ctx.fillStyle = '#0f1417';
+      ctx.fillRect(0, 0, W, H);
+      if (!frame) return;
+      if (frame.pose?.keypoints) drawPose(ctx, frame.pose.keypoints, W, H);
+      if (frame.faceLandmarks && frame.faceLandmarks.length >= 400) {
+        const fPts = frame.faceLandmarks.map(arr => ({ x: arr[0], y: arr[1], z: arr[2] || 0 }));
+        drawFace(ctx, fPts, W, H);
+      } else if (frame.pose?.nose) {
+        ctx.fillStyle = '#e56852';
+        ctx.beginPath();
+        ctx.arc(frame.pose.nose.x * W, frame.pose.nose.y * H, 5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      if (frame.nonDominant?.landmarks) drawHand(ctx, frame.nonDominant.landmarks, W, H, '#32a890');
+      if (frame.dominant?.landmarks) drawHand(ctx, frame.dominant.landmarks, W, H, '#f5b841');
+    }
+
     function runCameraLoop() {
       app.tick++;
       const vid = document.getElementById('liveCamVideo');
       const cv = document.getElementById('liveCanvas');
       const ctx = cv.getContext('2d');
-      if (app.phase !== 'review' && app.stream && vid.readyState >= 2) {
+      if (app.phase === 'review' && app.skeletonOnly && app.frames.length > 0) {
+        const now = performance.now();
+        const stepMs = 1000 / Math.max(10, Math.min(30, app.actualFps || TARGET_FPS));
+        if (now - app.replayLastTick >= stepMs) {
+          app.replayLastTick = now;
+          drawSkeletonReplayFrame(ctx, cv.width, cv.height, app.frames[app.replayFrameIdx % app.frames.length]);
+          app.replayFrameIdx = (app.replayFrameIdx + 1) % app.frames.length;
+        }
+      } else if (app.phase !== 'review' && app.stream && vid.readyState >= 2) {
         if (app.privacyBlackBg) {
           ctx.fillStyle = '#0f1417'; ctx.fillRect(0, 0, cv.width, cv.height);
         } else {
@@ -973,29 +1587,26 @@
           const hRes = window.realMediaPipe.detector.detectForVideo(vid, ts);
           const fRes = window.realMediaPipe.faceDetector ? window.realMediaPipe.faceDetector.detectForVideo(vid, ts) : null;
           const pRes = window.realMediaPipe.poseDetector ? window.realMediaPipe.poseDetector.detectForVideo(vid, ts) : null;
-          let dh = null, ndh = null, poseSummary = null, faceSummary = null;
+          let dh = null, ndh = null, poseSummary = null, bodySummary = null, faceSummary = null, faceBlendshapes = null, faceLandmarks = null;
           if (pRes?.landmarks?.[0]) {
-            const pPts = pRes.landmarks[0].map(p => ({ x: 1 - p.x, y: p.y, z: p.z }));
-            if (app.privacyBlackBg) drawPose(ctx, pPts, cv.width, cv.height);
-            const lSh = pPts[11], rSh = pPts[12], nose = pPts[0];
-            poseSummary = {
-              nose: { x: nose.x, y: nose.y },
-              shMid: { x: (lSh.x + rSh.x) / 2, y: (lSh.y + rSh.y) / 2 },
-              shWidth: Math.hypot(lSh.x - rSh.x, lSh.y - rSh.y)
-            };
+            const bp = extractBodyAndPose(pRes.landmarks[0]);
+            poseSummary = bp.pose;
+            bodySummary = bp.body;
+            if (app.privacyBlackBg && bp.pPts) drawPose(ctx, bp.pPts, cv.width, cv.height);
           }
           if (fRes?.faceLandmarks?.[0]) {
-            const fPts = fRes.faceLandmarks[0].map(p => ({ x: 1 - p.x, y: p.y, z: p.z }));
+            const fPts = fRes.faceLandmarks[0].map(p => ({ x: 1 - p.x, y: p.y, z: p.z || 0 }));
             if (app.privacyBlackBg) drawFace(ctx, fPts, cv.width, cv.height);
-            const cats = fRes.faceBlendshapes?.[0]?.categories || [];
-            const getBS = n => cats.find(c => c.categoryName === n)?.score || 0;
-            faceSummary = { browUp: r3(getBS('browInnerUp')), mouthOpen: r3(getBS('jawOpen')) };
+            const ff = extractFaceFeatures(fRes, fPts);
+            faceSummary = ff.face;
+            faceBlendshapes = ff.blendshapes;
+            faceLandmarks = ff.faceLandmarks;
           }
           const dhTarget = app.handedness === 'right' ? 'Right' : 'Left';
           (hRes.landmarks || []).forEach((lm, idx) => {
             const rawLabel = hRes.handedness?.[idx]?.[0]?.categoryName || 'Right';
-            const pts = lm.map(p => ({ x: 1 - p.x, y: p.y, z: p.z }));
-            const hand = { side: rawLabel, handshape: classifyRealHandshape(lm), palm: detectPalmOrientation(lm, rawLabel), wrist: { x: pts[0].x, y: pts[0].y }, landmarks: pts };
+            const pts = lm.map(p => ({ x: r4(1 - p.x), y: r4(p.y), z: r4(p.z || 0) }));
+            const hand = { side: rawLabel, handshape: classifyRealHandshape(lm), palm: detectPalmOrientation(lm, rawLabel), wrist: { x: pts[0].x, y: pts[0].y, z: pts[0].z }, landmarks: pts };
             if (rawLabel === dhTarget) dh = hand; else ndh = hand;
           });
           if (ndh) {
@@ -1009,7 +1620,19 @@
           }
           if (ndh) drawHand(ctx, ndh.landmarks, cv.width, cv.height, ndh.occluded ? 'rgba(50,168,144,0.6)' : '#32a890');
           if (dh) drawHand(ctx, dh.landmarks, cv.width, cv.height, '#f5b841');
-          app.lastLiveFrame = { frameIndex: app.tick, timestampMs: Math.round(ts), phase: 'live', handedness: app.handedness, dominant: dh, nonDominant: ndh, pose: poseSummary, face: faceSummary };
+          app.lastLiveFrame = {
+            frameIndex: app.tick,
+            timestampMs: Math.round(ts),
+            phase: 'live',
+            handedness: app.handedness,
+            dominant: dh,
+            nonDominant: ndh,
+            pose: poseSummary,
+            body: bodySummary,
+            face: faceSummary,
+            blendshapes: faceBlendshapes,
+            faceLandmarks
+          };
         }
       }
       app.loopId = requestAnimationFrame(runCameraLoop);
@@ -1019,13 +1642,24 @@
     // 5. GUIDED SESSION WORKFLOW (WELCOME -> TASK 1..29 -> REPLAY -> SUBMIT -> DONE)
     // =========================================================================
     async function beginRecordingSession() {
+      // 3e. Require first consent scope checkbox ("research")
+      const reqConsent = document.getElementById('consentScopeResearch');
+      if (reqConsent && !reqConsent.checked) {
+        alert('請先勾選「資料使用範圍」的第一項（本研究使用），才能開始錄製。');
+        return;
+      }
+
       app.handedness = document.getElementById('welcomeHandedness').value || 'right';
-      app.privacyBlackBg = Boolean(document.getElementById('chkPrivacyBlackBg').checked);
+      app.skeletonOnly = Boolean(document.getElementById('chkSkeletonOnly')?.checked);
+      app.privacyBlackBg = app.skeletonOnly;
+      app.consentScope = readConsentScopeFromUI();
+      app.signerBg = readSignerBackgroundFromUI();
+      try { localStorage.setItem('TSL_SIGNER_BG', JSON.stringify(app.signerBg)); } catch (e) {}
 
       const btn = document.getElementById('btnBeginSession');
       btn.disabled = true;
 
-      // 3b. Resolve signer ID if not already assigned (URL ?signer= > saved localStorage > Apps Script next_signer_id / practice TEST01)
+      // 3b. Resolve signer ID if not already assigned
       if (!app.signerId) {
         if (app.endpoint) {
           btn.textContent = '⏳ 正在向系統取得您的匿名編號...';
@@ -1033,7 +1667,13 @@
             const res = await fetch(app.endpoint, {
               method: 'POST',
               headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-              body: JSON.stringify({ action: 'next_signer_id', handedness: app.handedness })
+              body: JSON.stringify({
+                action: 'next_signer_id',
+                handedness: app.handedness,
+                consent_scope: app.consentScope,
+                video_mode: app.skeletonOnly ? 'skeleton_only' : 'with_video',
+                ...app.signerBg
+              })
             });
             const d = await res.json();
             const assignedId = String(d.signer_id || d.signerId || d.id || '').trim();
@@ -1064,7 +1704,6 @@
         return;
       }
 
-      // 2. Build deterministic per-signer task order (26 shuffled sentences + 3 fixed location words at the end)
       app.tasks = buildOrderedTasksForSigner(app.signerId);
       try {
         app.submitCounts = JSON.parse(localStorage.getItem(`TSL_SUBMIT_COUNTS_${app.signerId}`) || '{}') || {};
@@ -1074,14 +1713,22 @@
 
       btn.textContent = '⏳ 正在啟動攝影機...';
       try {
-        app.stream = await navigator.mediaDevices.getUserMedia({ video: { width: 640, height: 400 }, audio: false });
+        // 3e & 3g: Request 1280x720 @ 30fps ideal (gracefully falls back to device max)
+        app.stream = await navigator.mediaDevices.getUserMedia({
+          video: { width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: TARGET_FPS } },
+          audio: false
+        });
         const vid = document.getElementById('liveCamVideo');
         vid.srcObject = app.stream;
         await vid.play();
+        const trackSettings = app.stream.getVideoTracks?.()[0]?.getSettings?.() || {};
+        app.videoWidth = vid.videoWidth || trackSettings.width || 0;
+        app.videoHeight = vid.videoHeight || trackSettings.height || 0;
         document.getElementById('view-welcome').classList.add('hidden');
         document.getElementById('view-record').classList.remove('hidden');
-        document.getElementById('signerInfoBadge').textContent = `您的編號：${app.signerId} · ${app.handedness === 'right' ? '右撇子' : '左撇子'}`;
-        loadTaskUI(0);
+        const modeTag = app.skeletonOnly ? '只錄骨架' : '同時錄真人影片';
+        document.getElementById('signerInfoBadge').textContent = `您的編號：${app.signerId} · ${app.handedness === 'right' ? '右撇子' : '左撇子'} · ${modeTag}`;
+        loadTaskUI(0, false);
         runCameraLoop();
       } catch (err) {
         alert('無法開啟攝影機，請允許瀏覽器使用相機權限後再試一次：' + err.message);
@@ -1089,11 +1736,16 @@
       }
     }
 
-    function loadTaskUI(idx) {
+    function loadTaskUI(idx, isRetake = false) {
       app.taskIdx = idx;
       app.phase = 'idle';
       app.frames = [];
       app.videoBlob = null;
+      if (!isRetake) {
+        app.retakeCount = 0;
+        app.taskShownAt = performance.now();
+        app.promptToRecMs = 0;
+      }
       if (app.replayUrl) { URL.revokeObjectURL(app.replayUrl); app.replayUrl = null; }
 
       const task = app.tasks[idx];
@@ -1109,7 +1761,6 @@
         ? '請打出這個詞（只打一個詞，不用打句子）'
         : '請用您平常最自然的台灣手語表達以下句意（不限語序或比法）';
 
-      // 5. Reserved image prompt slot (shows photo above text if task.imageUrl is provided)
       const imgWrap = document.getElementById('taskImageWrap');
       const imgEl = document.getElementById('taskPromptImage');
       if (task.imageUrl) {
@@ -1122,7 +1773,6 @@
 
       document.getElementById('taskSentenceText').textContent = task.label;
 
-      // Show live canvas, hide replay video
       document.getElementById('liveCanvas').classList.remove('hidden');
       const rv = document.getElementById('replayVideo');
       rv.pause(); rv.classList.add('hidden'); rv.removeAttribute('src');
@@ -1152,6 +1802,9 @@
     }
 
     function startCountdownThenRecord() {
+      if (!app.promptToRecMs && app.taskShownAt) {
+        app.promptToRecMs = Math.max(0, Math.round(performance.now() - app.taskShownAt));
+      }
       app.phase = 'countdown';
       const btn = document.getElementById('btnRecAction');
       btn.disabled = true;
@@ -1177,50 +1830,80 @@
       app.frames = [];
       app.videoChunks = [];
       app.videoBlob = null;
+      app.clipDurationMs = 0;
+      app.recTickStats = { total: 0, dh: 0, ndh: 0, face: 0, pose: 0, shWidths: [], lumaSamples: [] };
       app.recStartTime = performance.now();
 
       const btn = document.getElementById('btnRecAction');
       btn.disabled = false;
       btn.textContent = '■ 比完了，停止錄影';
       document.getElementById('stageDot').className = 'dot rec';
-      document.getElementById('stageBadgeText').textContent = '錄影中... 比完請按停止';
+      document.getElementById('stageBadgeText').textContent = app.skeletonOnly ? '骨架錄製中... 比完請按停止' : '真人影片與骨架錄製中... 比完請按停止';
       setMsg('請自然比出手語，比完後點擊「■ 比完了，停止錄影」。');
 
-      const cv = document.getElementById('liveCanvas');
-      try {
-        const stream = cv.captureStream(15);
-        const candidates = ['video/webm;codecs=vp8', 'video/webm', 'video/mp4'];
-        const mime = candidates.find(t => window.MediaRecorder && MediaRecorder.isTypeSupported(t)) || '';
-        app.videoMime = mime ? mime.split(';')[0] : 'video/webm';
-        app.mediaRecorder = mime
-          ? new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: 550000 })
-          : new MediaRecorder(stream);
-        app.mediaRecorder.ondataavailable = e => { if (e.data?.size) app.videoChunks.push(e.data); };
-        app.mediaRecorder.onstop = () => {
-          app.videoBlob = new Blob(app.videoChunks, { type: app.videoMime || 'video/webm' });
-          enterReplayReview();
-        };
-        app.mediaRecorder.start(120);
-      } catch (e) {}
+      const vid = document.getElementById('liveCamVideo');
+      if (vid && vid.videoWidth) {
+        app.videoWidth = vid.videoWidth;
+        app.videoHeight = vid.videoHeight;
+      }
 
+      // 3e: Record RAW camera stream (app.stream) ONLY when skeletonOnly is FALSE (unchecked)
+      app.mediaRecorder = null;
+      if (!app.skeletonOnly && app.stream && window.MediaRecorder) {
+        try {
+          const candidates = ['video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm', 'video/mp4'];
+          const mime = candidates.find(t => MediaRecorder.isTypeSupported(t)) || '';
+          app.videoMime = mime ? mime.split(';')[0] : 'video/webm';
+          app.mediaRecorder = mime
+            ? new MediaRecorder(app.stream, { mimeType: mime, videoBitsPerSecond: 2500000 })
+            : new MediaRecorder(app.stream);
+          app.mediaRecorder.ondataavailable = e => { if (e.data?.size) app.videoChunks.push(e.data); };
+          app.mediaRecorder.onstop = () => {
+            app.videoBlob = new Blob(app.videoChunks, { type: app.videoMime || 'video/webm' });
+            enterReplayReview();
+          };
+          app.mediaRecorder.start(200);
+        } catch (e) {
+          app.mediaRecorder = null;
+        }
+      }
+
+      // 3g: 30 FPS skeleton sampling + 3d-B detection & brightness tracking
       let idx = 0;
+      let tickNo = 0;
       app.recTimer = setInterval(() => {
+        tickNo++;
         const elapsed = performance.now() - app.recStartTime;
-        if (app.lastLiveFrame && (app.lastLiveFrame.dominant || app.lastLiveFrame.nonDominant)) {
-          app.frames.push({ ...JSON.parse(JSON.stringify(app.lastLiveFrame)), frameIndex: idx, timestampMs: Math.round(elapsed) });
+        const lf = app.lastLiveFrame;
+        app.recTickStats.total++;
+        if (lf?.dominant) app.recTickStats.dh++;
+        if (lf?.nonDominant) app.recTickStats.ndh++;
+        if (lf?.face) app.recTickStats.face++;
+        if (lf?.pose) {
+          app.recTickStats.pose++;
+          if (lf.pose.shWidth) app.recTickStats.shWidths.push(lf.pose.shWidth);
+        }
+        if (tickNo % 10 === 1 && vid && vid.readyState >= 2) {
+          const luma = sampleFrameBrightness(vid);
+          if (luma > 0) app.recTickStats.lumaSamples.push(luma);
+        }
+        if (lf && (lf.dominant || lf.nonDominant || lf.face || lf.pose)) {
+          app.frames.push({ ...JSON.parse(JSON.stringify(lf)), frameIndex: idx, timestampMs: Math.round(elapsed) });
           idx++;
         }
         const sec = Math.floor(elapsed / 1000);
         document.getElementById('stageTimer').textContent = `00:${String(sec).padStart(2, '0')} · ${idx}f`;
         if (elapsed >= 12000) stopCurrentRecording(); // auto-stop safety at 12s
-      }, Math.round(1000 / 15));
+      }, Math.round(1000 / TARGET_FPS));
     }
 
     function stopCurrentRecording() {
       if (app.phase !== 'recording') return;
       clearInterval(app.recTimer);
+      app.clipDurationMs = Math.max(1, Math.round(performance.now() - app.recStartTime));
+      app.actualFps = app.frames.length > 0 ? r3(app.frames.length / (app.clipDurationMs / 1000)) : 0;
       document.getElementById('btnRecAction').disabled = true;
-      document.getElementById('stageBadgeText').textContent = '正在產生重播影片...';
+      document.getElementById('stageBadgeText').textContent = app.skeletonOnly ? '正在準備骨架重播...' : '正在產生重播影片...';
       if (app.mediaRecorder && app.mediaRecorder.state !== 'inactive') {
         app.mediaRecorder.stop();
       } else {
@@ -1230,16 +1913,26 @@
 
     function enterReplayReview() {
       app.phase = 'review';
-      document.getElementById('liveCanvas').classList.add('hidden');
+      app.replayFrameIdx = 0;
+      app.replayLastTick = 0;
       const rv = document.getElementById('replayVideo');
-      if (app.videoBlob && app.videoBlob.size > 0) {
+      const cv = document.getElementById('liveCanvas');
+      const revNotice = document.getElementById('reviewNoticeText');
+      if (!app.skeletonOnly && app.videoBlob && app.videoBlob.size > 0) {
+        cv.classList.add('hidden');
         app.replayUrl = URL.createObjectURL(app.videoBlob);
         rv.src = app.replayUrl;
         rv.classList.remove('hidden');
         rv.play().catch(() => {});
+        if (revNotice) revNotice.textContent = '👀 上方正在重播您剛剛錄製的真人影片，請確認畫面與手語內容是否滿意：';
+      } else {
+        rv.pause(); rv.classList.add('hidden'); rv.removeAttribute('src');
+        cv.classList.remove('hidden');
+        if (revNotice) revNotice.textContent = '👀 上方正在重播您剛剛錄製的骨架動作（只錄骨架模式，不存真人影像），確認無誤後即可送出：';
       }
       document.getElementById('stageDot').className = 'dot ready';
-      document.getElementById('stageBadgeText').textContent = `重播確認中（已擷取 ${app.frames.length} 影格）`;
+      const fpsLabel = app.actualFps ? ` · ${app.actualFps} fps` : '';
+      document.getElementById('stageBadgeText').textContent = `重播確認中（已擷取 ${app.frames.length} 影格${fpsLabel}）`;
       document.getElementById('controlsRecord').classList.add('hidden');
       document.getElementById('controlsReview').classList.remove('hidden');
       document.getElementById('chkClipConsent').checked = false;
@@ -1252,8 +1945,9 @@
     }
 
     function retakeCurrentTask() {
-      loadTaskUI(app.taskIdx);
-      setMsg('已清除剛剛的錄影，請重新錄製這一題！');
+      app.retakeCount++;
+      loadTaskUI(app.taskIdx, true);
+      setMsg(`已清除剛剛的錄影（本題第 ${app.retakeCount} 次重錄），請重新錄製這一題！`);
     }
 
     function blobToBase64(blob) {
@@ -1269,18 +1963,213 @@
       });
     }
 
+    // 3h: Gzip compress JSON string using browser CompressionStream('gzip') -> base64
+    async function gzipStringToBase64(str) {
+      if (typeof CompressionStream === 'undefined') return null;
+      const stream = new Blob([str], { type: 'application/json' }).stream().pipeThrough(new CompressionStream('gzip'));
+      const gzBlob = await new Response(stream).blob();
+      return await blobToBase64(gzBlob);
+    }
+
+    // 3e: Compress oversized raw video (> 12 MB) before giving up
+    async function compressVideoIfNeeded(blob) {
+      if (!blob || blob.size <= 12 * 1024 * 1024 || !window.MediaRecorder) return { blob, compressed: false };
+      return new Promise((resolve) => {
+        try {
+          const url = URL.createObjectURL(blob);
+          const vid = document.createElement('video');
+          vid.src = url; vid.muted = true; vid.playsInline = true;
+          vid.onloadedmetadata = async () => {
+            try {
+              const targetW = 720, targetH = Math.max(360, Math.round((vid.videoHeight / Math.max(1, vid.videoWidth)) * targetW) || 405);
+              const cv = document.createElement('canvas'); cv.width = targetW; cv.height = targetH;
+              const ctx = cv.getContext('2d');
+              const stream = cv.captureStream(TARGET_FPS);
+              const mime = MediaRecorder.isTypeSupported('video/webm;codecs=vp8') ? 'video/webm;codecs=vp8' : 'video/webm';
+              const mr = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: 900000 });
+              const chunks = [];
+              mr.ondataavailable = e => { if (e.data?.size) chunks.push(e.data); };
+              mr.onstop = () => {
+                URL.revokeObjectURL(url);
+                const out = new Blob(chunks, { type: 'video/webm' });
+                resolve(out.size > 1000 && out.size < blob.size ? { blob: out, compressed: true } : { blob, compressed: false });
+              };
+              const maxDur = Math.min(12.0, Math.max(1.5, vid.duration || 4.0));
+              mr.start(150);
+              await vid.play();
+              const draw = () => {
+                if (vid.paused || vid.ended || vid.currentTime >= maxDur) {
+                  vid.pause();
+                  if (mr.state !== 'inactive') mr.stop();
+                  return;
+                }
+                ctx.drawImage(vid, 0, 0, targetW, targetH);
+                requestAnimationFrame(draw);
+              };
+              requestAnimationFrame(draw);
+              setTimeout(() => { if (mr.state !== 'inactive') { vid.pause(); mr.stop(); } }, Math.round((maxDur + 1.0) * 1000));
+            } catch (e) { URL.revokeObjectURL(url); resolve({ blob, compressed: false }); }
+          };
+          vid.onerror = () => { URL.revokeObjectURL(url); resolve({ blob, compressed: false }); };
+        } catch (e) { resolve({ blob, compressed: false }); }
+      });
+    }
+
+    // 3h: Background Upload Queue Worker (row -> gzipped landmarks -> raw video; retries x3)
+    async function processUploadQueue(resetFailed = false) {
+      if (app.queueRunning || !app.endpoint || !navigator.onLine) {
+        await refreshUploadStatusUI();
+        return;
+      }
+      app.queueRunning = true;
+      try {
+        while (navigator.onLine) {
+          const all = await qGetAll('queue');
+          if (resetFailed) {
+            for (const it of all) {
+              if (it.status === 'failed') {
+                it.status = 'pending';
+                it.retries = 0;
+                await qPut('queue', it);
+              }
+            }
+            resetFailed = false;
+          }
+          const next = all
+            .filter(it => it.endpoint && (it.status === 'pending' || it.status === 'uploading'))
+            .sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0))[0];
+          if (!next) break;
+
+          next.status = 'uploading';
+          await qPut('queue', next);
+          await refreshUploadStatusUI();
+
+          try {
+            // Step 1: Upsert Sheet row
+            if (!next.stepDone?.row) {
+              const res1 = await fetch(next.endpoint, {
+                method: 'POST',
+                headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+                body: JSON.stringify({ action: 'upsert_sample', sample: next.row })
+              });
+              const d1 = await res1.json();
+              if (!d1.ok) throw new Error(d1.error || '試算表寫入失敗');
+              next.stepDone = { ...(next.stepDone || {}), row: true };
+              app.uploadedRows++;
+              await qPut('queue', next);
+            }
+
+            // Step 2: Upload full landmarks JSON (gzipped .json.gz if supported)
+            if (!next.stepDone?.landmarks && next.fullLandmarksObj && (next.fullLandmarksObj.frames?.length || 0) > 0) {
+              const jsonStr = JSON.stringify(next.fullLandmarksObj);
+              const gzB64 = await gzipStringToBase64(jsonStr);
+              const lmPayload = gzB64
+                ? {
+                    action: 'upload_landmarks',
+                    sample_id: next.sample_id,
+                    signer_id: next.signer_id,
+                    encoding: 'gzip_base64',
+                    file_name: `${next.signer_id}_${next.sample_id}_full_landmarks.json.gz`,
+                    base64_data: gzB64
+                  }
+                : {
+                    action: 'upload_landmarks',
+                    sample_id: next.sample_id,
+                    signer_id: next.signer_id,
+                    json_content: jsonStr
+                  };
+              const resLm = await fetch(next.endpoint, {
+                method: 'POST',
+                headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+                body: JSON.stringify(lmPayload)
+              });
+              const dLm = await resLm.json();
+              if (!dLm.ok) throw new Error(dLm.error || '骨架 JSON 上傳失敗');
+              next.stepDone = { ...(next.stepDone || {}), landmarks: true };
+              await qPut('queue', next);
+            } else {
+              next.stepDone = { ...(next.stepDone || {}), landmarks: true };
+            }
+
+            // Step 3: Upload raw video (only if with_video & blob exists)
+            if (!next.stepDone?.video && next.videoBlob && next.videoBlob.size > 0) {
+              let uploadBlob = next.videoBlob;
+              if (uploadBlob.size > 12 * 1024 * 1024) {
+                const comp = await compressVideoIfNeeded(uploadBlob);
+                uploadBlob = comp.blob;
+              }
+              if (uploadBlob.size > 12 * 1024 * 1024) {
+                next.row.video_upload_status = 'too_large_local_only';
+                setMsg('⚠️ 本題影片壓縮後仍超過 12 MB 未上傳，已存在本機備份。', true);
+                try {
+                  await fetch(next.endpoint, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+                    body: JSON.stringify({ action: 'upsert_sample', sample: next.row })
+                  });
+                } catch (e) {}
+                next.stepDone = { ...(next.stepDone || {}), video: true };
+              } else {
+                const b64 = await blobToBase64(uploadBlob);
+                const res2 = await fetch(next.endpoint, {
+                  method: 'POST',
+                  headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+                  body: JSON.stringify({
+                    action: 'upload_video',
+                    sample_id: next.sample_id,
+                    signer_id: next.signer_id,
+                    label: next.row.label,
+                    mime_type: next.videoMime || uploadBlob.type || 'video/webm',
+                    file_name: next.videoFileName,
+                    base64_data: b64
+                  })
+                });
+                const d2 = await res2.json();
+                if (!d2.ok) throw new Error(d2.error || '影片上傳失敗');
+                next.row.video_upload_status = 'uploaded';
+                app.uploadedVideos++;
+                next.stepDone = { ...(next.stepDone || {}), video: true };
+              }
+              await qPut('queue', next);
+            } else {
+              next.stepDone = { ...(next.stepDone || {}), video: true };
+            }
+
+            next.status = 'done';
+            next.lastError = '';
+            await qPut('queue', next);
+          } catch (err) {
+            next.retries = (next.retries || 0) + 1;
+            next.lastError = String(err.message || err);
+            if (next.retries >= 3) {
+              next.status = 'failed';
+              await qPut('queue', next);
+            } else {
+              next.status = 'pending';
+              await qPut('queue', next);
+              await new Promise(r => setTimeout(r, 1200 * next.retries));
+            }
+          }
+          await refreshUploadStatusUI();
+        }
+      } finally {
+        app.queueRunning = false;
+        await refreshUploadStatusUI();
+      }
+    }
+
+    // 3h: Instant submit (< 1s): save to IndexedDB immediately -> jump to next task -> background upload!
     async function submitCurrentTask() {
       const btnSubmit = document.getElementById('btnSubmitClip');
       const btnRetake = document.getElementById('btnRetake');
       btnSubmit.disabled = true; btnRetake.disabled = true;
-      btnSubmit.textContent = app.endpoint ? '☁️ 安全送出中...' : '💾 暫存本機中...';
 
       const task = app.tasks[app.taskIdx];
       const taskOrder = app.taskIdx + 1;
       const sampleId = `rec_${app.signerId}_${task.sentenceId}_T1_${Date.now()}`;
       const row = buildIdenticalSheetRow(task, sampleId, app.frames, taskOrder);
 
-      // 4. Standardized filename: {signerId}_{物體}_{空間}_T1_A[_r2].{ext}
+      // 4 & 3e: Raw video filename adds _raw (when recording raw video)
       const prevCnt = Number(app.submitCounts[task.sentenceId] || 0);
       const curCnt = prevCnt + 1;
       const safeObj = String(task.objectZh || task.label).replace(/[\\/:*?"<>|\s]+/g, '_');
@@ -1288,83 +2177,71 @@
       const mime = app.videoMime || app.videoBlob?.type || 'video/webm';
       const ext = mime.includes('mp4') ? 'mp4' : 'webm';
       const retakeSuffix = curCnt > 1 ? `_r${curCnt}` : '';
-      const videoFileName = `${app.signerId}_${safeObj}_${safeSpace}_T1_A${retakeSuffix}.${ext}`;
+      const rawSuffix = app.skeletonOnly ? '' : '_raw';
+      const videoFileName = `${app.signerId}_${safeObj}_${safeSpace}_T1_A${retakeSuffix}${rawSuffix}.${ext}`;
 
-      app.localBackup.push({ ...row, video_file_name: videoFileName, frames: app.frames });
+      const fullLandmarksObj = {
+        sample_id: sampleId,
+        signer_id: app.signerId,
+        sentence_id: task.sentenceId,
+        label: task.label,
+        app_version: APP_VERSION,
+        mediapipe_version: MEDIAPIPE_VERSION,
+        video_mode: row.video_mode,
+        privacy_mode: row.privacy_mode,
+        consent_scope: row.consent_scope,
+        fps: row.actual_fps,
+        video_width: row.video_width,
+        video_height: row.video_height,
+        frame_count: app.frames.length,
+        frames: app.frames
+      };
 
-      let vidOk = false;
-      try {
-        if (app.endpoint) {
-          setMsg('☁️ 正在安全回傳本題手語骨架資料至 Google 試算表...');
-          const res1 = await fetch(app.endpoint, {
-            method: 'POST',
-            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-            body: JSON.stringify({ action: 'upsert_sample', sample: row })
-          });
-          const d1 = await res1.json();
-          if (!d1.ok) throw new Error(d1.error || '試算表寫入失敗');
-          app.uploadedRows++;
+      const backupEntry = { ...row, video_file_name: videoFileName, full_landmarks: fullLandmarksObj };
+      app.localBackup.push(backupEntry);
 
-          // Item 6: Upload FULL uncompressed frames JSON to Google Drive (Restricted!)
-          if (app.frames.length > 0) {
-            setMsg(`📦 正在備份完整 ${app.frames.length} 影格骨架 JSON 至研究硬碟...`);
-            try {
-              await fetch(app.endpoint, {
-                method: 'POST',
-                headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-                body: JSON.stringify({
-                  action: 'upload_landmarks',
-                  sample_id: sampleId,
-                  signer_id: app.signerId,
-                  json_content: JSON.stringify({ sample_id: sampleId, signer_id: app.signerId, sentence_id: task.sentenceId, label: task.label, fps: 15, frame_count: app.frames.length, frames: app.frames })
-                })
-              });
-            } catch (e) {}
-          }
+      // Persist immediately in IndexedDB (survives refresh / offline)
+      await qPut('backups', { sample_id: sampleId, createdAt: Date.now(), data: backupEntry });
+      if (app.endpoint) {
+        await qPut('queue', {
+          sample_id: sampleId,
+          signer_id: app.signerId,
+          endpoint: app.endpoint,
+          row,
+          fullLandmarksObj,
+          videoBlob: app.skeletonOnly ? null : app.videoBlob,
+          videoFileName,
+          videoMime: mime,
+          status: 'pending',
+          stepDone: { row: false, landmarks: false, video: app.skeletonOnly || !app.videoBlob },
+          retries: 0,
+          lastError: '',
+          createdAt: Date.now()
+        });
+      }
 
-          if (app.videoBlob && app.videoBlob.size > 0 && app.videoBlob.size <= 12 * 1024 * 1024) {
-            setMsg('🎬 正在回傳本題影片至 Google 雲端硬碟...');
-            const b64 = await blobToBase64(app.videoBlob);
-            const res2 = await fetch(app.endpoint, {
-              method: 'POST',
-              headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-              body: JSON.stringify({
-                action: 'upload_video',
-                sample_id: sampleId,
-                signer_id: app.signerId,
-                label: task.label,
-                mime_type: mime,
-                file_name: videoFileName,
-                base64_data: b64
-              })
-            });
-            try {
-              const d2 = await res2.json();
-              if (d2.ok) { vidOk = true; app.uploadedVideos++; }
-            } catch (e) {}
-          }
-        }
+      app.submitCounts[task.sentenceId] = curCnt;
+      try { localStorage.setItem(`TSL_SUBMIT_COUNTS_${app.signerId}`, JSON.stringify(app.submitCounts)); } catch (e) {}
 
-        app.submitCounts[task.sentenceId] = curCnt;
-        try { localStorage.setItem(`TSL_SUBMIT_COUNTS_${app.signerId}`, JSON.stringify(app.submitCounts)); } catch (e) {}
+      app.completed.add(app.taskIdx);
+      const justFinishedOrder = app.taskIdx + 1;
 
-        app.completed.add(app.taskIdx);
-        if (app.taskIdx + 1 < app.tasks.length) {
-          btnRetake.disabled = false;
-          loadTaskUI(app.taskIdx + 1);
-          if (app.endpoint) {
-            setMsg(`✅ 第 ${app.taskIdx} 題完整骨架${vidOk ? '與影片' : ''}已送入研究資料庫！請繼續錄製第 ${app.taskIdx + 1} 題。`);
-          } else {
-            setMsg(`⚠️ 第 ${app.taskIdx} 題僅本機練習（未帶入專屬連結，未上傳雲端）。請繼續第 ${app.taskIdx + 1} 題。`, true);
-          }
-        } else {
-          finishAllTasks();
-        }
-      } catch (err) {
+      if (app.taskIdx + 1 < app.tasks.length) {
         btnRetake.disabled = false;
-        btnSubmit.disabled = false;
-        btnSubmit.textContent = '✅ 重新送出';
-        setMsg(`送出發生網路問題，請再按一次送出：${err.message}`, true);
+        loadTaskUI(app.taskIdx + 1, false);
+        if (app.endpoint) {
+          setMsg(`✅ 第 ${justFinishedOrder} 題已存本機並排入背景上傳！請繼續錄製第 ${app.taskIdx + 1} 題。`);
+        } else {
+          setMsg(`⚠️ 第 ${justFinishedOrder} 題僅本機練習（未帶入專屬連結，未上傳雲端）。請繼續第 ${app.taskIdx + 1} 題。`, true);
+        }
+      } else {
+        finishAllTasks();
+      }
+
+      // Kick off background upload without blocking UI!
+      if (app.endpoint) {
+        refreshUploadStatusUI();
+        processUploadQueue(false);
       }
     }
 
@@ -1381,16 +2258,34 @@
       const doneBanner = document.getElementById('doneSignerCodeBanner');
       if (doneBanner) doneBanner.textContent = app.signerId;
       const sumEl = document.getElementById('doneSummaryText');
-      if (app.endpoint && app.uploadedRows > 0) {
-        sumEl.innerHTML = `✅ 已成功上傳 <b>${app.uploadedRows}</b> 題完整骨架至研究資料庫，並備份 <b>${app.uploadedVideos}</b> 部影片（權限已設為限制存取）！`;
+      if (app.endpoint) {
+        document.getElementById('offlineBackupBox').classList.remove('hidden');
+        const offTitle = document.getElementById('offlineBackupTitle');
+        if (offTitle) offTitle.textContent = '💾 您也可下載一份本機骨架備份檔留存（資料同時會自動上傳雲端）：';
+        refreshUploadStatusUI();
       } else {
         sumEl.innerHTML = `⚠️ 本次為<b>未連線練習模式</b>（網址未帶入研究者的「受試者專屬連結」），語料尚未自動上傳雲端。`;
         document.getElementById('offlineBackupBox').classList.remove('hidden');
       }
     }
 
-    function downloadOfflineBackupJson() {
-      const blob = new Blob([JSON.stringify({ signer_id: app.signerId, handedness: app.handedness, samples: app.localBackup }, null, 2)], { type: 'application/json' });
+    async function downloadOfflineBackupJson() {
+      let samples = app.localBackup;
+      if (!samples.length && app.queueDb) {
+        const stored = await qGetAll('backups');
+        samples = stored.map(x => x.data);
+      }
+      const signerComment = (document.getElementById('doneSignerComment')?.value || '').trim();
+      const blob = new Blob([JSON.stringify({
+        signer_id: app.signerId,
+        handedness: app.handedness,
+        app_version: APP_VERSION,
+        mediapipe_version: MEDIAPIPE_VERSION,
+        consent_scope: app.consentScope,
+        signer_bg: app.signerBg,
+        signer_comment: signerComment,
+        samples
+      }, null, 2)], { type: 'application/json' });
       const u = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = u;
@@ -1404,6 +2299,8 @@
       const msg = document.getElementById('doneFeedbackMsg');
       const score = Number(document.getElementById('doneRating').value || 5);
       const comment = (document.getElementById('doneComment').value || '').trim();
+      const signerComment = (document.getElementById('doneSignerComment')?.value || '').trim();
+      const mergedComment = [signerComment ? `[難題回饋] ${signerComment}` : '', comment].filter(Boolean).join(' | ');
       btn.disabled = true; btn.textContent = '送出中...';
       try {
         if (app.endpoint) {
@@ -1421,14 +2318,15 @@
                 form_score: score,
                 timing_score: score,
                 naturalness_score: score,
-                comment,
+                comment: mergedComment,
+                signer_comment: signerComment,
                 created_at: formatIsoTime(new Date()),
-                is_test: /test|測試/i.test(comment)
+                is_test: /test|測試/i.test(mergedComment)
               }
             })
           });
         }
-        msg.textContent = '✅ 非常感謝您的回饋！現在可以安全關閉此頁面了。';
+        msg.textContent = '✅ 非常感謝您的回饋！若上方已無「資料上傳中」提示，即可安全關閉此頁面。';
         btn.textContent = '已送出';
       } catch (e) {
         btn.disabled = false; btn.textContent = '送出回饋';
