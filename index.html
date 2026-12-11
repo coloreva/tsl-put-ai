@@ -532,6 +532,31 @@
           </div>
         </div>
 
+        <!-- 階段一分析（signer_id 開頭為 G1：每句／每人「放」偵測、停住位置、代形詞放 vs 詞彙放比較） -->
+        <div id="qaStage1Section" class="subcard hidden space-y" style="background:#fff;border-color:var(--primary);">
+          <div class="between">
+            <div>
+              <div style="font-weight:800;font-size:14px;">📦 階段一分析（<code>signer_id</code> 開頭為 <code>G1</code>｜桌上「放」偵測・停住位置・代形詞放 vs 詞彙放比較）</div>
+              <div class="muted" style="font-size:11.5px;">只納入 <code>signer_id</code> 開頭為 <code>G1</code> 的真實正面句子（已做長寬比校正，不受上方「只看第 1 批 P01–P07」勾選影響）；列出每句、每人「放」偵測結果與停住位置（相對肩膀），並比較「代形詞放（蘋果、杯子）」與「詞彙放（書、衣服）」偵測率。</div>
+            </div>
+            <div class="row" style="gap:6px;">
+              <span id="qaStage1Badge" class="pill">—</span>
+              <button class="btn btn-sm" id="btnDownloadStage1Png" onclick="downloadCanvasPng('qaStage1Canvas','TSL_PUT_階段一_G1停住位置.png')">🖼️ 下載階段一圖</button>
+              <button class="btn btn-sm" id="btnExportStage1Csv" onclick="exportStage1Csv()">📥 匯出階段一 CSV</button>
+            </div>
+          </div>
+          <div id="qaStage1Notice"></div>
+          <div id="qaStage1CompareBox" style="overflow-x:auto;"></div>
+          <div class="grid-12" style="gap:14px;">
+            <div class="col-6 space-y-sm">
+              <canvas id="qaStage1Canvas" width="640" height="320" style="width:100%;height:auto;border:1px solid var(--border);border-radius:10px;background:#fff;"></canvas>
+              <div class="muted" style="font-size:11px;">階段一每句「放」停住位置（相對肩膀中點，肩寬單位；實心圓＝偵測為放、空心叉＝未偵測為放；y 往下為正）。</div>
+            </div>
+            <div class="col-6" id="qaStage1PerSignerBox" style="overflow-x:auto;max-height:340px;overflow-y:auto;"></div>
+          </div>
+          <div id="qaStage1PerSentenceBox" style="overflow-x:auto;max-height:380px;overflow-y:auto;"></div>
+        </div>
+
         <!-- 側面深度分析（第 2–3 節：正面 A ＋ 側面 B 配對，「容納：裡面」前後深度比較） -->
         <div id="qaSideDepthSection" class="subcard hidden space-y" style="background:#fff;border-color:var(--sage);">
           <div class="between">
@@ -4428,13 +4453,19 @@
       const getPersonGroup = (s) => String(s.personKey || '').trim() || String(s.signerId || '').trim();
       const signers = [...new Set(eligible.map(getPersonGroup))].sort();
       if (!eligible.length || signers.length < 2) {
+        const s1Res = computeStage1Analysis();
+        state.lastStage1Analysis = s1Res;
+        renderStage1Section(s1Res);
         const sideRes = computeSideDepthAnalysis(method, featureSetId, signerNorm);
         state.lastSideDepthAnalysis = sideRes;
         renderSideDepthSection(sideRes);
         if (emptyEl) {
           emptyEl.classList.remove('hidden');
+          const extras = [];
+          if (s1Res.rows.length) extras.push(`階段一（G1）<b>${s1Res.rows.length}</b> 句`);
+          if (sideRes.pairs.length) extras.push(`側面深度配對 <b>${sideRes.pairs.length}</b> 對`);
           emptyEl.innerHTML = `<b style="color:var(--warn);">⚠️ 一般正面 5 類 LOSO 語料不足</b>（目前找到 <b>${eligible.length}</b> 句、<b>${signers.length}</b> 位受試者：${signers.join('、') || '無'}，需至少 2 位受試者）。` +
-            (sideRes.pairs.length ? `下方已顯示 <b>${sideRes.pairs.length}</b> 對正面＋側面配對句子的側面深度試拍分析。` : '請先按上方「⬇️ 同步下載」從 Google 試算表載入第 1 批真實語料！');
+            (extras.length ? `下方已顯示：${extras.join('、')}。` : '請先按上方「⬇️ 同步下載」從 Google 試算表載入第 1 批真實語料！');
         }
         if (wrapEl) wrapEl.classList.add('hidden');
         state.lastQuickAnalysis = null;
@@ -4706,7 +4737,13 @@
           </table>` : '';
       }
 
-      // 8. 側面影片深度比較（§2–§3：只用有配對 A/B 的真實句子，不影響上方純正面分析）
+      // 8. 階段一分析（signer_id 開頭為 G1：桌上放偵測、停住位置、代形詞放 vs 詞彙放）
+      const s1Res = computeStage1Analysis();
+      state.lastStage1Analysis = s1Res;
+      if (state.lastQuickAnalysis) state.lastQuickAnalysis.stage1 = s1Res;
+      renderStage1Section(s1Res);
+
+      // 9. 側面影片深度比較（§2–§3：只用有配對 A/B 的真實句子，不影響上方純正面分析）
       const sideRes = computeSideDepthAnalysis(method, featureSetId, signerNorm);
       state.lastSideDepthAnalysis = sideRes;
       if (state.lastQuickAnalysis) {
@@ -4719,6 +4756,422 @@
         }
       }
       renderSideDepthSection(sideRes);
+    }
+
+    // 階段一分析：只用 signer_id 開頭為 G1 的真實正面句子，比較「代形詞放」（蘋果、杯子）與「詞彙放」（書、衣服）
+    function computeStage1Analysis() {
+      const g1All = state.samples.filter(s => {
+        if (!s || s.dataSource === 'demo' || s.reviewStatus === 'duplicate') return false;
+        if ((s.clipType || 'sentence') !== 'sentence') return false;
+        return /^G1/i.test(String(s.signerId || '').trim());
+      });
+      const excludedSideCount = g1All.filter(s => (s.cameraView || 'front') === 'side').length;
+      const g1Front = g1All.filter(s => (s.cameraView || 'front') !== 'side' && s.frames && s.frames.length >= 4);
+
+      const OBJ_META_G1 = {
+        obj_apple:      { name: '蘋果', coreGroup: 'classifier_core', broadGroup: 'classifier', tag: '代形詞放（蘋果）' },
+        obj_cup:        { name: '杯子', coreGroup: 'classifier_core', broadGroup: 'classifier', tag: '代形詞放（杯子）' },
+        obj_book:       { name: '書',   coreGroup: 'lexical_core',    broadGroup: 'lexical',    tag: '詞彙放（書）' },
+        obj_clothes:    { name: '衣服', coreGroup: 'lexical_core',    broadGroup: 'lexical',    tag: '詞彙放（衣服）' },
+        obj_watermelon: { name: '西瓜', coreGroup: 'other_g1',        broadGroup: 'classifier', tag: '代形詞放（西瓜）' },
+        obj_pineapple:  { name: '鳳梨', coreGroup: 'other_g1',        broadGroup: 'classifier', tag: '代形詞放（鳳梨）' },
+        obj_pen:        { name: '筆',   coreGroup: 'other_g1',        broadGroup: 'classifier', tag: '代形詞放（筆）' },
+        obj_umbrella:   { name: '雨傘', coreGroup: 'other_g1',        broadGroup: 'classifier', tag: '代形詞放（雨傘）' },
+        obj_newspaper:  { name: '報紙', coreGroup: 'other_g1',        broadGroup: 'lexical',    tag: '詞彙放（報紙）' }
+      };
+
+      const resolveG1ObjectKey = (s) => {
+        const oid = String(s.objectId || '').trim();
+        if (OBJ_META_G1[oid]) return oid;
+        const sid = String(s.sentenceId || '').trim().toUpperCase();
+        const bySid = { S01: 'obj_apple', S02: 'obj_watermelon', S03: 'obj_clothes', S04: 'obj_cup', S05: 'obj_pen', S06: 'obj_book', S07: 'obj_pineapple', S08: 'obj_newspaper', S09: 'obj_umbrella' };
+        if (bySid[sid]) return bySid[sid];
+        const lbl = String(s.label || '').replace(/書櫃/g, 'SHLF');
+        if (lbl.includes('蘋果')) return 'obj_apple';
+        if (lbl.includes('杯子')) return 'obj_cup';
+        if (lbl.includes('衣服')) return 'obj_clothes';
+        if (lbl.includes('書')) return 'obj_book';
+        if (lbl.includes('西瓜')) return 'obj_watermelon';
+        if (lbl.includes('鳳梨')) return 'obj_pineapple';
+        if (lbl.includes('筆')) return 'obj_pen';
+        if (lbl.includes('報紙')) return 'obj_newspaper';
+        if (lbl.includes('雨傘')) return 'obj_umbrella';
+        return oid || 'unknown';
+      };
+
+      const rows = [];
+      for (const s of g1Front) {
+        const arInfo = resolveSampleAspectRatio(s, 'auto');
+        const putRes = analyzeLandmarkSequence(s.frames, null, s.fps, {
+          forceBlind: true, skipPlacement: true, skipWordMatch: true,
+          handedness: s.handedness || 'right', aspectRatio: arInfo.ratio, sample: s
+        });
+        const feat = extractPlacementFeatures(s.frames, putRes, s.handedness || 'right', arInfo.ratio);
+
+        const objKey = resolveG1ObjectKey(s);
+        const meta = OBJ_META_G1[objKey] || { name: s.label || objKey, coreGroup: 'other_g1', broadGroup: 'other', tag: '其他' };
+        rows.push({
+          sample_id: s.id,
+          signer_id: String(s.signerId || '').trim(),
+          person_key: String(s.personKey || '').trim(),
+          sentence_id: s.sentenceId || '',
+          object_id: objKey,
+          object_name: meta.name,
+          label: s.label || `${meta.name}放在桌子上`,
+          coreGroup: meta.coreGroup,
+          broadGroup: meta.broadGroup,
+          groupTag: meta.tag,
+          is_put: Boolean(putRes.isPut),
+          put_score: r3(putRes.putScore || 0),
+          put_status: putRes.putStatus || (putRes.isPut ? '已驗證為放' : '非放動作'),
+          dhX_rel_shoulder: feat ? feat.dhX_rel_shoulder : null,
+          dhY_rel_shoulder: feat ? feat.dhY_rel_shoulder : null,
+          put_start_ms: Math.round(putRes.putStartMs || 0),
+          put_end_ms: Math.round(putRes.putEndMs || 0),
+          actual_fps: r1(putRes.effectiveFps || s.fps || 0),
+          frame_count: s.frames.length,
+          aspect_ratio: arInfo.csvText
+        });
+      }
+
+      rows.sort((a, b) => a.signer_id.localeCompare(b.signer_id) || a.object_name.localeCompare(b.object_name) || a.sample_id.localeCompare(b.sample_id));
+
+      const summarize = (list) => {
+        const total = list.length;
+        const putOk = list.filter(x => x.is_put).length;
+        const rate = total ? Math.round((putOk / total) * 1000) / 10 : null;
+        const meanScore = total ? r3(list.reduce((a, x) => a + x.put_score, 0) / total) : null;
+        const withPos = list.filter(x => typeof x.dhX_rel_shoulder === 'number' && typeof x.dhY_rel_shoulder === 'number');
+        const meanDhX = withPos.length ? r3(withPos.reduce((a, x) => a + x.dhX_rel_shoulder, 0) / withPos.length) : null;
+        const meanDhY = withPos.length ? r3(withPos.reduce((a, x) => a + x.dhY_rel_shoulder, 0) / withPos.length) : null;
+        const meanFps = total ? r1(list.reduce((a, x) => a + x.actual_fps, 0) / total) : null;
+        return { total, putOk, rate, meanScore, meanDhX, meanDhY, meanFps };
+      };
+
+      const overall = summarize(rows);
+      const classifierCore = summarize(rows.filter(r => r.coreGroup === 'classifier_core')); // 蘋果、杯子
+      const lexicalCore = summarize(rows.filter(r => r.coreGroup === 'lexical_core'));       // 書、衣服
+      const classifierAll = summarize(rows.filter(r => r.broadGroup === 'classifier'));
+      const lexicalAll = summarize(rows.filter(r => r.broadGroup === 'lexical'));
+
+      // 每人彙整
+      const signerIds = [...new Set(rows.map(r => r.signer_id))].sort();
+      const perSigner = signerIds.map(sid => ({
+        signer_id: sid,
+        ...summarize(rows.filter(r => r.signer_id === sid))
+      }));
+
+      // 依物件彙整（核心 4 物置前：蘋果、杯子、書、衣服）
+      const objOrder = ['obj_apple', 'obj_cup', 'obj_book', 'obj_clothes', 'obj_watermelon', 'obj_pineapple', 'obj_pen', 'obj_umbrella', 'obj_newspaper'];
+      const seenObjs = [...new Set(rows.map(r => r.object_id))];
+      const orderedObjs = [...objOrder.filter(k => seenObjs.includes(k)), ...seenObjs.filter(k => !objOrder.includes(k))];
+      const perObject = orderedObjs.map(oid => {
+        const list = rows.filter(r => r.object_id === oid);
+        const meta = OBJ_META_G1[oid] || { name: oid, coreGroup: 'other_g1', broadGroup: 'other' };
+        return { object_id: oid, object_name: meta.name, coreGroup: meta.coreGroup, broadGroup: meta.broadGroup, ...summarize(list) };
+      });
+
+      return {
+        rows,
+        excludedSideCount,
+        signerIds,
+        overall,
+        classifierCore,
+        lexicalCore,
+        classifierAll,
+        lexicalAll,
+        perSigner,
+        perObject
+      };
+    }
+
+    function renderStage1Section(s1Res) {
+      const sec = document.getElementById('qaStage1Section');
+      if (!sec) return;
+      const badge = document.getElementById('qaStage1Badge');
+      const notice = document.getElementById('qaStage1Notice');
+      const cmpBox = document.getElementById('qaStage1CompareBox');
+      const signerBox = document.getElementById('qaStage1PerSignerBox');
+      const sentBox = document.getElementById('qaStage1PerSentenceBox');
+      const cv = document.getElementById('qaStage1Canvas');
+      const btnPng = document.getElementById('btnDownloadStage1Png');
+      const btnCsv = document.getElementById('btnExportStage1Csv');
+
+      sec.classList.remove('hidden');
+      if (!s1Res || !s1Res.rows.length) {
+        if (badge) badge.textContent = '尚無 G1 語料';
+        if (btnPng) btnPng.classList.add('hidden');
+        if (btnCsv) btnCsv.classList.add('hidden');
+        if (cv) cv.classList.add('hidden');
+        if (notice) notice.innerHTML = `<div class="muted" style="font-size:12px;">目前同步資料中沒有 <code>signer_id</code> 開頭為 <code>G1</code> 的真實正面句子；上傳第一組（<code>G1-T01</code>…）並同步下載後會自動顯示階段一分析。</div>`;
+        if (cmpBox) cmpBox.innerHTML = '';
+        if (signerBox) signerBox.innerHTML = '';
+        if (sentBox) sentBox.innerHTML = '';
+        return;
+      }
+
+      if (btnPng) btnPng.classList.remove('hidden');
+      if (btnCsv) btnCsv.classList.remove('hidden');
+      if (cv) cv.classList.remove('hidden');
+
+      const ov = s1Res.overall;
+      if (badge) {
+        badge.textContent = `G1 共 ${ov.total} 句 · ${s1Res.signerIds.length} 人 · 放偵測 ${ov.putOk}/${ov.total} (${ov.rate}%)`;
+      }
+      if (notice) {
+        const sideNote = s1Res.excludedSideCount ? `（已自動排除 ${s1Res.excludedSideCount} 筆 <code>camera_view = side</code> 側面列避免重複計算）` : '';
+        const ovPosTxt = (typeof ov.meanDhX === 'number' && typeof ov.meanDhY === 'number')
+          ? `<code>dhX = ${ov.meanDhX >= 0 ? '+' : ''}${ov.meanDhX.toFixed(3)}</code>、<code>dhY = ${ov.meanDhY >= 0 ? '+' : ''}${ov.meanDhY.toFixed(3)}</code>（肩寬單位）`
+          : '—';
+        notice.innerHTML = `<div style="background:rgba(42,107,94,0.06);border:1px solid var(--border);border-radius:10px;padding:8px 12px;font-size:12px;">
+          <b>階段一總覽（G1）</b>：共 <b>${ov.total}</b> 句（${s1Res.signerIds.length} 位受試者：${s1Res.signerIds.join('、')}），放偵測 <b>${ov.putOk}/${ov.total}（${ov.rate}%）</b>，平均放停住位置（相對肩膀）：${ovPosTxt}${sideNote}。
+        </div>`;
+      }
+
+      // 比較表：代形詞放（蘋果、杯子）vs 詞彙放（書、衣服）＋各物件明細
+      const fmtRate = (st) => st.total ? `${st.putOk}/${st.total} (<b>${st.rate}%</b>)` : '—（無資料）';
+      const fmtPos = (st) => (st.total && typeof st.meanDhX === 'number' && typeof st.meanDhY === 'number')
+        ? `(${st.meanDhX >= 0 ? '+' : ''}${st.meanDhX.toFixed(2)}, ${st.meanDhY >= 0 ? '+' : ''}${st.meanDhY.toFixed(2)})` : '—';
+      const fmtSc = (st) => (st.total && typeof st.meanScore === 'number') ? st.meanScore.toFixed(3) : '—';
+      const coreDiff = (s1Res.classifierCore.rate !== null && s1Res.lexicalCore.rate !== null)
+        ? Math.round((s1Res.classifierCore.rate - s1Res.lexicalCore.rate) * 10) / 10 : null;
+
+      if (cmpBox) {
+        cmpBox.innerHTML = `
+          <table style="width:100%;font-size:12px;margin-bottom:10px;">
+            <thead>
+              <tr>
+                <th>放類型比較（階段一 G1）</th>
+                <th>句數</th>
+                <th>「放」偵測率</th>
+                <th>平均 putScore</th>
+                <th>平均停住位置 相對肩膀 (dhX, dhY)</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr style="background:rgba(42,107,94,0.07);">
+                <td><b>🎯 代形詞放（蘋果、杯子）</b></td>
+                <td style="text-align:center;">${s1Res.classifierCore.total}</td>
+                <td style="text-align:center;color:var(--sage);">${fmtRate(s1Res.classifierCore)}</td>
+                <td style="text-align:center;font-family:monospace;">${fmtSc(s1Res.classifierCore)}</td>
+                <td style="text-align:center;font-family:monospace;">${fmtPos(s1Res.classifierCore)}</td>
+              </tr>
+              <tr style="background:rgba(201,82,56,0.06);">
+                <td><b>📘 詞彙放（書、衣服）</b></td>
+                <td style="text-align:center;">${s1Res.lexicalCore.total}</td>
+                <td style="text-align:center;color:#c95238;">${fmtRate(s1Res.lexicalCore)}</td>
+                <td style="text-align:center;font-family:monospace;">${fmtSc(s1Res.lexicalCore)}</td>
+                <td style="text-align:center;font-family:monospace;">${fmtPos(s1Res.lexicalCore)}</td>
+              </tr>
+              ${coreDiff !== null ? `<tr>
+                <td colspan="5" style="font-size:11.5px;color:var(--muted);padding:6px 10px;">
+                  差異：<b>代形詞放（蘋果、杯子）</b> 比 <b>詞彙放（書、衣服）</b> ${coreDiff > 0 ? `高 <b style="color:var(--sage);">+${coreDiff}%</b>` : (coreDiff < 0 ? `低 <b style="color:#c95238;">${coreDiff}%</b>` : '<b>相同 (0%)</b>')}
+                  ${(s1Res.classifierAll.total > s1Res.classifierCore.total || s1Res.lexicalAll.total > s1Res.lexicalCore.total)
+                    ? `｜含全部 G1 物件時：代形詞類 ${fmtRate(s1Res.classifierAll)} vs 詞彙／平面類 ${fmtRate(s1Res.lexicalAll)}` : ''}
+                </td>
+              </tr>` : ''}
+            </tbody>
+          </table>
+          <table style="width:100%;font-size:11.5px;">
+            <thead>
+              <tr><th>各物件明細</th><th>分組</th><th>句數</th><th>「放」偵測率</th><th>平均 putScore</th><th>平均停住位置 (dhX, dhY)</th></tr>
+            </thead>
+            <tbody>${s1Res.perObject.map(o => {
+              const gBadge = o.coreGroup === 'classifier_core'
+                ? '<span style="color:var(--sage);font-weight:700;">代形詞放（核心）</span>'
+                : (o.coreGroup === 'lexical_core'
+                  ? '<span style="color:#c95238;font-weight:700;">詞彙放（核心）</span>'
+                  : `<span class="muted">${o.broadGroup === 'lexical' ? '詞彙／平面類' : '代形詞類'}</span>`);
+              return `<tr>
+                <td><b>${o.object_name}</b></td>
+                <td>${gBadge}</td>
+                <td style="text-align:center;">${o.total}</td>
+                <td style="text-align:center;">${fmtRate(o)}</td>
+                <td style="text-align:center;font-family:monospace;">${fmtSc(o)}</td>
+                <td style="text-align:center;font-family:monospace;">${fmtPos(o)}</td>
+              </tr>`;
+            }).join('')}</tbody>
+          </table>`;
+      }
+
+      // 每人統計表
+      if (signerBox) {
+        signerBox.innerHTML = `
+          <div style="font-weight:700;font-size:12.5px;margin-bottom:6px;">👤 每人統計（G1 受試者）</div>
+          <table style="width:100%;font-size:11.5px;">
+            <thead>
+              <tr><th>受試者</th><th>句數</th><th>放偵測率</th><th>均 putScore</th><th>平均停住位置 (dhX, dhY)</th><th>均 FPS</th></tr>
+            </thead>
+            <tbody>${s1Res.perSigner.map(p => `<tr>
+              <td><b>${p.signer_id}</b></td>
+              <td style="text-align:center;">${p.total}</td>
+              <td style="text-align:center;font-weight:700;color:${p.rate >= 70 ? 'var(--sage)' : '#c95238'};">${p.putOk}/${p.total} (${p.rate}%)</td>
+              <td style="text-align:center;font-family:monospace;">${fmtSc(p)}</td>
+              <td style="text-align:center;font-family:monospace;">${fmtPos(p)}</td>
+              <td style="text-align:center;font-family:monospace;">${p.meanFps}</td>
+            </tr>`).join('')}</tbody>
+          </table>`;
+      }
+
+      // 每句完整明細表
+      if (sentBox) {
+        sentBox.innerHTML = `
+          <div style="font-weight:700;font-size:12.5px;margin-bottom:6px;">📋 每句明細（共 ${s1Res.rows.length} 句）</div>
+          <table style="width:100%;font-size:11.5px;">
+            <thead>
+              <tr>
+                <th>受試者</th>
+                <th>物件／句子</th>
+                <th>類型</th>
+                <th>「放」偵測結果</th>
+                <th>putScore</th>
+                <th>停住位置 相對肩膀 (dhX, dhY)</th>
+                <th>hold 時間 / FPS</th>
+              </tr>
+            </thead>
+            <tbody>${s1Res.rows.map(r => {
+              const typeColor = r.coreGroup === 'classifier_core' ? 'var(--sage)' : (r.coreGroup === 'lexical_core' ? '#c95238' : 'var(--muted)');
+              const detHtml = r.is_put
+                ? `<span style="color:var(--sage);font-weight:700;">✅ 偵測為放</span>`
+                : `<span style="color:#c95238;font-weight:700;">❌ 未偵測（${r.put_status}）</span>`;
+              const posTxt = (typeof r.dhX_rel_shoulder === 'number' && typeof r.dhY_rel_shoulder === 'number')
+                ? `dhX=${r.dhX_rel_shoulder >= 0 ? '+' : ''}${r.dhX_rel_shoulder.toFixed(3)}, dhY=${r.dhY_rel_shoulder >= 0 ? '+' : ''}${r.dhY_rel_shoulder.toFixed(3)}`
+                : '—（手部格數不足）';
+              return `<tr>
+                <td><b>${r.signer_id}</b></td>
+                <td><b>${r.object_name}</b> <span class="muted">${r.label}</span></td>
+                <td style="color:${typeColor};font-weight:600;">${r.groupTag}</td>
+                <td style="text-align:center;">${detHtml}</td>
+                <td style="text-align:center;font-family:monospace;font-weight:700;">${r.put_score.toFixed(3)}</td>
+                <td style="text-align:center;font-family:monospace;">${posTxt}</td>
+                <td style="text-align:center;font-family:monospace;">${r.put_end_ms}ms / ${r.actual_fps}fps</td>
+              </tr>`;
+            }).join('')}</tbody>
+          </table>`;
+      }
+
+      drawQaStage1Canvas(s1Res);
+    }
+
+    function drawQaStage1Canvas(s1Res) {
+      const cv = document.getElementById('qaStage1Canvas');
+      if (!cv || !s1Res || !s1Res.rows.length) return;
+      const plotRows = s1Res.rows.filter(r => typeof r.dhX_rel_shoulder === 'number' && typeof r.dhY_rel_shoulder === 'number');
+      const ctx = cv.getContext('2d');
+      const W = cv.width, H = cv.height;
+      ctx.clearRect(0, 0, W, H);
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, W, H);
+      if (!plotRows.length) return;
+
+      const padL = 56, padR = 24, padT = 46, padB = 46;
+      const plotW = W - padL - padR, plotH = H - padT - padB;
+
+      const xs = plotRows.map(r => r.dhX_rel_shoulder);
+      const ys = plotRows.map(r => r.dhY_rel_shoulder);
+      const xMin = Math.min(-0.8, Math.floor((Math.min(...xs) - 0.15) * 10) / 10);
+      const xMax = Math.max(0.8, Math.ceil((Math.max(...xs) + 0.15) * 10) / 10);
+      const yMin = Math.min(-0.3, Math.floor((Math.min(...ys) - 0.15) * 10) / 10);
+      const yMax = Math.max(1.2, Math.ceil((Math.max(...ys) + 0.15) * 10) / 10);
+
+      const px = (x) => padL + ((x - xMin) / Math.max(0.1, xMax - xMin)) * plotW;
+      const py = (y) => padT + ((y - yMin) / Math.max(0.1, yMax - yMin)) * plotH;
+
+      ctx.fillStyle = '#1f2328';
+      ctx.font = 'bold 13.5px system-ui, sans-serif';
+      ctx.textAlign = 'left';
+      ctx.fillText(`階段一（G1）放停住位置（相對肩膀，n=${plotRows.length}）`, padL, 24);
+
+      const legends = [
+        { label: '代形詞放(蘋果/杯子)', color: '#247a68' },
+        { label: '詞彙放(書/衣服)', color: '#c95238' },
+        { label: '其他 G1 物件', color: '#6b7280' }
+      ];
+      let lx = padL;
+      ctx.font = '11px system-ui, sans-serif';
+      for (const lg of legends) {
+        ctx.fillStyle = lg.color;
+        ctx.beginPath(); ctx.arc(lx + 5, 37, 4.5, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#374151';
+        ctx.fillText(lg.label, lx + 14, 41);
+        lx += ctx.measureText(lg.label).width + 28;
+      }
+
+      ctx.strokeStyle = '#eceff1';
+      ctx.lineWidth = 1;
+      for (let i = 0; i <= 4; i++) {
+        const xv = xMin + ((xMax - xMin) * i) / 4;
+        const yv = yMin + ((yMax - yMin) * i) / 4;
+        ctx.beginPath(); ctx.moveTo(px(xv), padT); ctx.lineTo(px(xv), H - padB); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(padL, py(yv)); ctx.lineTo(W - padR, py(yv)); ctx.stroke();
+        ctx.fillStyle = '#6e7781'; ctx.font = '10px monospace';
+        ctx.textAlign = 'center'; ctx.fillText(xv.toFixed(1), px(xv), H - padB + 14);
+        ctx.textAlign = 'right'; ctx.fillText(yv.toFixed(1), padL - 6, py(yv) + 3);
+      }
+
+      ctx.save();
+      ctx.strokeStyle = '#9aa5b1';
+      ctx.setLineDash([4, 4]);
+      if (0 >= xMin && 0 <= xMax) { ctx.beginPath(); ctx.moveTo(px(0), padT); ctx.lineTo(px(0), H - padB); ctx.stroke(); }
+      if (0 >= yMin && 0 <= yMax) { ctx.beginPath(); ctx.moveTo(padL, py(0)); ctx.lineTo(W - padR, py(0)); ctx.stroke(); }
+      ctx.restore();
+
+      const colorOf = (r) => r.coreGroup === 'classifier_core' ? '#247a68' : (r.coreGroup === 'lexical_core' ? '#c95238' : '#6b7280');
+      for (const r of plotRows) {
+        const cx = px(r.dhX_rel_shoulder), cy = py(r.dhY_rel_shoulder);
+        const col = colorOf(r);
+        if (r.is_put) {
+          ctx.beginPath();
+          ctx.fillStyle = col + 'cc';
+          ctx.arc(cx, cy, 5.2, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.strokeStyle = '#fff';
+          ctx.lineWidth = 1.2;
+          ctx.stroke();
+        } else {
+          ctx.strokeStyle = col;
+          ctx.lineWidth = 2;
+          ctx.beginPath(); ctx.moveTo(cx - 4.5, cy - 4.5); ctx.lineTo(cx + 4.5, cy + 4.5); ctx.stroke();
+          ctx.beginPath(); ctx.moveTo(cx + 4.5, cy - 4.5); ctx.lineTo(cx - 4.5, cy + 4.5); ctx.stroke();
+        }
+      }
+
+      ctx.fillStyle = '#5c6670';
+      ctx.font = '11px system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('dhX_rel_shoulder（相對肩膀左右，慣用手外側為正）', padL + plotW / 2, H - 10);
+      ctx.save();
+      ctx.translate(14, padT + plotH / 2);
+      ctx.rotate(-Math.PI / 2);
+      ctx.fillText('dhY_rel_shoulder（肩膀下為正）', 0, 0);
+      ctx.restore();
+    }
+
+    function exportStage1Csv() {
+      const s1 = state.lastStage1Analysis;
+      if (!s1 || !s1.rows?.length) return;
+      const esc = v => {
+        const s = String(v ?? '');
+        return /[,"\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+      };
+      const headers = [
+        'sample_id', 'signer_id', 'person_key', 'sentence_id', 'object_id', 'object_name', 'label',
+        'core_group', 'broad_group', 'group_tag',
+        'is_put', 'put_score', 'put_status',
+        'dhX_rel_shoulder', 'dhY_rel_shoulder',
+        'put_start_ms', 'put_end_ms', 'actual_fps', 'frame_count', 'aspect_ratio'
+      ];
+      const lines = [headers.join(',')];
+      for (const r of s1.rows) {
+        lines.push([
+          r.sample_id, r.signer_id, r.person_key, r.sentence_id, r.object_id, r.object_name, r.label,
+          r.coreGroup, r.broadGroup, r.groupTag,
+          r.is_put ? 'TRUE' : 'FALSE', r.put_score, r.put_status,
+          r.dhX_rel_shoulder ?? '', r.dhY_rel_shoulder ?? '',
+          r.put_start_ms, r.put_end_ms, r.actual_fps, r.frame_count, r.aspect_ratio
+        ].map(esc).join(','));
+      }
+      triggerDownload(new Blob(['\uFEFF' + lines.join('\n')], { type: 'text/csv;charset=utf-8' }), 'tsl_stage1_G1_analysis.csv');
     }
 
     // 側面影片深度 §3：配對 A/B 句子，計算「只用正面 A」vs「正面 A ＋ 側面深度 B」比較與 dh_forward 統計
