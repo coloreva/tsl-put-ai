@@ -753,6 +753,7 @@
             <select id="recogDbSelect" style="width:auto;min-width:220px;" onchange="onRecogDbSelectChange()"></select>
             <button class="btn btn-primary btn-sm" onclick="runDbSampleRecognition(false)">開始分析（完整句子）</button>
             <button class="btn btn-sm" onclick="runDbSampleRecognition(true)" title="切掉前面名詞與處所詞，只分析 putStartMs～putEndMs 驗證 AI 不是靠名詞猜答案">✂️ 只看放的片段</button>
+            <button id="btnLoadFullSkeleton" class="btn btn-sm hidden" style="border-color:var(--sage);color:var(--sage);font-weight:700;" onclick="loadFullSkeletonForCurrentSample()" title="透過 Apps Script get_file 讀取雲端 .json.gz 並重播完整 478 點臉部與全身骨架">🧬 載入完整骨架（含臉部）</button>
           </div>
           <div class="row" style="gap:6px;">
             <label style="font-size:12px;display:inline-flex;align-items:center;gap:4px;">
@@ -767,6 +768,7 @@
             <button class="btn btn-sm" onclick="replayCurrentRecognition()">↻ 重新播放</button>
           </div>
         </div>
+        <div id="fullSkeletonStatusMsg" class="muted hidden" style="font-size:12px;"></div>
 
         <!-- 骨架重播進度條（支援暫停、拖曳、逐格微調以便精準標記放起迄時間） -->
         <div class="subcard between" style="padding:8px 12px;gap:8px;flex-wrap:wrap;">
@@ -817,6 +819,40 @@
       </div>
 
       <div class="card col-5 space-y">
+        <!-- 臉部非手動特徵即時數值面板（眉毛上揚、眼神方向、嘴巴張開；無臉部資料時明確標示） -->
+        <div id="recogFacePanel" class="subcard space-y-sm" style="border-color:var(--sage);background:#f7fbf9;">
+          <div class="between">
+            <span style="font-size:13px;font-weight:800;color:var(--sage);">😊 臉部非手動即時數值</span>
+            <span id="recogFaceStatusPill" class="pill">尚未播放</span>
+          </div>
+          <div id="recogFaceNotice" class="muted" style="font-size:12px;">選擇樣本並播放後，可點「🧬 載入完整骨架（含臉部）」檢視 478 點臉部輪廓與即時數值。</div>
+          <div id="recogFaceMetricsWrap" class="space-y-sm">
+            <div>
+              <div class="between" style="font-size:12px;">
+                <span style="font-weight:700;">眉毛上揚</span>
+                <span id="recogFaceBrowVal" style="font-family:monospace;font-weight:700;">—</span>
+              </div>
+              <div class="meter-track"><div id="recogFaceBrowBar" class="meter-fill" style="width:0%;background:#d9941e;"></div></div>
+              <div id="recogFaceBrowSub" class="muted" style="font-size:11px;">內眉上揚 / 外眉上揚</div>
+            </div>
+            <div>
+              <div class="between" style="font-size:12px;">
+                <span style="font-weight:700;">眼神方向</span>
+                <span id="recogFaceGazeVal" style="font-family:monospace;font-weight:700;">—</span>
+              </div>
+              <div id="recogFaceGazeSub" class="muted" style="font-size:11px;">上 / 下 / 左右</div>
+            </div>
+            <div>
+              <div class="between" style="font-size:12px;">
+                <span style="font-weight:700;">嘴巴張開</span>
+                <span id="recogFaceMouthVal" style="font-family:monospace;font-weight:700;">—</span>
+              </div>
+              <div class="meter-track"><div id="recogFaceMouthBar" class="meter-fill" style="width:0%;background:#c95238;"></div></div>
+              <div id="recogFaceMouthSub" class="muted" style="font-size:11px;">張口幅度 / 嘟嘴</div>
+            </div>
+          </div>
+        </div>
+
         <div>
           <h2>可解釋 AI 兩步推理儀表</h2>
           <p class="muted" style="margin:0;">拆解 4 項幾何與空間特徵，說明 AI 如何找「放」並判斷落點</p>
@@ -2738,14 +2774,52 @@
       ctx.restore();
     }
 
+    const BUILTIN_FACE_OVAL = [10,338,297,332,284,251,389,356,454,323,361,288,397,365,379,378,400,377,152,148,176,149,150,136,172,58,132,93,234,127,162,21,54,103,67,109,10];
+    const BUILTIN_RIGHT_EYE = [33,7,163,144,145,153,154,155,133,173,157,158,159,160,161,246,33];
+    const BUILTIN_LEFT_EYE = [263,249,390,373,374,380,381,382,362,398,384,385,386,387,388,466,263];
+    const BUILTIN_RIGHT_BROW = [[46,53,52,65,55],[70,63,105,66,107]];
+    const BUILTIN_LEFT_BROW = [[276,283,282,295,285],[300,293,334,296,336]];
+    const BUILTIN_LIPS_OUTER = [61,146,91,181,84,17,314,405,321,375,291,409,270,269,267,0,37,39,40,185,61];
+    const BUILTIN_LIPS_INNER = [78,95,88,178,87,14,317,402,318,324,308,415,310,311,312,13,82,81,80,191,78];
+    const BUILTIN_RIGHT_IRIS = [469,470,471,472,469];
+    const BUILTIN_LEFT_IRIS = [474,475,476,477,474];
+
+    function extractNormalizedFacePoints(frame) {
+      const raw = frame?.faceLandmarks || frame?.face?.landmarks || frame?.face?.points || null;
+      if (!Array.isArray(raw) || raw.length < 20) return null;
+      const out = [];
+      for (let i = 0; i < raw.length; i++) {
+        const p = raw[i];
+        if (Array.isArray(p) && p.length >= 2) {
+          out.push({ x: Number(p[0]) || 0, y: Number(p[1]) || 0, z: Number(p[2]) || 0 });
+        } else if (p && typeof p.x === 'number' && typeof p.y === 'number') {
+          out.push({ x: p.x, y: p.y, z: Number(p.z) || 0 });
+        }
+      }
+      return out.length >= 20 ? out : null;
+    }
+
+    function strokeFacePolyline(ctx, facePts, indices, W, H) {
+      let started = false;
+      ctx.beginPath();
+      for (let i = 0; i < indices.length; i++) {
+        const p = facePts[indices[i]];
+        if (!p) continue;
+        if (!started) { ctx.moveTo(p.x * W, p.y * H); started = true; }
+        else ctx.lineTo(p.x * W, p.y * H);
+      }
+      if (started) ctx.stroke();
+    }
+
     function drawRealFaceMesh(ctx, facePts, W, H) {
       if (!facePts || facePts.length < 400) return;
       const FL = window.realMediaPipe?.FaceLandmarker;
       ctx.save();
-      // Cyan triangular tesselation mesh
+
+      // 1. Subtle cyan 478-point mesh cloud (+ MediaPipe tesselation if loaded)
       if (FL?.FACE_LANDMARKS_TESSELATION) {
-        ctx.strokeStyle = 'rgba(92, 198, 224, 0.30)';
-        ctx.lineWidth = 0.7;
+        ctx.strokeStyle = 'rgba(92, 198, 224, 0.28)';
+        ctx.lineWidth = 0.65;
         ctx.beginPath();
         for (const c of FL.FACE_LANDMARKS_TESSELATION) {
           const a = facePts[c.start], b = facePts[c.end];
@@ -2754,31 +2828,54 @@
         }
         ctx.stroke();
       }
-      // Coral face oval, eyebrows, eyes & lips contours (exact style of reference screenshot!)
-      const contourSets = [
-        FL?.FACE_LANDMARKS_FACE_OVAL,
-        FL?.FACE_LANDMARKS_LIPS,
-        FL?.FACE_LANDMARKS_LEFT_EYE,
-        FL?.FACE_LANDMARKS_RIGHT_EYE,
-        FL?.FACE_LANDMARKS_LEFT_EYEBROW,
-        FL?.FACE_LANDMARKS_RIGHT_EYEBROW
-      ].filter(Boolean);
-      ctx.strokeStyle = '#e56852';
-      ctx.lineWidth = 1.45;
-      ctx.beginPath();
-      for (const set of contourSets) {
-        for (const c of set) {
-          const a = facePts[c.start], b = facePts[c.end];
-          if (!a || !b) continue;
-          ctx.moveTo(a.x * W, a.y * H); ctx.lineTo(b.x * W, b.y * H);
-        }
+      ctx.fillStyle = 'rgba(92, 198, 224, 0.48)';
+      for (let i = 0; i < facePts.length; i++) {
+        const p = facePts[i];
+        if (!p) continue;
+        ctx.fillRect(p.x * W - 0.8, p.y * H - 0.8, 1.6, 1.6);
       }
-      ctx.stroke();
+
+      // 2. Built-in contours (works deterministically even without MediaPipe CDN!)
+      // Face oval
+      ctx.strokeStyle = 'rgba(229, 104, 82, 0.72)';
+      ctx.lineWidth = 1.35;
+      strokeFacePolyline(ctx, facePts, BUILTIN_FACE_OVAL, W, H);
+
+      // Eyebrows (amber highlight)
+      ctx.strokeStyle = '#f5b841';
+      ctx.lineWidth = 1.9;
+      BUILTIN_RIGHT_BROW.forEach(path => strokeFacePolyline(ctx, facePts, path, W, H));
+      BUILTIN_LEFT_BROW.forEach(path => strokeFacePolyline(ctx, facePts, path, W, H));
+
+      // Eyes & Iris (cyan/mint highlight)
+      ctx.strokeStyle = '#3be0c2';
+      ctx.lineWidth = 1.5;
+      strokeFacePolyline(ctx, facePts, BUILTIN_RIGHT_EYE, W, H);
+      strokeFacePolyline(ctx, facePts, BUILTIN_LEFT_EYE, W, H);
+      if (facePts.length >= 478) {
+        ctx.strokeStyle = '#7dd3fc';
+        ctx.lineWidth = 1.25;
+        strokeFacePolyline(ctx, facePts, BUILTIN_RIGHT_IRIS, W, H);
+        strokeFacePolyline(ctx, facePts, BUILTIN_LEFT_IRIS, W, H);
+        [468, 473].forEach(idx => {
+          const ip = facePts[idx];
+          if (!ip) return;
+          ctx.beginPath(); ctx.fillStyle = '#ffffff'; ctx.arc(ip.x * W, ip.y * H, 1.8, 0, Math.PI * 2); ctx.fill();
+        });
+      }
+
+      // Lips outer & inner (coral highlight)
+      ctx.strokeStyle = '#f26b5b';
+      ctx.lineWidth = 1.65;
+      strokeFacePolyline(ctx, facePts, BUILTIN_LIPS_OUTER, W, H);
+      ctx.lineWidth = 1.2;
+      strokeFacePolyline(ctx, facePts, BUILTIN_LIPS_INNER, W, H);
+
       ctx.restore();
     }
 
     // 第 3b.4 節：僅繪製上半身肩膀參考線與單一鼻子點（無真實臉部點時不畫示意臉！）
-    function drawCompactHolisticBackdrop(ctx, W, H, poseMeta, faceMeta, hasRealFace = false) {
+    function drawCompactHolisticBackdrop(ctx, W, H, poseMeta, faceMeta, hasRealFace = false, hasRealPose = false) {
       const shX = (poseMeta?.shMid?.x ?? poseMeta?.nose?.x ?? 0.5) * W;
       const shY = (poseMeta?.shMid?.y ?? 0.64) * H;
       const shHalf = ((poseMeta?.shWidth ?? 0.34) * W) / 2;
@@ -2786,19 +2883,21 @@
       const ny = (poseMeta?.nose?.y ?? 0.32) * H;
 
       ctx.save();
-      // 上半身肩膀與軀幹參考線（mint teal）
-      ctx.strokeStyle = '#3be0c2';
-      ctx.lineWidth = 2.4;
-      ctx.beginPath();
-      ctx.moveTo(shX - shHalf, shY); ctx.lineTo(shX + shHalf, shY);
-      ctx.moveTo(shX - shHalf, shY); ctx.lineTo(shX - shHalf - 16, H * 0.96);
-      ctx.moveTo(shX - shHalf, shY); ctx.lineTo(shX - shHalf + 14, H * 0.96);
-      ctx.moveTo(shX + shHalf, shY); ctx.lineTo(shX + shHalf + 16, H * 0.96);
-      ctx.moveTo(shX + shHalf, shY); ctx.lineTo(shX + shHalf - 14, H * 0.96);
-      ctx.stroke();
-      [[shX - shHalf, shY], [shX + shHalf, shY]].forEach(([px, py]) => {
-        ctx.beginPath(); ctx.fillStyle = '#fff'; ctx.arc(px, py, 3.8, 0, Math.PI * 2); ctx.fill();
-      });
+      if (!hasRealPose) {
+        // 上半身肩膀與軀幹參考線（mint teal）
+        ctx.strokeStyle = '#3be0c2';
+        ctx.lineWidth = 2.4;
+        ctx.beginPath();
+        ctx.moveTo(shX - shHalf, shY); ctx.lineTo(shX + shHalf, shY);
+        ctx.moveTo(shX - shHalf, shY); ctx.lineTo(shX - shHalf - 16, H * 0.96);
+        ctx.moveTo(shX - shHalf, shY); ctx.lineTo(shX - shHalf + 14, H * 0.96);
+        ctx.moveTo(shX + shHalf, shY); ctx.lineTo(shX + shHalf + 16, H * 0.96);
+        ctx.moveTo(shX + shHalf, shY); ctx.lineTo(shX + shHalf - 14, H * 0.96);
+        ctx.stroke();
+        [[shX - shHalf, shY], [shX + shHalf, shY]].forEach(([px, py]) => {
+          ctx.beginPath(); ctx.fillStyle = '#fff'; ctx.arc(px, py, 3.8, 0, Math.PI * 2); ctx.fill();
+        });
+      }
 
       // 無真實臉部點時，絕不畫示意臉，只畫鼻子一點！
       if (!hasRealFace && poseMeta?.nose) {
@@ -2876,6 +2975,7 @@
       ctx.strokeRect(vx + 0.5, vy + 0.5, vw - 1, vh - 1);
 
       if (!frame) {
+        canvas.dataset.hasRealFace = 'false';
         ctx.save();
         ctx.translate(vx, vy);
         drawViewfinderCorners(ctx, vw, vh);
@@ -2883,8 +2983,9 @@
         return;
       }
 
-      const facePts = frame.face?.landmarks || frame.face?.points || null;
+      const facePts = extractNormalizedFacePoints(frame);
       const hasRealFace = Array.isArray(facePts) && facePts.length >= 20;
+      canvas.dataset.hasRealFace = hasRealFace ? 'true' : 'false';
       const handCount = (frame.dominant ? 1 : 0) + (frame.nonDominant ? 1 : 0);
 
       ctx.save();
@@ -2894,10 +2995,22 @@
       ctx.translate(vx, vy);
       drawViewfinderCorners(ctx, vw, vh);
 
+      let hasRealPose = false;
       if (frame.pose?.landmarks?.length >= 25) {
         drawPoseSkeleton(ctx, frame.pose.landmarks, vw, vh);
+        hasRealPose = true;
+      } else if (frame.pose?.keypoints && typeof frame.pose.keypoints === 'object') {
+        const kpArr = new Array(25).fill(null);
+        for (const k of Object.keys(frame.pose.keypoints)) {
+          const ki = Number(k);
+          if (!isNaN(ki) && ki >= 0 && ki < 25) kpArr[ki] = frame.pose.keypoints[k];
+        }
+        if (kpArr[11] && kpArr[12]) {
+          drawPoseSkeleton(ctx, kpArr, vw, vh);
+          hasRealPose = true;
+        }
       }
-      drawCompactHolisticBackdrop(ctx, vw, vh, frame.pose, frame.face, hasRealFace);
+      drawCompactHolisticBackdrop(ctx, vw, vh, frame.pose, frame.face, hasRealFace, hasRealPose);
       if (hasRealFace) {
         if (facePts.length >= 400) {
           drawRealFaceMesh(ctx, facePts, vw, vh);
@@ -2912,24 +3025,25 @@
       if (frame.dominant) drawHandSkeleton(ctx, frame.dominant.landmarks, vw, vh, '#f5b841', `主手 ${formatHandshapeTag(frame.dominant.handshape)} (${frame.dominant.palm === 'up' ? '朝上' : '朝下'})`);
       ctx.restore();
 
-      // 狀態標籤與角落資訊（畫面比例＋無臉部資料提示）
+      // 狀態標籤與角落資訊（畫面比例＋臉部狀態提示）
       drawHolisticStatusPill(ctx, handCount, hasRealFace ? 1 : 0, 1);
 
       ctx.save();
       ctx.font = '600 11px "Noto Sans TC", sans-serif';
       const rightBadges = [`比例 ${arInfo.label}`];
-      if (!hasRealFace) rightBadges.push('無臉部資料');
+      rightBadges.push(hasRealFace ? `完整臉部 ${facePts.length}點` : '此筆無臉部資料');
       let rxCursor = W - 12;
       for (let i = rightBadges.length - 1; i >= 0; i--) {
         const txt = rightBadges[i];
         const tw = ctx.measureText(txt).width;
         const bw = tw + 14;
         const bx = rxCursor - bw;
-        const isNoFace = txt === '無臉部資料';
-        ctx.fillStyle = isNoFace ? 'rgba(201, 82, 56, 0.88)' : 'rgba(15, 20, 23, 0.84)';
+        const isNoFace = txt === '此筆無臉部資料';
+        const isFullFace = txt.startsWith('完整臉部');
+        ctx.fillStyle = isNoFace ? 'rgba(201, 82, 56, 0.90)' : (isFullFace ? 'rgba(42, 133, 114, 0.90)' : 'rgba(15, 20, 23, 0.84)');
         roundRect(ctx, bx, 12, bw, 22, 6);
         ctx.fill();
-        ctx.strokeStyle = isNoFace ? 'rgba(255,255,255,0.28)' : 'rgba(148,163,184,0.35)';
+        ctx.strokeStyle = (isNoFace || isFullFace) ? 'rgba(255,255,255,0.28)' : 'rgba(148,163,184,0.35)';
         ctx.lineWidth = 1;
         ctx.stroke();
         ctx.fillStyle = '#ffffff';
@@ -3919,21 +4033,286 @@
       }
       const cur = getActiveRecogSample();
       loadManualPutMarkUI(cur);
+      updateFullSkeletonButtonUI(cur);
     }
 
     function getActiveRecogSample() {
+      const selId = document.getElementById('recogDbSelect')?.value || '';
+      if (selId) {
+        const hitSel = state.samples.find(x => x.id === selId);
+        if (hitSel) return hitSel;
+      }
       const metaId = state.recogMeta?.sampleId || state.recogMeta?.sample?.id || '';
       if (metaId) {
         const hit = state.samples.find(x => x.id === metaId);
         if (hit) return hit;
       }
-      const selId = document.getElementById('recogDbSelect')?.value || '';
-      return state.samples.find(x => x.id === selId) || null;
+      return null;
+    }
+
+    function extractDriveFileId(urlOrId) {
+      const s = String(urlOrId || '').trim();
+      if (!s) return '';
+      const m1 = s.match(/\/d\/([a-zA-Z0-9_-]{10,})/);
+      if (m1) return m1[1];
+      const m2 = s.match(/[?&]id=([a-zA-Z0-9_-]{10,})/);
+      if (m2) return m2[1];
+      if (/^[a-zA-Z0-9_-]{15,}$/.test(s)) return s;
+      return '';
+    }
+
+    async function gunzipBase64ToString(b64) {
+      const clean = String(b64 || '').replace(/\s+/g, '');
+      const bin = atob(clean);
+      const bytes = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+      if (typeof DecompressionStream === 'function') {
+        const ds = new DecompressionStream('gzip');
+        const stream = new Blob([bytes]).stream().pipeThrough(ds);
+        return await new Response(stream).text();
+      }
+      throw new Error('此瀏覽器不支援 DecompressionStream("gzip")，請改用最新版 Chrome / Safari / Edge');
+    }
+
+    function updateFullSkeletonButtonUI(sample) {
+      const btn = document.getElementById('btnLoadFullSkeleton');
+      const msg = document.getElementById('fullSkeletonStatusMsg');
+      if (!btn) return;
+      const hasUrl = Boolean(sample && String(sample.landmarksFileUrl || '').trim());
+      btn.classList.toggle('hidden', !hasUrl);
+      if (!hasUrl) {
+        if (msg) { msg.classList.add('hidden'); msg.textContent = ''; }
+        return;
+      }
+      if (sample._fullFramesLoaded && sample._fullFrames?.length) {
+        btn.textContent = sample._fullFramesHasFace ? '🧬 已載入完整骨架（含臉部）' : '🧬 已載入完整骨架（無臉部資料）';
+        if (msg) {
+          msg.classList.remove('hidden');
+          msg.style.color = sample._fullFramesHasFace ? 'var(--sage)' : 'var(--warn)';
+          msg.textContent = sample._fullFramesHasFace
+            ? `✅ 已載入完整骨架（${sample._fullFrames.length} 幀，含 478 點臉部輪廓與非手動數值）`
+            : `ℹ️ 已載入完整骨架（${sample._fullFrames.length} 幀，此筆無臉部資料，維持只畫鼻子、不畫假臉）`;
+        }
+      } else {
+        btn.textContent = '🧬 載入完整骨架（含臉部）';
+        if (msg) { msg.classList.add('hidden'); msg.textContent = ''; }
+      }
+    }
+
+    function formatGazeDirectionLabel(face) {
+      if (!face) return { dir: '—', detail: '—' };
+      const gUp = typeof face.gazeUp === 'number' ? face.gazeUp : null;
+      const gDown = typeof face.gazeDown === 'number' ? face.gazeDown : null;
+      const gSide = typeof face.gazeSide === 'number' ? face.gazeSide : null;
+      if (gUp === null && gDown === null && gSide === null) return { dir: '—', detail: '無眼神資料' };
+      const vDir = (gUp !== null && gUp > 0.30) ? '↑ 向上' : ((gDown !== null && gDown > 0.30) ? '↓ 向下' : '● 平視');
+      const hDir = (gSide !== null && gSide > 0.20) ? '→ 偏右' : ((gSide !== null && gSide < -0.20) ? '← 偏左' : '正中');
+      return {
+        dir: `${vDir} · ${hDir}`,
+        detail: `上 ${(gUp ?? 0).toFixed(2)} · 下 ${(gDown ?? 0).toFixed(2)} · 左右 ${(gSide ?? 0).toFixed(2)}`
+      };
+    }
+
+    function updateRecogFacePanel(frame, sample, meta) {
+      const pill = document.getElementById('recogFaceStatusPill');
+      const notice = document.getElementById('recogFaceNotice');
+      const browValEl = document.getElementById('recogFaceBrowVal');
+      const browBarEl = document.getElementById('recogFaceBrowBar');
+      const browSubEl = document.getElementById('recogFaceBrowSub');
+      const gazeValEl = document.getElementById('recogFaceGazeVal');
+      const gazeSubEl = document.getElementById('recogFaceGazeSub');
+      const mouthValEl = document.getElementById('recogFaceMouthVal');
+      const mouthBarEl = document.getElementById('recogFaceMouthBar');
+      const mouthSubEl = document.getElementById('recogFaceMouthSub');
+      if (!pill || !browValEl) return;
+
+      const facePts = extractNormalizedFacePoints(frame);
+      const hasRealFace = Array.isArray(facePts) && facePts.length >= 20;
+      const f = frame?.face || null;
+      const isFullLoaded = Boolean(meta?.isFullSkeleton || sample?._fullFramesLoaded);
+      const hasUrl = Boolean(sample && String(sample.landmarksFileUrl || '').trim());
+
+      if (!hasRealFace) {
+        pill.textContent = isFullLoaded || !hasUrl ? '此筆無臉部資料' : '精簡骨架（未載入臉部）';
+        pill.style.color = '#c95238';
+        pill.style.borderColor = '#c95238';
+        if (notice) {
+          notice.classList.remove('hidden');
+          notice.style.color = '#c95238';
+          notice.style.fontWeight = '700';
+          notice.textContent = (isFullLoaded || !hasUrl)
+            ? '⚠️ 此筆無臉部資料（維持只畫鼻子，不繪製假臉）'
+            : 'ℹ️ 目前為試算表精簡骨架（此筆無臉部資料，僅畫鼻子）；可點左側「🧬 載入完整骨架（含臉部）」讀取雲端 478 點資料。';
+        }
+        browValEl.textContent = '—';
+        if (browBarEl) browBarEl.style.width = '0%';
+        if (browSubEl) browSubEl.textContent = '此筆無臉部資料';
+        gazeValEl.textContent = '—';
+        if (gazeSubEl) gazeSubEl.textContent = '此筆無臉部資料';
+        mouthValEl.textContent = '—';
+        if (mouthBarEl) mouthBarEl.style.width = '0%';
+        if (mouthSubEl) mouthSubEl.textContent = '此筆無臉部資料';
+        return;
+      }
+
+      pill.textContent = `✅ 臉部 ${facePts.length} 點`;
+      pill.style.color = 'var(--sage)';
+      pill.style.borderColor = 'var(--sage)';
+      if (notice) notice.classList.add('hidden');
+
+      const browInner = typeof f?.browInnerUp === 'number' ? f.browInnerUp : (typeof f?.browUp === 'number' ? f.browUp : null);
+      const browOuter = typeof f?.browOuterUp === 'number' ? f.browOuterUp : null;
+      const browDown = typeof f?.browDown === 'number' ? f.browDown : null;
+      if (browInner !== null) {
+        browValEl.textContent = browInner.toFixed(3);
+        if (browBarEl) browBarEl.style.width = `${Math.max(0, Math.min(100, Math.round(browInner * 100)))}%`;
+        const extra = [];
+        if (browOuter !== null) extra.push(`外眉 ${browOuter.toFixed(2)}`);
+        if (browDown !== null) extra.push(`皺眉 ${browDown.toFixed(2)}`);
+        if (browSubEl) browSubEl.textContent = extra.length ? extra.join(' · ') : '內眉上揚幅度 (0–1)';
+      } else {
+        browValEl.textContent = '—';
+        if (browBarEl) browBarEl.style.width = '0%';
+        if (browSubEl) browSubEl.textContent = '無眉毛數值';
+      }
+
+      const gz = formatGazeDirectionLabel(f);
+      gazeValEl.textContent = gz.dir;
+      if (gazeSubEl) gazeSubEl.textContent = gz.detail;
+
+      const mouthOpen = typeof f?.jawOpen === 'number' ? f.jawOpen : (typeof f?.mouthOpen === 'number' ? f.mouthOpen : null);
+      const mouthPucker = typeof f?.mouthPucker === 'number' ? f.mouthPucker : null;
+      const mouthSmile = typeof f?.mouthSmile === 'number' ? f.mouthSmile : null;
+      if (mouthOpen !== null) {
+        mouthValEl.textContent = mouthOpen.toFixed(3);
+        if (mouthBarEl) mouthBarEl.style.width = `${Math.max(0, Math.min(100, Math.round(mouthOpen * 100)))}%`;
+        const extra = [];
+        if (mouthPucker !== null) extra.push(`嘟嘴 ${mouthPucker.toFixed(2)}`);
+        if (mouthSmile !== null) extra.push(`微笑 ${mouthSmile.toFixed(2)}`);
+        if (mouthSubEl) mouthSubEl.textContent = extra.length ? extra.join(' · ') : '張口幅度 (0–1)';
+      } else {
+        mouthValEl.textContent = '—';
+        if (mouthBarEl) mouthBarEl.style.width = '0%';
+        if (mouthSubEl) mouthSubEl.textContent = '無嘴巴數值';
+      }
+    }
+
+    async function loadFullSkeletonForCurrentSample() {
+      const s = getActiveRecogSample();
+      if (!s) {
+        alert('請先選擇要重播的真實語料樣本。');
+        return;
+      }
+      if (!String(s.landmarksFileUrl || '').trim()) {
+        alert('此筆樣本沒有 landmarks_file_url，無法從雲端載入完整骨架。');
+        return;
+      }
+      const ep = getGsEndpoint();
+      if (!ep) {
+        alert('請先在第 1 分頁綁定 Google Apps Script 網址，才能讀取雲端完整骨架檔案。');
+        return;
+      }
+      const fileId = extractDriveFileId(s.landmarksFileUrl);
+      if (!fileId) {
+        alert('無法從 landmarks_file_url 解析 Google 雲端檔案 ID：' + s.landmarksFileUrl);
+        return;
+      }
+
+      const btn = document.getElementById('btnLoadFullSkeleton');
+      const msg = document.getElementById('fullSkeletonStatusMsg');
+      if (btn) { btn.disabled = true; btn.textContent = '⏳ 正在載入並解壓完整骨架...'; }
+      if (msg) {
+        msg.classList.remove('hidden');
+        msg.style.color = 'var(--muted)';
+        msg.textContent = '☁️ 正在透過 Apps Script get_file 讀取雲端骨架檔（.json.gz）...';
+      }
+
+      try {
+        const res = await fetch(ep, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({
+            action: 'get_file',
+            file_id: fileId,
+            url: s.landmarksFileUrl
+          })
+        });
+        const data = await res.json();
+        if (!data?.ok) {
+          const errStr = String(data?.error || '讀取失敗');
+          if (errStr.includes('Unknown action')) {
+            throw new Error('Apps Script 尚未新增 get_file 動作，請更新至 v2.9 並以「管理部署作業→建立新版本」重新部署。');
+          }
+          throw new Error(errStr);
+        }
+
+        let jsonStr = '';
+        if (data.encoding === 'gzip_base64' && data.base64_data) {
+          jsonStr = await gunzipBase64ToString(data.base64_data);
+        } else if (typeof data.json_content === 'string') {
+          jsonStr = data.json_content;
+        } else if (typeof data.content === 'string') {
+          jsonStr = data.content;
+        } else {
+          throw new Error('回傳檔案格式不正確');
+        }
+
+        const parsed = JSON.parse(jsonStr);
+        let fullFrames = [];
+        if (Array.isArray(parsed?.frames) && parsed.frames.length) {
+          fullFrames = parsed.frames;
+        } else if (Array.isArray(parsed?.compact_landmarks) && parsed.compact_landmarks.length) {
+          fullFrames = unpackFramesFromSheet(parsed.compact_landmarks, parsed.fps || s.fps || 15);
+        } else if (Array.isArray(parsed) && parsed.length) {
+          fullFrames = typeof parsed[0] === 'object' && !Array.isArray(parsed[0])
+            ? parsed
+            : unpackFramesFromSheet(parsed, s.fps || 15);
+        }
+        if (!fullFrames.length) {
+          throw new Error('雲端骨架檔案內沒有可用影格');
+        }
+
+        const hasAnyRealFace = fullFrames.some(f => Boolean(extractNormalizedFacePoints(f)));
+        s._fullFrames = fullFrames;
+        s._fullFramesLoaded = true;
+        s._fullFramesHasFace = hasAnyRealFace;
+        s._fullFramesFileName = data.file_name || '';
+
+        const arInfo = resolveSampleAspectRatio(s, document.getElementById('recogAspectSelect')?.value || getSavedAspectMode());
+        startRecognitionPlayback(fullFrames, {
+          sample: s,
+          sampleId: s.id,
+          signerId: s.signerId,
+          objectId: s.objectId,
+          actualPlacement: s.placementLabel,
+          handedness: s.handedness || 'right',
+          videoWidth: parsed.video_width || s.videoWidth || 0,
+          videoHeight: parsed.video_height || s.videoHeight || 0,
+          fps: parsed.fps || s.fps,
+          putOnly: false,
+          isFullSkeleton: true,
+          hasAnyRealFace,
+          title: `[${s.signerId || 'D01'}] ${s.label} [完整骨架${hasAnyRealFace ? '·含臉部' : '·無臉部'}]`
+        });
+        updateFullSkeletonButtonUI(s);
+      } catch (err) {
+        if (msg) {
+          msg.classList.remove('hidden');
+          msg.style.color = '#c95238';
+          msg.textContent = `❌ 載入完整骨架失敗：${err?.message || err}`;
+        }
+      } finally {
+        if (btn) btn.disabled = false;
+        if (!s._fullFramesLoaded && btn) btn.textContent = '🧬 載入完整骨架（含臉部）';
+      }
     }
 
     function onRecogDbSelectChange() {
       const s = state.samples.find(x => x.id === document.getElementById('recogDbSelect')?.value);
       loadManualPutMarkUI(s);
+      updateFullSkeletonButtonUI(s);
+      const previewFrame = (s?._fullFramesLoaded && s._fullFrames?.length) ? s._fullFrames[0] : (s?.frames?.[0] || null);
+      updateRecogFacePanel(previewFrame, s, { isFullSkeleton: Boolean(s?._fullFramesLoaded) });
     }
 
     function stepRecogSample(delta) {
@@ -3963,6 +4342,7 @@
       renderLandmarkFrame(canvas, frames[safeIdx], `${meta.title} · ${safeIdx + 1}/${frames.length} (${tMs}ms)`, {
         aspectRatio: curAr.ratio, aspectLabel: curAr.label
       });
+      updateRecogFacePanel(frames[safeIdx], meta.sample || getActiveRecogSample(), meta);
       const p = safeIdx / Math.max(1, frames.length - 1);
       document.getElementById('recogPhaseBanner').textContent = `${meta.title}（${Math.round(p * 100)}% · ${tMs} ms）`;
       const scr = document.getElementById('recogScrubber');
@@ -4199,18 +4579,21 @@
       const s = state.samples.find(x => x.id === document.getElementById('recogDbSelect').value);
       if (!s) return;
       loadManualPutMarkUI(s);
+      updateFullSkeletonButtonUI(s);
       const arInfo = resolveSampleAspectRatio(s, document.getElementById('recogAspectSelect')?.value || getSavedAspectMode());
-      let framesToPlay = s.frames;
-      let titleSuffix = '';
+      const useFull = Boolean(s._fullFramesLoaded && s._fullFrames?.length);
+      const baseFrames = useFull ? s._fullFrames : s.frames;
+      let framesToPlay = baseFrames;
+      let titleSuffix = useFull ? ` [完整骨架${s._fullFramesHasFace ? '·含臉部' : '·無臉部'}]` : '';
       if (putOnly) {
-        const step1 = analyzeLandmarkSequence(s.frames, null, s.fps, {
+        const step1 = analyzeLandmarkSequence(baseFrames, null, s.fps, {
           forceBlind: true, skipPlacement: true, skipWordMatch: true, aspectRatio: arInfo.ratio, sample: s
         });
         if (step1.putEndMs > step1.putStartMs) {
-          const sliced = s.frames.filter(f => typeof f.timestampMs === 'number' && f.timestampMs >= step1.putStartMs && f.timestampMs <= step1.putEndMs);
+          const sliced = baseFrames.filter(f => typeof f.timestampMs === 'number' && f.timestampMs >= step1.putStartMs && f.timestampMs <= step1.putEndMs);
           if (sliced.length >= 2) {
             framesToPlay = sliced;
-            titleSuffix = ` [只看放 ${step1.putStartMs}–${step1.putEndMs}ms]`;
+            titleSuffix += ` [只看放 ${step1.putStartMs}–${step1.putEndMs}ms]`;
           }
         }
       }
@@ -4225,6 +4608,8 @@
         videoHeight: s.videoHeight || 0,
         fps: s.fps,
         putOnly,
+        isFullSkeleton: useFull,
+        hasAnyRealFace: Boolean(s._fullFramesHasFace),
         title: `[${s.signerId || 'D01'}] ${s.label}${titleSuffix}`
       });
     }
@@ -4296,7 +4681,10 @@
       });
       state.recogLastResult = res;
       document.getElementById('recogVerdictOverlay').classList.add('hidden');
-      loadManualPutMarkUI(meta.sample || getActiveRecogSample());
+      const activeSmp = meta.sample || getActiveRecogSample();
+      loadManualPutMarkUI(activeSmp);
+      updateFullSkeletonButtonUI(activeSmp);
+      renderRecogAtIndex(0);
       resumeRecognitionLoop();
     }
 
