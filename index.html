@@ -528,7 +528,30 @@
           </div>
 
           <div class="muted" style="font-size:11px;">
-            ※ 限制說明：本分析已完成單鏡頭 2D 長寬比校正（x 乘上 寬÷高 換成與 y 相同物理單位，無寬高舊資料預設 4:3）與肩寬正規化；<code>dh_z_rel_ndh</code>（單鏡頭前後深度）僅記錄於 CSV 供參考，不作為主要分類依據；未來將以雙機 3D 補強「裡面」深度判斷。
+            ※ 限制說明：本分析已完成單鏡頭 2D 長寬比校正（x 乘上 寬÷高 換成與 y 相同物理單位，無寬高舊資料預設 4:3）與肩寬正規化；<code>dh_z_rel_ndh</code>（單鏡頭前後深度）僅記錄於 CSV 供參考，不作為主要分類依據；有配對側面影片時將由下方雙機側面深度補強「裡面（容納）」前後深度。
+          </div>
+        </div>
+
+        <!-- 側面深度分析（第 2–3 節：正面 A ＋ 側面 B 配對，「容納：裡面」前後深度比較） -->
+        <div id="qaSideDepthSection" class="subcard hidden space-y" style="background:#fff;border-color:var(--sage);">
+          <div class="between">
+            <div>
+              <div style="font-weight:800;font-size:14px;">📐 有／沒有側面深度比較（正面 A ＋ 側面 B 配對｜「容納：裡面」前後深度）</div>
+              <div class="muted" style="font-size:11.5px;">側面左右方向＝人的前後方向（依鼻子與肩膀相對位置判斷面向左／右），以身體高度為單位算 <code>dh_forward</code>、<code>dh_minus_ndh_forward</code>、<code>path_forward</code>；只納入有配對 A/B 的真實句子。</div>
+            </div>
+            <div class="row" style="gap:6px;">
+              <span id="qaSideDepthBadge" class="pill">—</span>
+              <button class="btn btn-sm" id="btnDownloadSideDepthPng" onclick="downloadCanvasPng('qaSideDepthCanvas','TSL_PUT_側面深度_dh_forward.png')">🖼️ 下載深度圖</button>
+            </div>
+          </div>
+          <div id="qaSideDepthNotice"></div>
+          <div id="qaSideDepthCompareBox" style="overflow-x:auto;"></div>
+          <div class="grid-12" style="gap:14px;">
+            <div class="col-6 space-y-sm">
+              <canvas id="qaSideDepthCanvas" width="640" height="320" style="width:100%;height:auto;border:1px solid var(--border);border-radius:10px;background:#fff;"></canvas>
+              <div class="muted" style="font-size:11px;">比較「桌上」「書櫃中間層（容納）」「冰箱裡（容納）」等類別的側面 <code>dh_forward</code>（往前為正，以身體高度為單位）平均值與各句落點。</div>
+            </div>
+            <div class="col-6" id="qaSideDepthTableBox" style="overflow-x:auto;max-height:340px;overflow-y:auto;"></div>
           </div>
         </div>
       </div>
@@ -1643,6 +1666,14 @@
     };
     const PLACEMENT_FEAT_KEYS = Object.keys(PLACEMENT_FEAT_WEIGHTS);
 
+    // 側面影片深度 §2：側面深度特徵（不併入一般正面 PLACEMENT_FEAT_KEYS，避免影響純正面分析）
+    const SIDE_DEPTH_FEAT_WEIGHTS = {
+      dh_forward: 2.0,
+      dh_minus_ndh_forward: 1.8,
+      path_forward: 1.5
+    };
+    const SIDE_DEPTH_FEAT_KEYS = Object.keys(SIDE_DEPTH_FEAT_WEIGHTS);
+
     // 第 2 節：特徵組合比較
     const PLACEMENT_FEATURE_SETS = {
       all: {
@@ -2142,6 +2173,188 @@
       };
     }
 
+    // 側面影片深度 §2：從配對的側面影片 (B) 計算前後深度特徵（以「身體高度」為單位；先用鼻子相對於肩膀判斷面向左／右）
+    function extractSideDepthFeatures(frontSample, frontPutRes, sideSample) {
+      const bFrames = (sideSample?.frames || []).filter(f => f && f.dominant && getPalmCenter(f.dominant));
+      if (bFrames.length < 3) return null;
+
+      const fpsB = Number(sideSample.fps) || 30;
+      const stepB = 1000 / Math.max(5, fpsB);
+      const stampedB = bFrames.map((f, i) => ({
+        ...f,
+        _ts: (typeof f.timestampMs === 'number' && !isNaN(f.timestampMs)) ? f.timestampMs : Math.round(i * stepB)
+      }));
+
+      // 1. 取得正面 A 的 hold 時間（putEndMs）與動作開始時間（putStartMs）
+      const aFrames = frontSample?.frames || [];
+      const aLastTs = aFrames.length ? (aFrames[aFrames.length - 1]?.timestampMs || 0) : 0;
+      const aFirstTs = aFrames.length ? (aFrames[0]?.timestampMs || 0) : 0;
+      const holdMsA = (frontPutRes && frontPutRes.putEndMs > 0)
+        ? frontPutRes.putEndMs
+        : ((Number(frontSample?.putEndMs) > 0) ? Number(frontSample.putEndMs) : aLastTs);
+      const startMsA = (frontPutRes && frontPutRes.putStartMs > 0)
+        ? frontPutRes.putStartMs
+        : ((Number(frontSample?.putStartMs) > 0) ? Number(frontSample.putStartMs) : aFirstTs);
+
+      // 2. 用 sync_offset_ms = clap_ms(B) - clap_ms(A) 換算到側面 B 時間軸
+      let syncOffsetMs = null;
+      let isAligned = false;
+      const rawSideOff = sideSample?.syncOffsetMs;
+      const rawFrontOff = frontSample?.syncOffsetMs;
+      if (rawSideOff !== '' && rawSideOff !== null && rawSideOff !== undefined && !isNaN(Number(rawSideOff))) {
+        syncOffsetMs = Math.round(Number(rawSideOff));
+        isAligned = true;
+      } else if (rawFrontOff !== '' && rawFrontOff !== null && rawFrontOff !== undefined && !isNaN(Number(rawFrontOff))) {
+        syncOffsetMs = Math.round(Number(rawFrontOff));
+        isAligned = true;
+      } else if (
+        sideSample?.clapMs !== '' && sideSample?.clapMs !== undefined && !isNaN(Number(sideSample.clapMs)) &&
+        frontSample?.clapMs !== '' && frontSample?.clapMs !== undefined && !isNaN(Number(frontSample.clapMs))
+      ) {
+        syncOffsetMs = Math.round(Number(sideSample.clapMs) - Number(frontSample.clapMs));
+        isAligned = true;
+      } else {
+        syncOffsetMs = 0;
+        isAligned = false;
+      }
+
+      const holdMsB = holdMsA + syncOffsetMs;
+      const startMsB = startMsA + syncOffsetMs;
+
+      // 取 holdMsB 前後各 200 ms 的平均（若視窗內無影格則退回最接近 holdMsB 的 3 幀）
+      let holdWinB = stampedB.filter(f => f._ts >= holdMsB - 200 && f._ts <= holdMsB + 200);
+      let holdWindowFallback = false;
+      if (!holdWinB.length) {
+        holdWindowFallback = true;
+        holdWinB = [...stampedB]
+          .sort((a, b) => Math.abs(a._ts - holdMsB) - Math.abs(b._ts - holdMsB))
+          .slice(0, Math.min(3, stampedB.length));
+      }
+
+      // 動作起點視窗（startMsB 前後 200 ms，否則最接近的 3 幀）
+      let startWinB = stampedB.filter(f => f._ts >= startMsB - 200 && f._ts <= startMsB + 200);
+      if (!startWinB.length) {
+        startWinB = [...stampedB]
+          .sort((a, b) => Math.abs(a._ts - startMsB) - Math.abs(b._ts - startMsB))
+          .slice(0, Math.min(3, stampedB.length));
+      }
+
+      const medianOf = (arr) => {
+        if (!arr.length) return 0;
+        const s = [...arr].sort((a, b) => a - b);
+        const mid = Math.floor(s.length / 2);
+        return s.length % 2 ? s[mid] : (s[mid - 1] + s[mid]) / 2;
+      };
+      const mean = (arr, fb = 0) => arr.length ? (arr.reduce((a, b) => a + b, 0) / arr.length) : fb;
+
+      // 3. §2.4 判斷人物面向左或面向右（用鼻子在肩膀的哪一側判斷；nose.x > shMid.x 表示面向右，+x 往前）
+      const noseShDx = [];
+      for (const f of stampedB) {
+        if (f.pose?.nose && f.pose?.shMid && typeof f.pose.nose.x === 'number' && typeof f.pose.shMid.x === 'number') {
+          noseShDx.push(f.pose.nose.x - f.pose.shMid.x);
+        }
+      }
+      let forwardSign = 1;
+      let facing = 'right';
+      let facingSource = 'nose_vs_shoulder';
+      if (noseShDx.length) {
+        const medDx = medianOf(noseShDx);
+        forwardSign = medDx >= 0 ? 1 : -1;
+        facing = forwardSign > 0 ? 'right' : 'left';
+      } else {
+        // 極少數無骨架身體點時退回主手相對於畫面中心位置
+        facingSource = 'hand_fallback';
+        const handDx = holdWinB.map(f => getPalmCenter(f.dominant).x - 0.5);
+        forwardSign = medianOf(handDx) >= 0 ? 1 : -1;
+        facing = forwardSign > 0 ? 'right' : 'left';
+      }
+
+      // 4. §2.3 側面畫面長寬比校正與「肩膀到髖部的身體高度」單位
+      const arB = resolveSampleAspectRatio(sideSample, 'auto').ratio;
+      let exactHipCount = 0;
+      const getSideBodyRef = (f) => {
+        const po = f.pose;
+        const shX = (po?.shMid && typeof po.shMid.x === 'number') ? po.shMid.x : 0.5;
+        const shY = (po?.shMid && typeof po.shMid.y === 'number') ? po.shMid.y : 0.45;
+        let torsoH = 0;
+        // 優先使用真實髖部點（keypoints/landmarks[23,24] 或 hipMid）
+        if (po?.hipMid && typeof po.hipMid.y === 'number') {
+          torsoH = Math.abs(po.hipMid.y - shY);
+          if (torsoH > 0.08) exactHipCount++;
+        } else {
+          const pts = po?.keypoints || po?.landmarks;
+          if (pts && (pts[23] || pts[24])) {
+            const hy = (pts[23] && pts[24]) ? ((pts[23].y + pts[24].y) / 2) : (pts[23]?.y ?? pts[24]?.y);
+            if (typeof hy === 'number') {
+              torsoH = Math.abs(hy - shY);
+              if (torsoH > 0.08) exactHipCount++;
+            }
+          }
+        }
+        // 若 compact_landmarks 未存髖部，改用垂直「鼻到肩高度 × 2.8」（側面旋轉不變，等效肩到髖高度）
+        if (!(torsoH > 0.08)) {
+          if (po?.nose && typeof po.nose.y === 'number') {
+            const headToSh = Math.abs(shY - po.nose.y);
+            torsoH = Math.max(0.15, Math.min(0.75, headToSh * 2.8));
+          } else {
+            torsoH = 0.35;
+          }
+        }
+        return { shX, shY, torsoH };
+      };
+
+      const dhFwdVals = [];
+      const dhMinusNdhFwdVals = [];
+      for (const f of holdWinB) {
+        const dp = getPalmCenter(f.dominant);
+        const { shX, torsoH } = getSideBodyRef(f);
+        const dhFwd = (((dp.x - shX) * arB) * forwardSign) / torsoH;
+        dhFwdVals.push(dhFwd);
+        if (f.nonDominant && getPalmCenter(f.nonDominant)) {
+          const np = getPalmCenter(f.nonDominant);
+          const diffFwd = (((dp.x - np.x) * arB) * forwardSign) / torsoH;
+          dhMinusNdhFwdVals.push(diffFwd);
+        }
+      }
+
+      const startFwdVals = [];
+      for (const f of startWinB) {
+        const dp = getPalmCenter(f.dominant);
+        const { shX, torsoH } = getSideBodyRef(f);
+        startFwdVals.push((((dp.x - shX) * arB) * forwardSign) / torsoH);
+      }
+
+      const dhForward = mean(dhFwdVals, 0);
+      const startForward = mean(startFwdVals, dhForward);
+      const pathForward = dhForward - startForward;
+      const dhMinusNdhForward = dhMinusNdhFwdVals.length ? mean(dhMinusNdhFwdVals, 0) : 0;
+
+      const rawAngle = Number(sideSample?.sideAngleDeg);
+      const sideAngleDeg = (!isNaN(rawAngle) && rawAngle > 0) ? Math.round(rawAngle) : 90;
+      const isApproxDepth = Math.abs(sideAngleDeg - 90) > 1;
+
+      return {
+        dh_forward: r3(dhForward),
+        dh_minus_ndh_forward: r3(dhMinusNdhForward),
+        path_forward: r3(pathForward),
+        side_ndh_present: r3(dhMinusNdhFwdVals.length / Math.max(1, holdWinB.length)),
+        facing,
+        facingZh: facing === 'right' ? '面向右 (+x 往前)' : '面向左 (-x 往前)',
+        facingSource,
+        forwardSign,
+        syncOffsetMs,
+        isAligned,
+        holdMsA: Math.round(holdMsA),
+        holdMsB: Math.round(holdMsB),
+        holdWindowFrames: holdWinB.length,
+        holdWindowFallback,
+        sideAngleDeg,
+        isApproxDepth,
+        torsoSource: exactHipCount > 0 ? 'hip_exact' : 'nose_to_sh_est',
+        aspectRatioB: r3(arB)
+      };
+    }
+
     // 第 1 節：每人標準化（依 person_key 分組，空白時用 signer_id；對每人自己的句子特徵減去中位數除以標準差 ≥ 0.05，絕不用答案標籤）
     function applyPerSignerNormalization(items, featKeys = PLACEMENT_FEAT_KEYS) {
       const getGroupKey = (it) => String(it.person_group || it.person_key || it.signer_id || 'UNKNOWN').trim() || 'UNKNOWN';
@@ -2211,7 +2424,7 @@
       }
 
       const toVec = (ft) => featKeys.map(k => {
-        const w = useWeights ? (PLACEMENT_FEAT_WEIGHTS[k] || 1) : 1;
+        const w = useWeights ? (PLACEMENT_FEAT_WEIGHTS[k] || SIDE_DEPTH_FEAT_WEIGHTS[k] || 1) : 1;
         return (((Number(ft[k]) || 0) - mu[k]) / sd[k]) * Math.sqrt(w);
       });
       const trainVecs = validItems.map(it => ({ label: it.label, vec: toVec(it.features) }));
@@ -4215,9 +4428,13 @@
       const getPersonGroup = (s) => String(s.personKey || '').trim() || String(s.signerId || '').trim();
       const signers = [...new Set(eligible.map(getPersonGroup))].sort();
       if (!eligible.length || signers.length < 2) {
+        const sideRes = computeSideDepthAnalysis(method, featureSetId, signerNorm);
+        state.lastSideDepthAnalysis = sideRes;
+        renderSideDepthSection(sideRes);
         if (emptyEl) {
           emptyEl.classList.remove('hidden');
-          emptyEl.innerHTML = `<b style="color:var(--warn);">⚠️ 符合條件的真實語料不足</b>（目前找到 <b>${eligible.length}</b> 句、<b>${signers.length}</b> 位受試者：${signers.join('、') || '無'}）。請先按上方「⬇️ 同步下載」從 Google 試算表載入第 1 批真實語料！`;
+          emptyEl.innerHTML = `<b style="color:var(--warn);">⚠️ 一般正面 5 類 LOSO 語料不足</b>（目前找到 <b>${eligible.length}</b> 句、<b>${signers.length}</b> 位受試者：${signers.join('、') || '無'}，需至少 2 位受試者）。` +
+            (sideRes.pairs.length ? `下方已顯示 <b>${sideRes.pairs.length}</b> 對正面＋側面配對句子的側面深度試拍分析。` : '請先按上方「⬇️ 同步下載」從 Google 試算表載入第 1 批真實語料！');
         }
         if (wrapEl) wrapEl.classList.add('hidden');
         state.lastQuickAnalysis = null;
@@ -4488,6 +4705,492 @@
             </tr>`).join('')}</tbody>
           </table>` : '';
       }
+
+      // 8. 側面影片深度比較（§2–§3：只用有配對 A/B 的真實句子，不影響上方純正面分析）
+      const sideRes = computeSideDepthAnalysis(method, featureSetId, signerNorm);
+      state.lastSideDepthAnalysis = sideRes;
+      if (state.lastQuickAnalysis) {
+        state.lastQuickAnalysis.sideDepth = sideRes;
+        // 若主表樣本有配對到側面深度，順帶附掛以便匯出 CSV
+        const byFrontId = new Map((sideRes.pairs || []).map(p => [p.frontSampleId, p]));
+        for (const r of state.lastQuickAnalysis.rows) {
+          const sp = byFrontId.get(r.sample_id);
+          if (sp) r.sideDepth = sp.depth;
+        }
+      }
+      renderSideDepthSection(sideRes);
+    }
+
+    // 側面影片深度 §3：配對 A/B 句子，計算「只用正面 A」vs「正面 A ＋ 側面深度 B」比較與 dh_forward 統計
+    function computeSideDepthAnalysis(method = 'prototype', featureSetId = 'all', signerNorm = true) {
+      const realSentences = state.samples.filter(s =>
+        s && s.dataSource !== 'demo' && s.reviewStatus !== 'duplicate' &&
+        (s.clipType || 'sentence') === 'sentence' &&
+        String(s.pairId || '').trim() !== ''
+      );
+
+      const byPair = new Map();
+      for (const s of realSentences) {
+        const pid = String(s.pairId || '').trim();
+        if (!byPair.has(pid)) byPair.set(pid, { fronts: [], sides: [] });
+        if ((s.cameraView || 'front') === 'side') byPair.get(pid).sides.push(s);
+        else byPair.get(pid).fronts.push(s);
+      }
+
+      const pairs = [];
+      const skippedPairs = [];
+      for (const [pairId, grp] of byPair.entries()) {
+        if (!grp.fronts.length || !grp.sides.length) continue;
+        const frontS = grp.fronts[0];
+        const sideS = grp.sides[0];
+        if (!frontS.frames || frontS.frames.length < 4) {
+          skippedPairs.push({ pairId, reason: '正面影片骨架不足' });
+          continue;
+        }
+        if (!sideS.frames || sideS.frames.length < 4) {
+          skippedPairs.push({ pairId, reason: '側面影片骨架不足（不產生假骨架）' });
+          continue;
+        }
+
+        const arA = resolveSampleAspectRatio(frontS, 'auto');
+        const putResA = analyzeLandmarkSequence(frontS.frames, null, frontS.fps, {
+          forceBlind: true, skipPlacement: true, skipWordMatch: true,
+          handedness: frontS.handedness || 'right', aspectRatio: arA.ratio, sample: frontS
+        });
+        const featA = extractPlacementFeatures(frontS.frames, putResA, frontS.handedness || 'right', arA.ratio);
+        const depth = extractSideDepthFeatures(frontS, putResA, sideS);
+        if (!featA || !depth) {
+          skippedPairs.push({ pairId, reason: '無法抽取有效深度特徵' });
+          continue;
+        }
+
+        const personKey = String(frontS.personKey || sideS.personKey || '').trim();
+        const signerId = String(frontS.signerId || sideS.signerId || '').trim();
+        const personGroup = personKey || signerId;
+        const featAB = {
+          ...featA,
+          dh_forward: depth.dh_forward,
+          dh_minus_ndh_forward: depth.dh_minus_ndh_forward,
+          path_forward: depth.path_forward
+        };
+
+        pairs.push({
+          pairId,
+          frontSampleId: frontS.id,
+          sideSampleId: sideS.id,
+          signerId,
+          personKey,
+          personGroup,
+          label: frontS.label || sideS.label || '',
+          placementLabel: frontS.placementLabel || sideS.placementLabel || '',
+          featA,
+          featAB,
+          depth,
+          putResA
+        });
+      }
+
+      // 依類別統計 dh_forward 平均與所有點（特別關注：桌上 vs 書櫃中間層 vs 冰箱裡）
+      const classOrder = ['table_on', 'shelf_in', 'fridge_in', 'table_under', 'shelf_top_level'];
+      const classDepthStats = {};
+      for (const cls of classOrder) {
+        const items = pairs.filter(p => p.placementLabel === cls);
+        const vals = items.map(p => p.depth.dh_forward);
+        const diffVals = items.map(p => p.depth.dh_minus_ndh_forward);
+        const pathVals = items.map(p => p.depth.path_forward);
+        classDepthStats[cls] = {
+          count: items.length,
+          values: vals,
+          meanDhForward: vals.length ? r3(vals.reduce((a, b) => a + b, 0) / vals.length) : null,
+          meanDiffForward: diffVals.length ? r3(diffVals.reduce((a, b) => a + b, 0) / diffVals.length) : null,
+          meanPathForward: pathVals.length ? r3(pathVals.reduce((a, b) => a + b, 0) / pathVals.length) : null
+        };
+      }
+
+      const personGroups = [...new Set(pairs.map(p => p.personGroup))].sort();
+      const valid5Pairs = pairs.filter(p => PLACEMENT_CLASSES_5.includes(p.placementLabel));
+      const distinctClasses = [...new Set(valid5Pairs.map(p => p.placementLabel))];
+      const hasApproxAngle = pairs.some(p => p.depth.isApproxDepth);
+      const non90Angles = [...new Set(pairs.filter(p => p.depth.isApproxDepth).map(p => p.depth.sideAngleDeg))].sort((a, b) => a - b);
+      const hasUnaligned = pairs.some(p => !p.depth.isAligned);
+      const hasEstTorso = pairs.some(p => p.depth.torsoSource !== 'hip_exact');
+
+      // §3：樣本很少時（例如只有研究者自己，< 2 人或 < 10 對或 < 2 類），不算 LOSO，標示「試拍資料，僅供參考」
+      const isPilot = personGroups.length < 2 || valid5Pairs.length < 10 || distinctClasses.length < 2;
+
+      let losoCompare = null;
+      if (!isPilot) {
+        const frontSet = PLACEMENT_FEATURE_SETS[featureSetId] || PLACEMENT_FEATURE_SETS.all;
+        const frontKeys = [...frontSet.keys];
+        const abKeys = [...frontKeys, ...SIDE_DEPTH_FEAT_KEYS];
+
+        const evalPairedLoso = (keys, useAB) => {
+          let pool = valid5Pairs.map(p => ({
+            pairId: p.pairId,
+            signer_id: p.signerId,
+            person_key: p.personKey,
+            person_group: p.personGroup,
+            label: p.placementLabel,
+            features: useAB ? p.featAB : p.featA
+          }));
+          if (signerNorm) pool = applyPerSignerNormalization(pool, keys);
+          const byPid = new Map(pool.map(x => [x.pairId, x]));
+
+          let total = 0, ok = 0;
+          const perClass = {};
+          PLACEMENT_CLASSES_5.forEach(c => { perClass[c] = { total: 0, ok: 0 }; });
+
+          for (const testPerson of personGroups) {
+            const train = pool.filter(x => x.person_group !== testPerson);
+            const test = valid5Pairs.filter(p => p.personGroup === testPerson);
+            if (!train.length || !test.length) continue;
+            const clf = buildPlacementClassifier(train, method, keys);
+            if (!clf) continue;
+            for (const item of test) {
+              const feat = byPid.get(item.pairId)?.features || (useAB ? item.featAB : item.featA);
+              const pred = classifyPlacement([], item.putResA, { classifier: clf, features: feat })?.predictedPlacement || clf.majorityClass;
+              const isOk = pred === item.placementLabel;
+              total++;
+              if (isOk) ok++;
+              perClass[item.placementLabel].total++;
+              if (isOk) perClass[item.placementLabel].ok++;
+            }
+          }
+          const containTotal = perClass.shelf_in.total + perClass.fridge_in.total;
+          const containOk = perClass.shelf_in.ok + perClass.fridge_in.ok;
+          return {
+            total,
+            ok,
+            acc: total ? Math.round((ok / total) * 1000) / 10 : 0,
+            perClass,
+            containTotal,
+            containOk,
+            containAcc: containTotal ? Math.round((containOk / containTotal) * 1000) / 10 : null
+          };
+        };
+
+        const resA = evalPairedLoso(frontKeys, false);
+        const resAB = evalPairedLoso(abKeys, true);
+        losoCompare = {
+          method,
+          featureSetId,
+          featureSetLabel: frontSet.label,
+          signerNorm,
+          frontOnly: resA,
+          frontPlusSide: resAB
+        };
+      }
+
+      return {
+        pairs,
+        skippedPairs,
+        personGroups,
+        distinctClasses,
+        classDepthStats,
+        isPilot,
+        hasApproxAngle,
+        non90Angles,
+        hasUnaligned,
+        hasEstTorso,
+        losoCompare
+      };
+    }
+
+    function renderSideDepthSection(sideRes) {
+      const sec = document.getElementById('qaSideDepthSection');
+      if (!sec) return;
+      const badge = document.getElementById('qaSideDepthBadge');
+      const notice = document.getElementById('qaSideDepthNotice');
+      const cmpBox = document.getElementById('qaSideDepthCompareBox');
+      const tblBox = document.getElementById('qaSideDepthTableBox');
+      const btnPng = document.getElementById('btnDownloadSideDepthPng');
+
+      if (!sideRes || !sideRes.pairs.length) {
+        // 原本只有正面資料時：顯示簡潔提示（完全不影響純正面分析）
+        sec.classList.remove('hidden');
+        if (badge) badge.textContent = '尚無 A/B 配對句子';
+        if (btnPng) btnPng.classList.add('hidden');
+        if (notice) {
+          notice.innerHTML = `<div class="muted" style="font-size:12px;">目前同步資料中沒有配對的正面＋側面（<code>pair_id</code>）句子；請先於「📱 手機影片補登頁 (upload.html)」上傳 <code>_A</code>／<code>_B</code> 影片並同步下載後，這裡會自動顯示「有／沒有側面深度」比較與各類 <code>dh_forward</code>。${sideRes?.skippedPairs?.length ? `<br><span style="color:var(--warn);">（另有 ${sideRes.skippedPairs.length} 對因側面骨架不足已排除，絕不產生假骨架。）</span>` : ''}</div>`;
+        }
+        if (cmpBox) cmpBox.innerHTML = '';
+        if (tblBox) tblBox.innerHTML = '';
+        const cv = document.getElementById('qaSideDepthCanvas');
+        if (cv) cv.classList.add('hidden');
+        return;
+      }
+
+      sec.classList.remove('hidden');
+      if (btnPng) btnPng.classList.remove('hidden');
+      const cv = document.getElementById('qaSideDepthCanvas');
+      if (cv) cv.classList.remove('hidden');
+
+      if (badge) {
+        badge.textContent = sideRes.isPilot
+          ? `🧪 試拍資料（${sideRes.pairs.length} 對 · ${sideRes.personGroups.length} 人）`
+          : `✅ 配對 LOSO：${sideRes.pairs.length} 對 · ${sideRes.personGroups.length} 人`;
+      }
+
+      // 標示試拍模式、非 90° 近似值、未對齊或估計身體高度等重要提醒
+      const alerts = [];
+      if (sideRes.isPilot) {
+        alerts.push(`<div style="background:#fff6e5;border:1px solid #e6c07b;color:#7a4f01;border-radius:10px;padding:10px 12px;font-size:12.5px;font-weight:700;">
+          🧪 試拍資料，僅供參考：目前配對 A/B 僅有 ${sideRes.pairs.length} 句（${sideRes.personGroups.length} 位受試者：${sideRes.personGroups.join('、')}、${sideRes.distinctClasses.length} 類空間），樣本數不足以進行跨受試者 LOSO，下方直接列出每一句的側面深度值與各類平均 <code>dh_forward</code>。
+        </div>`);
+      }
+      if (sideRes.hasApproxAngle) {
+        alerts.push(`<div style="background:#fdecea;border:1px solid #e6a89c;color:#9b2c2c;border-radius:10px;padding:8px 12px;font-size:12px;font-weight:700;">
+          ⚠️ 深度為近似值：含側面角度非 90° 的影片（${sideRes.non90Angles.map(a => a + '°').join('、')}），側面水平位移未做三角幾何還原，報告解讀請註明為近似深度。
+        </div>`);
+      }
+      if (sideRes.hasUnaligned) {
+        alerts.push(`<div style="background:#fff6e5;border:1px solid #e6c07b;color:#7a4f01;border-radius:10px;padding:8px 12px;font-size:11.5px;">
+          ⚠️ 部分配對尚未填寫或偵測到拍手時間偏移（<code>sync_offset_ms</code>），目前以 0 ms 暫代；建議於 <code>upload.html</code> 確認拍手時間。
+        </div>`);
+      }
+      if (sideRes.skippedPairs.length) {
+        alerts.push(`<div class="muted" style="font-size:11.5px;">※ 已略過 ${sideRes.skippedPairs.length} 對骨架不足的配對（${sideRes.skippedPairs.map(x => `${x.pairId}：${x.reason}`).join('；')}），絕不產生假骨架。</div>`);
+      }
+      if (notice) notice.innerHTML = alerts.join('');
+
+      // 若人數與樣本充足：顯示「只用正面 A」vs「正面 A ＋ 側面深度 B」LOSO 比較表
+      if (cmpBox) {
+        if (!sideRes.isPilot && sideRes.losoCompare) {
+          const c = sideRes.losoCompare;
+          const fA = c.frontOnly, fAB = c.frontPlusSide;
+          const fmtCell = (obj) => obj && obj.total ? `${obj.ok}/${obj.total} (${Math.round((obj.ok / obj.total) * 1000) / 10}%)` : '—';
+          const fmtDelta = (accAB, accA) => {
+            if (accAB === null || accA === null || accAB === undefined || accA === undefined) return '—';
+            const d = Math.round((accAB - accA) * 10) / 10;
+            const col = d > 0 ? 'var(--sage)' : (d < 0 ? '#c95238' : 'var(--muted)');
+            return `<span style="font-weight:800;color:${col};">${d > 0 ? '+' : ''}${d}%</span>`;
+          };
+          const shelfA = fA.perClass.shelf_in.total ? Math.round((fA.perClass.shelf_in.ok / fA.perClass.shelf_in.total) * 1000) / 10 : null;
+          const shelfAB = fAB.perClass.shelf_in.total ? Math.round((fAB.perClass.shelf_in.ok / fAB.perClass.shelf_in.total) * 1000) / 10 : null;
+          const fridgeA = fA.perClass.fridge_in.total ? Math.round((fA.perClass.fridge_in.ok / fA.perClass.fridge_in.total) * 1000) / 10 : null;
+          const fridgeAB = fAB.perClass.fridge_in.total ? Math.round((fAB.perClass.fridge_in.ok / fAB.perClass.fridge_in.total) * 1000) / 10 : null;
+          const tableA = fA.perClass.table_on.total ? Math.round((fA.perClass.table_on.ok / fA.perClass.table_on.total) * 1000) / 10 : null;
+          const tableAB = fAB.perClass.table_on.total ? Math.round((fAB.perClass.table_on.ok / fAB.perClass.table_on.total) * 1000) / 10 : null;
+
+          cmpBox.innerHTML = `
+            <table style="width:100%;font-size:12px;">
+              <thead>
+                <tr>
+                  <th>評估指標（同批 ${fA.total} 對 A/B · ${c.method === 'knn3' ? 'k=3 k-NN' : '最近原型'} · ${c.signerNorm ? '有每人標準化' : '無標準化'}）</th>
+                  <th>只用正面特徵（A）</th>
+                  <th>正面＋側面深度（A＋B）</th>
+                  <th>側面深度差異 (Δ)</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr style="background:rgba(42,107,94,0.06);">
+                  <td><b>🎯 整體正確率</b></td>
+                  <td style="text-align:center;">${fA.ok}/${fA.total} (<b>${fA.acc}%</b>)</td>
+                  <td style="text-align:center;color:var(--sage);"><b>${fAB.ok}/${fAB.total} (${fAB.acc}%)</b></td>
+                  <td style="text-align:center;">${fmtDelta(fAB.acc, fA.acc)}</td>
+                </tr>
+                <tr style="background:rgba(217,119,6,0.06);">
+                  <td><b>🧊 冰箱裡（容納 · fridge_in）</b></td>
+                  <td style="text-align:center;">${fmtCell(fA.perClass.fridge_in)}</td>
+                  <td style="text-align:center;font-weight:700;">${fmtCell(fAB.perClass.fridge_in)}</td>
+                  <td style="text-align:center;">${fmtDelta(fridgeAB, fridgeA)}</td>
+                </tr>
+                <tr style="background:rgba(128,90,213,0.06);">
+                  <td><b>📚 書櫃中間層（容納 · shelf_in）</b></td>
+                  <td style="text-align:center;">${fmtCell(fA.perClass.shelf_in)}</td>
+                  <td style="text-align:center;font-weight:700;">${fmtCell(fAB.perClass.shelf_in)}</td>
+                  <td style="text-align:center;">${fmtDelta(shelfAB, shelfA)}</td>
+                </tr>
+                <tr>
+                  <td><b>📦 容納合計（書櫃中間層＋冰箱裡）</b></td>
+                  <td style="text-align:center;">${fA.containTotal ? `${fA.containOk}/${fA.containTotal} (${fA.containAcc}%)` : '—'}</td>
+                  <td style="text-align:center;font-weight:700;">${fAB.containTotal ? `${fAB.containOk}/${fAB.containTotal} (${fAB.containAcc}%)` : '—'}</td>
+                  <td style="text-align:center;">${fmtDelta(fAB.containAcc, fA.containAcc)}</td>
+                </tr>
+                <tr>
+                  <td>🪑 桌上（table_on）</td>
+                  <td style="text-align:center;">${fmtCell(fA.perClass.table_on)}</td>
+                  <td style="text-align:center;">${fmtCell(fAB.perClass.table_on)}</td>
+                  <td style="text-align:center;">${fmtDelta(tableAB, tableA)}</td>
+                </tr>
+              </tbody>
+            </table>`;
+        } else {
+          // 試拍模式：顯示重點三類（桌上 vs 書櫃中間層 vs 冰箱裡）dh_forward 平均摘要卡
+          const focusCls = ['table_on', 'shelf_in', 'fridge_in'];
+          cmpBox.innerHTML = `<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px;">
+            ${focusCls.map(cls => {
+              const st = sideRes.classDepthStats[cls];
+              const meta = PLACEMENT_CLASS_META[cls];
+              return `<div class="subcard" style="padding:10px 12px;">
+                <div class="muted" style="font-size:11px;">${meta.zh}（${cls}）</div>
+                <div style="font-size:18px;font-weight:800;color:${meta.color};margin:2px 0;">
+                  ${st.count ? (st.meanDhForward >= 0 ? '+' : '') + st.meanDhForward.toFixed(3) : '—'}
+                </div>
+                <div class="muted" style="font-size:11px;">平均 dh_forward（n=${st.count}${st.count ? `，Δ手=${st.meanDiffForward.toFixed(2)}` : ''}）</div>
+              </div>`;
+            }).join('')}
+          </div>`;
+        }
+      }
+
+      // 繪製桌上 vs 書櫃中間層 vs 冰箱裡（＋其他有資料類別）dh_forward 平均長條與落點圖
+      drawQaSideDepthCanvas(sideRes);
+
+      // 列出每一對句子的側面深度細節（§3 試拍必列，多受試者亦可逐句檢查）
+      if (tblBox) {
+        const torsoNote = sideRes.hasEstTorso ? '（註：compact 骨架無髖部點時以垂直「鼻到肩×2.8」等效身體高度）' : '';
+        tblBox.innerHTML = `
+          <table style="width:100%;font-size:11.5px;">
+            <thead>
+              <tr>
+                <th>配對 pair_id</th>
+                <th>句子／類別</th>
+                <th>面向</th>
+                <th>偏移 / 角度</th>
+                <th>dh_forward</th>
+                <th>主−副手前距</th>
+                <th>path_forward</th>
+              </tr>
+            </thead>
+            <tbody>${sideRes.pairs.map(p => {
+              const d = p.depth;
+              const clsZh = PLACEMENT_CLASS_META[p.placementLabel]?.shortZh || p.placementLabel;
+              const offTxt = d.isAligned ? `${d.syncOffsetMs >= 0 ? '+' : ''}${d.syncOffsetMs}ms` : '<span style="color:var(--warn);">未對齊</span>';
+              const angTxt = d.isApproxDepth ? `<span style="color:#c95238;font-weight:700;">${d.sideAngleDeg}° (近似)</span>` : `${d.sideAngleDeg}°`;
+              return `<tr>
+                <td style="font-family:monospace;font-size:11px;"><b>${p.pairId}</b><br><span class="muted">${p.personGroup}</span></td>
+                <td>${p.label}<br><span class="muted">${clsZh}</span></td>
+                <td style="text-align:center;">${d.facing === 'right' ? '→ 右' : '← 左'}</td>
+                <td style="text-align:center;font-family:monospace;font-size:11px;">${offTxt}<br>${angTxt}</td>
+                <td style="text-align:center;font-family:monospace;font-weight:700;color:var(--sage);">${d.dh_forward >= 0 ? '+' : ''}${d.dh_forward.toFixed(3)}</td>
+                <td style="text-align:center;font-family:monospace;">${d.dh_minus_ndh_forward >= 0 ? '+' : ''}${d.dh_minus_ndh_forward.toFixed(3)}</td>
+                <td style="text-align:center;font-family:monospace;">${d.path_forward >= 0 ? '+' : ''}${d.path_forward.toFixed(3)}</td>
+              </tr>`;
+            }).join('')}</tbody>
+          </table>
+          ${torsoNote ? `<div class="muted" style="font-size:10.5px;margin-top:6px;">${torsoNote}</div>` : ''}`;
+      }
+    }
+
+    function drawQaSideDepthCanvas(sideRes) {
+      const cv = document.getElementById('qaSideDepthCanvas');
+      if (!cv || !sideRes || !sideRes.pairs.length) return;
+      const ctx = cv.getContext('2d');
+      const W = cv.width, H = cv.height;
+      ctx.clearRect(0, 0, W, H);
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, W, H);
+
+      // 重點呈現：桌上 vs 書櫃中間層 vs 冰箱裡；若還有桌下或書櫃最上層也一併納入
+      const focusOrder = ['table_on', 'shelf_in', 'fridge_in'];
+      const extraOrder = ['table_under', 'shelf_top_level'].filter(c => (sideRes.classDepthStats[c]?.count || 0) > 0);
+      const cats = [...focusOrder, ...extraOrder];
+
+      const padL = 62, padR = 24, padT = 48, padB = 54;
+      const plotW = W - padL - padR, plotH = H - padT - padB;
+
+      const allVals = sideRes.pairs.map(p => p.depth.dh_forward);
+      const vMin = Math.min(-0.2, Math.floor((Math.min(...allVals, 0) - 0.1) * 10) / 10);
+      const vMax = Math.max(1.0, Math.ceil((Math.max(...allVals, 0.5) + 0.15) * 10) / 10);
+      const yOf = (v) => padT + plotH * (1 - (v - vMin) / Math.max(0.1, vMax - vMin));
+
+      // 標題
+      ctx.fillStyle = '#1f2328';
+      ctx.font = 'bold 14px system-ui, sans-serif';
+      ctx.textAlign = 'left';
+      const titleSuffix = sideRes.hasApproxAngle ? '（含非 90° 近似值）' : '';
+      ctx.fillText(`側面深度 dh_forward 比較（桌上 vs 書櫃中間層 vs 冰箱裡）${titleSuffix}`, padL, 26);
+
+      // 網格與 Y 軸刻度
+      ctx.strokeStyle = '#e8ece9';
+      ctx.lineWidth = 1;
+      ctx.font = '11px monospace';
+      ctx.fillStyle = '#5c6670';
+      ctx.textAlign = 'right';
+      const ticks = 5;
+      for (let i = 0; i <= ticks; i++) {
+        const v = vMin + ((vMax - vMin) * i) / ticks;
+        const y = yOf(v);
+        ctx.beginPath();
+        ctx.moveTo(padL, y);
+        ctx.lineTo(W - padR, y);
+        ctx.stroke();
+        ctx.fillText(v.toFixed(2), padL - 8, y + 4);
+      }
+
+      // 0 基準線（肩膀中點）
+      const yZero = yOf(0);
+      ctx.save();
+      ctx.strokeStyle = '#9aa5b1';
+      ctx.setLineDash([5, 4]);
+      ctx.beginPath();
+      ctx.moveTo(padL, yZero);
+      ctx.lineTo(W - padR, yZero);
+      ctx.stroke();
+      ctx.restore();
+
+      const slotW = plotW / cats.length;
+      const barW = Math.min(54, slotW * 0.44);
+
+      cats.forEach((cls, idx) => {
+        const st = sideRes.classDepthStats[cls] || { count: 0, values: [], meanDhForward: null };
+        const meta = PLACEMENT_CLASS_META[cls] || { shortZh: cls, color: '#2a6b5e' };
+        const cx = padL + slotW * (idx + 0.5);
+
+        if (st.count > 0 && st.meanDhForward !== null) {
+          const yMean = yOf(st.meanDhForward);
+          const topY = Math.min(yMean, yZero);
+          const hBar = Math.max(2, Math.abs(yZero - yMean));
+          ctx.fillStyle = meta.color + '33';
+          ctx.strokeStyle = meta.color;
+          ctx.lineWidth = 2;
+          ctx.fillRect(cx - barW / 2, topY, barW, hBar);
+          ctx.strokeRect(cx - barW / 2, topY, barW, hBar);
+
+          // 逐句圓點（微幅水平分散避免重疊）
+          st.values.forEach((v, vi) => {
+            const jx = st.values.length > 1 ? ((vi / (st.values.length - 1)) - 0.5) * (barW * 0.65) : 0;
+            ctx.beginPath();
+            ctx.fillStyle = meta.color;
+            ctx.arc(cx + jx, yOf(v), 4.2, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.strokeStyle = '#fff';
+            ctx.lineWidth = 1.2;
+            ctx.stroke();
+          });
+
+          // 數值標籤
+          ctx.fillStyle = '#1f2328';
+          ctx.font = 'bold 11.5px monospace';
+          ctx.textAlign = 'center';
+          ctx.fillText((st.meanDhForward >= 0 ? '+' : '') + st.meanDhForward.toFixed(2), cx, topY - 7);
+        } else {
+          ctx.fillStyle = '#9aa5b1';
+          ctx.font = '11px system-ui, sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText('無資料', cx, yZero - 8);
+        }
+
+        // X 軸類別標籤
+        ctx.fillStyle = '#24292f';
+        ctx.font = 'bold 12px system-ui, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText(meta.shortZh, cx, H - 28);
+        ctx.fillStyle = '#6e7781';
+        ctx.font = '10.5px monospace';
+        ctx.fillText(`n=${st.count}`, cx, H - 13);
+      });
+
+      // Y 軸說明
+      ctx.save();
+      ctx.translate(15, padT + plotH / 2);
+      ctx.rotate(-Math.PI / 2);
+      ctx.fillStyle = '#5c6670';
+      ctx.font = '11px system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('dh_forward（往前為正，身體高度）', 0, 0);
+      ctx.restore();
     }
 
     function switchQaCmMode(mode) {
@@ -4891,11 +5594,14 @@
         'dhX_rel_shoulder', 'dhY_rel_shoulder', 'dhY_rel_nose',
         'dh_minus_ndh_y', 'dh_minus_ndh_x', 'ndh_y_rel_shoulder', 'ndh_x_rel_shoulder',
         'ndh_present', 'ndh_shape', 'ndh_palm', 'dh_z_rel_ndh', 'path_dx', 'path_dy',
-        'holdX_sh', 'holdY_sh'
+        'holdX_sh', 'holdY_sh',
+        'side_dh_forward', 'side_dh_minus_ndh_forward', 'side_path_forward',
+        'side_facing', 'side_angle_deg', 'sync_offset_ms'
       ];
       const lines = [headers.join(',')];
       for (const r of qa.rows) {
         const f = r.features || {};
+        const sd = r.sideDepth || null;
         lines.push([
           r.sample_id, r.signer_id, r.person_key || '', r.person_group || r.signer_id, r.camera_view || 'front', r.pair_id || '',
           r.object_id, r.object_name, r.ground, r.relation,
@@ -4906,7 +5612,9 @@
           f.dhX_rel_shoulder, f.dhY_rel_shoulder, f.dhY_rel_nose,
           f.dh_minus_ndh_y, f.dh_minus_ndh_x, f.ndh_y_rel_shoulder, f.ndh_x_rel_shoulder,
           f.ndh_present, f.ndh_shape, f.ndh_palm, f.dh_z_rel_ndh, f.path_dx, f.path_dy,
-          f.holdX_sh, f.holdY_sh
+          f.holdX_sh, f.holdY_sh,
+          sd ? sd.dh_forward : '', sd ? sd.dh_minus_ndh_forward : '', sd ? sd.path_forward : '',
+          sd ? sd.facing : '', sd ? sd.sideAngleDeg : '', sd ? (sd.isAligned ? sd.syncOffsetMs : '') : ''
         ].map(esc).join(','));
       }
       triggerDownload(new Blob(['\uFEFF' + lines.join('\n')], { type: 'text/csv;charset=utf-8' }), `tsl_batch1_quick_analysis_${qa.method}_${qa.featureSetId}_${qa.signerNorm ? 'norm' : 'raw'}.csv`);
