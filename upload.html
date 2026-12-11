@@ -414,6 +414,13 @@
         📱 偵測到 <b>直拍影片（portrait）</b>：系統將照常進行 30 FPS 逐格 MediaPipe 分析，並於試算表記錄 <code>orientation = portrait</code>。
       </div>
 
+      <div id="bulkTaskBar" class="row" style="padding:10px 12px;border-radius:10px;background:rgba(42,107,94,0.06);border:1px solid var(--border);align-items:center;gap:8px;flex-wrap:wrap;">
+        <span style="font-weight:700;font-size:13px;">📌 全部套用同一題：</span>
+        <select id="bulkTaskSelect" style="flex:1;min-width:240px;"></select>
+        <button id="btnApplyBulkTask" class="btn btn-sage btn-sm" onclick="applyBulkTaskToChecked()">全部套用同一題</button>
+        <span id="bulkTaskHint" class="muted" style="font-size:12px;">按下後會將清單中所有已勾選的影片設為同一題</span>
+      </div>
+
       <div id="clipListContainer" class="space-y-sm"></div>
     </section>
 
@@ -653,6 +660,7 @@
       });
       window.addEventListener('online', () => { if (up.endpoint) processUploadQueue(true); });
       window.addEventListener('offline', () => refreshUploadBadge());
+      populateBulkTaskSelect();
     })();
 
     // =========================================================================
@@ -1054,6 +1062,43 @@
       renderClipList();
     }
 
+    function populateBulkTaskSelect(force = false) {
+      const sel = document.getElementById('bulkTaskSelect');
+      if (!sel) return;
+      const setId = getActiveTaskSetId();
+      if (!force && sel.dataset.taskSetId === setId && sel.options.length > 1) return;
+      const prev = sel.value || '';
+      const activeIds = new Set(getActiveTasks().map(t => t.sentenceId));
+      const keep = activeIds.has(prev) ? prev : '';
+      sel.innerHTML = buildTaskOptionsHtml(keep);
+      sel.dataset.taskSetId = setId;
+    }
+
+    function applyBulkTaskToChecked() {
+      const sel = document.getElementById('bulkTaskSelect');
+      const hint = document.getElementById('bulkTaskHint');
+      const taskId = sel ? String(sel.value || '').trim() : '';
+      if (!taskId) {
+        alert('請先在「全部套用同一題」下拉選單選擇一道題目。');
+        return;
+      }
+      const checkedClips = up.clips.filter(c => c.enabled);
+      if (!checkedClips.length) {
+        alert('目前清單中沒有已勾選的影片。');
+        return;
+      }
+      for (const c of checkedClips) {
+        c.taskId = taskId;
+        if (c.status === 'done') { c.status = 'pending'; c.row = null; }
+      }
+      const task = findTaskByIdAcrossSets(taskId, getActiveTaskSetId());
+      if (hint) {
+        const labelText = task ? `[${task.sentenceId}] ${task.label}` : taskId;
+        hint.textContent = `✅ 已將 ${checkedClips.length} 支已勾選影片套用為「${labelText}」`;
+      }
+      renderClipList();
+    }
+
     function onClipCameraViewChange(uid, val) {
       const c = up.clips.find(x => x.uid === uid);
       if (c) {
@@ -1181,6 +1226,7 @@
     }
 
     function renderClipList() {
+      populateBulkTaskSelect();
       const container = document.getElementById('clipListContainer');
       const countPill = document.getElementById('clipCountPill');
       const portraitBanner = document.getElementById('portraitNoticeBanner');
