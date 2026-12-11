@@ -397,6 +397,7 @@
             <div class="row" style="gap:6px;">
               <button class="btn btn-sm" onclick="syncUploadAllToGs()">⬆️ 上傳真實語料</button>
               <button class="btn btn-sm btn-primary" onclick="syncPullFromGs()">⬇️ 同步下載</button>
+              <button class="btn btn-sm" style="background:var(--sage);color:#fff;border-color:var(--sage);" onclick="scrollToQuickAnalysisAndRun()" title="一鍵對第 1 批真實語料執行兩步辨識 LOSO 盲測並產生混淆矩陣、散佈圖與 CSV">📊 產生分析報告</button>
               <button class="btn btn-sm" onclick="copyShareableGsLink()" title="複製獨立乾淨的受試者錄製頁 (record.html) 專屬連結，對方看不到任何後台設定">🔒 複製受試者連結</button>
               <label style="display:inline-flex;align-items:center;gap:4px;font-size:11px;cursor:pointer;" title="勾選後複製的連結會加上 &video=1，受試者頁將預設同時錄真人影片（受試者仍可自行改回只錄骨架）">
                 <input id="chkLinkWithVideo" type="checkbox" />
@@ -429,6 +430,70 @@
           <span id="placementMatrixBadge" class="pill">0 筆真實語料</span>
         </div>
         <div id="placementMatrixBox" style="overflow-x:auto;"></div>
+      </div>
+
+      <!-- 04. 12/15 報告前快速分析（兩步辨識 LOSO 盲測評估） -->
+      <div id="quickAnalysisCard" class="card col-12 space-y">
+        <div class="between">
+          <div>
+            <h2>04 12/15 報告快速分析：兩步辨識（找「放」→ 判斷放在哪裡）LOSO 盲測評估</h2>
+            <p class="muted" style="margin:0;">僅使用真實句子語料（排除 demo、duplicate 與地點單詞），嚴格盲測（不傳物體名稱），同時比較「完整句子」與「只剩放的片段」</p>
+          </div>
+          <div class="row" style="gap:6px;">
+            <select id="qaMethodSelect" style="width:auto;font-size:12px;">
+              <option value="prototype">分類方法：最近原型（Nearest Prototype）</option>
+              <option value="knn3">分類方法：k=3 最近鄰（k-NN）</option>
+            </select>
+            <label style="font-size:12px;display:inline-flex;align-items:center;gap:4px;cursor:pointer;">
+              <input id="qaOnlyPBatch" type="checkbox" checked /> 僅第 1 批 P 開頭受試者
+            </label>
+            <button id="btnRunQuickAnalysis" class="btn btn-primary btn-sm" onclick="runQuickPresentationAnalysis()">📊 產生分析報告</button>
+          </div>
+        </div>
+
+        <div id="qaEmptyHint" class="subcard muted" style="text-align:center;padding:18px;">
+          請先按上方「⬇️ 同步下載」載入 Google 試算表真實語料，再點「📊 產生分析報告」一鍵產出混淆矩陣、基準線對比、每位受試者正確率、落點散佈圖與 CSV。
+        </div>
+
+        <div id="qaResultWrap" class="hidden space-y">
+          <div id="qaKpiGrid" class="grid-4" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px;"></div>
+
+          <div class="row" style="gap:8px;">
+            <button class="btn btn-sm" onclick="switchQaCmMode('full')" id="btnQaCmFull">檢視：完整句子 5×5 混淆矩陣</button>
+            <button class="btn btn-sm" onclick="switchQaCmMode('put_only')" id="btnQaCmPutOnly">檢視：只剩放片段 5×5 混淆矩陣</button>
+            <button class="btn btn-sm" onclick="downloadCanvasPng('qaConfusionCanvas', 'tsl_confusion_matrix_5x5.png')">🖼️ 下載混淆矩陣 PNG</button>
+            <button class="btn btn-sm" onclick="downloadCanvasPng('qaScatterCanvas', 'tsl_hold_scatter_5class.png')">🖼️ 下載落點散佈圖 PNG</button>
+            <button class="btn btn-sm btn-primary" onclick="exportQuickAnalysisCsv()">⬇️ 匯出完整分析 CSV</button>
+          </div>
+
+          <div class="grid-12" style="gap:14px;">
+            <div class="subcard col-6 space-y-sm" style="background:#fff;">
+              <div style="font-weight:700;font-size:13px;" id="qaCmTitle">5×5 空間落點混淆矩陣（LOSO 盲測）</div>
+              <canvas id="qaConfusionCanvas" width="640" height="440" style="width:100%;height:auto;border:1px solid var(--border);border-radius:10px;background:#fff;"></canvas>
+              <div id="qaCmTableBox" style="overflow-x:auto;"></div>
+            </div>
+            <div class="subcard col-6 space-y-sm" style="background:#fff;">
+              <div style="font-weight:700;font-size:13px;">5 類「放」落點散佈圖（以肩膀中點為原點、肩寬為單位）</div>
+              <canvas id="qaScatterCanvas" width="760" height="520" style="width:100%;height:auto;border:1px solid var(--border);border-radius:10px;background:#fff;"></canvas>
+              <div class="muted" style="font-size:11px;">X 軸＝左右位置（右為＋）；Y 軸＝高低位置（高於肩膀為＋、低於肩膀為－）；★ 為各類原型中心，虛線為肩膀高度（y=0）與鼻子平均高度。</div>
+            </div>
+          </div>
+
+          <div class="grid-12" style="gap:14px;">
+            <div class="subcard col-6 space-y-sm">
+              <div style="font-weight:700;font-size:13px;">每類空間正確率（完整句子 vs 只剩放片段）</div>
+              <div id="qaPerClassBox" style="overflow-x:auto;"></div>
+            </div>
+            <div class="subcard col-6 space-y-sm">
+              <div style="font-weight:700;font-size:13px;">每位受試者 LOSO 正確率與實際 FPS 對照</div>
+              <div id="qaPerSignerBox" style="overflow-x:auto;"></div>
+            </div>
+          </div>
+
+          <div class="muted" style="font-size:11px;">
+            ※ 限制說明：本分析採單鏡頭 2D＋肩寬正規化幾何特徵，<code>dh_z_rel_ndh</code>（單鏡頭前後深度）僅記錄於 CSV 供參考，不作為主要分類依據；未來將以雙機 3D 補強「裡面」深度判斷。
+          </div>
+        </div>
       </div>
     </section>
 
@@ -522,29 +587,30 @@
       <div class="card col-7 space-y">
         <div class="between">
           <div>
-            <h2>AI 共構「放」辨識與三段句子推理</h2>
-            <p class="muted" style="margin:0;">結合 Holistic 全身骨架、單詞詞庫前段辨識與後段「放」掌心共構驗證</p>
+            <h2>AI 兩步辨識：找「放」→ 判斷放在哪裡</h2>
+            <p class="muted" style="margin:0;">第一步以毫秒與速度判定「放」分數（putScore），第二步以肩寬正規化落點辨識 5 類空間位置</p>
           </div>
           <div class="row">
             <label style="font-size:12px;display:inline-flex;align-items:center;gap:4px;cursor:pointer;">
-              <input id="chkBlindMode" type="checkbox" checked /> 🕵️ 盲測模式（由單詞庫自行辨識名詞）
+              <input id="chkBlindMode" type="checkbox" checked /> 🕵️ 盲測模式（不告訴 AI 這是什麼物體）
             </label>
             <span id="recogBadge" class="pill">待分析</span>
           </div>
         </div>
 
-        <div class="subcard space-y-sm">
+        <div id="recogScenarioBox" class="subcard space-y-sm hidden">
           <div style="font-size:12px;font-weight:700;">快速測試案例（驗證 AI 認得出「放」，且不誤判非放置手語）：</div>
           <div id="recogScenarioChips" class="row"></div>
         </div>
 
         <div class="stage" style="background:#0f1417;">
           <canvas id="recogCanvas" width="760" height="428"></canvas>
-          <div id="recogPhaseBanner" class="stage-badge" style="background:rgba(15,20,23,0.85);color:#eef2f5;border-color:#2a343b;">請選擇上方案例或資料庫樣本</div>
-          <div id="recogVerdictOverlay" class="hidden" style="position:absolute;bottom:12px;left:12px;right:12px;background:rgba(255,255,255,0.95);border:1px solid var(--border);border-radius:12px;padding:10px 14px;display:flex;justify-content:space-between;align-items:center;gap:12px;">
+          <div id="recogPhaseBanner" class="stage-badge" style="background:rgba(15,20,23,0.85);color:#eef2f5;border-color:#2a343b;">請選擇下方真實資料庫樣本</div>
+          <div id="recogVerdictOverlay" class="hidden" style="position:absolute;bottom:12px;left:12px;right:12px;background:rgba(255,255,255,0.96);border:1px solid var(--border);border-radius:12px;padding:10px 14px;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;">
             <div>
-              <div class="muted">AI 句子辨識結果</div>
+              <div class="muted">AI 兩步辨識結果</div>
               <div id="recogFinalSentence" style="font-size:17px;font-weight:800;">—</div>
+              <div id="recogPlacementCompare" style="font-size:12px;margin-top:3px;"></div>
             </div>
             <span id="recogIsPutPill" class="pill">—</span>
           </div>
@@ -552,9 +618,10 @@
 
         <div class="between">
           <div class="row">
-            <span class="muted">分析資料庫樣本：</span>
-            <select id="recogDbSelect" style="width:auto;min-width:190px;"></select>
-            <button class="btn btn-primary btn-sm" onclick="runDbSampleRecognition()">開始分析</button>
+            <span class="muted">真實語料樣本：</span>
+            <select id="recogDbSelect" style="width:auto;min-width:220px;"></select>
+            <button class="btn btn-primary btn-sm" onclick="runDbSampleRecognition(false)">開始分析（完整句子）</button>
+            <button class="btn btn-sm" onclick="runDbSampleRecognition(true)" title="切掉前面名詞與處所詞，只分析 putStartMs～putEndMs 驗證 AI 不是靠名詞猜答案">✂️ 只看放的片段</button>
           </div>
           <button class="btn btn-sm" onclick="replayCurrentRecognition()">↻ 重新播放</button>
         </div>
@@ -562,32 +629,32 @@
 
       <div class="card col-5 space-y">
         <div>
-          <h2>可解釋 AI 語言學推理儀表</h2>
-          <p class="muted" style="margin:0;">拆解 4 項幾何與語言特徵，說明 AI 如何判定此為「放」</p>
+          <h2>可解釋 AI 兩步推理儀表</h2>
+          <p class="muted" style="margin:0;">拆解 4 項幾何與空間特徵，說明 AI 如何找「放」並判斷落點</p>
         </div>
         <div class="subcard">
-          <div class="between"><span style="font-size:12px;font-weight:700;">① 非主手支撐面（Hold ＋ 手形／掌心）</span><span id="m1Val" style="font-family:monospace;font-weight:700;">—</span></div>
+          <div class="between"><span style="font-size:12px;font-weight:700;">① 非主手支撐面（Hold 穩定度＋掌心）</span><span id="m1Val" style="font-family:monospace;font-weight:700;">—</span></div>
           <div class="meter-track"><div id="m1Bar" class="meter-fill" style="width:0%"></div></div>
           <div id="m1Sub" class="muted">等待訊號...</div>
         </div>
         <div class="subcard">
-          <div class="between"><span style="font-size:12px;font-weight:700;">② 主手手形與張開度分類</span><span id="m2Val" style="font-family:monospace;font-weight:700;">—</span></div>
+          <div class="between"><span style="font-size:12px;font-weight:700;">② 主手手形分類（放時段）</span><span id="m2Val" style="font-family:monospace;font-weight:700;">—</span></div>
           <div class="meter-track"><div id="m2Bar" class="meter-fill" style="width:0%"></div></div>
           <div id="m2Sub" class="muted">區分 / C /、/ 手 /、/ 一 /、/ 坤 /、/ 同 /、/ 果 /</div>
         </div>
         <div class="subcard">
-          <div class="between"><span style="font-size:12px;font-weight:700;">③ 「放」向下接觸軌跡不變量</span><span id="m3Val" style="font-family:monospace;font-weight:700;">—</span></div>
+          <div class="between"><span style="font-size:12px;font-weight:700;">③ 第一步：「放」信心分數 (putScore)</span><span id="m3Val" style="font-family:monospace;font-weight:700;">—</span></div>
           <div class="meter-track"><div id="m3Bar" class="meter-fill" style="width:0%"></div></div>
-          <div id="m3Sub" class="muted">排除靜止名詞或無關水平移動</div>
+          <div id="m3Sub" class="muted">毫秒門檻＋上方／下方皆接受＋無副手降權</div>
         </div>
         <div class="subcard">
-          <div class="between"><span style="font-size:12px;font-weight:700;">④ 語言學規則庫推理</span><span id="m4Val" style="font-family:monospace;font-weight:700;">—</span></div>
+          <div class="between"><span style="font-size:12px;font-weight:700;">④ 第二步：放在哪裡（5 類空間落點）</span><span id="m4Val" style="font-family:monospace;font-weight:700;">—</span></div>
           <div class="meter-track"><div id="m4Bar" class="meter-fill" style="width:0%"></div></div>
-          <div id="m4Sub" class="muted">自動比對規則一／二／三或自訂新規則</div>
+          <div id="m4Sub" class="muted">肩寬正規化落點分類（桌上／桌下／書櫃上層／書櫃中層／冰箱裡）</div>
         </div>
         <div>
           <div class="muted" style="font-weight:700;margin-bottom:6px;">推理紀錄</div>
-          <div id="reasoningTrace" class="subcard trace-box">請於左側選擇任一案例開始分析。</div>
+          <div id="reasoningTrace" class="subcard trace-box">請於左側選擇任一真實樣本開始分析。</div>
         </div>
       </div>
     </section>
@@ -1472,7 +1539,7 @@
         const t0 = frames[i - 1]?.timestampMs, t1 = frames[i]?.timestampMs;
         if (typeof t0 === 'number' && typeof t1 === 'number' && t1 > t0) {
           const dt = t1 - t0;
-          if (dt >= 8 && dt <= 250) dts.push(dt);
+          if (dt >= 8 && dt <= 450) dts.push(dt);
         }
       }
       if (dts.length >= 3) {
@@ -1480,186 +1547,280 @@
         const medDt = dts[Math.floor(dts.length / 2)];
         const inliers = dts.filter(d => d >= medDt * 0.5 && d <= medDt * 1.5);
         const avgDt = inliers.length ? (inliers.reduce((a, b) => a + b, 0) / inliers.length) : medDt;
-        return Math.max(5, Math.min(60, 1000 / avgDt));
+        return Math.max(2, Math.min(60, 1000 / avgDt));
       }
-      return Math.max(5, Math.min(60, Number(fpsHint) || 15));
+      return Math.max(2, Math.min(60, Number(fpsHint) || 15));
     }
 
-    function analyzeLandmarkSequence(frames, contextObjectId, fpsHint = null) {
-      if (!frames || frames.length < 5) return { isPut: false, putStatus: '非放動作', observedDh: '', observedNdh: '非主手未偵測到', sentence: '影格過少', trace: ['影格不足'] };
-      const trace = [];
-      const ctxObj = state.objects.find(o => o.id === contextObjectId) || null;
-      const tol = state.tolerance || { dyMin: 0.08, contactRatio: 0.25, normalizeScale: true };
-      const realLive = frames.filter(f => f && (f.phase === 'live' || f.phase === 'video_mp'));
-      const sourceFrames = realLive.length >= 5 ? realLive : frames;
-      const rawValid = sourceFrames.filter(f => f && f.dominant);
-      if (rawValid.length < 5) return { isPut: false, putStatus: '非放動作', observedDh: '', observedNdh: '非主手未偵測到', sentence: '未偵測到足夠主手影格', trace: ['主手影格不足'] };
+    // =========================================================================
+    // 兩步辨識常數（任務 2：放偵測分數＋毫秒門檻；任務 3：5 類空間落點分類）
+    // =========================================================================
+    const PUT_SCORE_WEIGHTS = { motion: 0.35, hold: 0.30, ndh: 0.35 };
+    const PUT_TIME_MS = {
+      occCarryMs: 1200,         // 非主手交叉遮擋記憶延伸（原 18 格 @15fps）
+      contactWinBeforeMs: 400,  // 接觸視窗前段（原 6 格）
+      contactWinAfterMs: 350,   // 接觸視窗後段（原 5 格）
+      backSearchMs: 1500,       // 往前尋找放置動作起點（原 24 格）
+      fwdMinMs: 130,            // 接觸後至少延伸（原 2 格）
+      fwdMaxMs: 700,            // 接觸後定格延伸上限（原 11 格）
+      holdBeforeMs: 150,        // hold 穩定度視窗前段（原 -2 格）
+      holdAfterMs: 350          // hold 穩定度視窗後段（原 +5 格）
+    };
 
-      // 3g. FPS normalization: reference 15 FPS -> k = effectiveFps / 15 (30 FPS => k ≈ 2)
-      const FPS_REF = 15;
+    const PLACEMENT_CLASSES_5 = ['table_on', 'table_under', 'shelf_top_level', 'shelf_in', 'fridge_in'];
+    const PLACEMENT_CLASS_META = {
+      table_on:        { zh: '桌上',       shortZh: '桌上',     phrase: '放在桌子上',     color: '#247a68', shape: 'circle' },
+      table_under:     { zh: '桌下',       shortZh: '桌下',     phrase: '放在桌子下',     color: '#c95238', shape: 'down_tri' },
+      shelf_top_level: { zh: '書櫃最上層', shortZh: '書櫃上層', phrase: '放在書櫃最上層', color: '#2b6cb0', shape: 'up_tri' },
+      shelf_in:        { zh: '書櫃中間層', shortZh: '書櫃中層', phrase: '放進書櫃中間層', color: '#b7791f', shape: 'square' },
+      fridge_in:       { zh: '冰箱裡',     shortZh: '冰箱裡',   phrase: '放進冰箱裡',     color: '#805ad5', shape: 'diamond' }
+    };
+
+    const PLACEMENT_FEAT_WEIGHTS = {
+      dhX_rel_shoulder: 1.4,
+      dhY_rel_shoulder: 2.4,
+      dhY_rel_nose: 2.0,
+      dh_minus_ndh_y: 2.0,
+      dh_minus_ndh_x: 1.2,
+      ndh_y_rel_shoulder: 1.6,
+      ndh_x_rel_shoulder: 1.0,
+      ndh_present: 0.3,
+      ndh_palm_down: 0.6,
+      ndh_palm_in: 0.5,
+      path_dx: 0.8,
+      path_dy: 1.1,
+      min_dhY_sh: 2.2,
+      max_dhY_sh: 1.6,
+      min_dhX_sh: 1.0
+    };
+    const PLACEMENT_FEAT_KEYS = Object.keys(PLACEMENT_FEAT_WEIGHTS);
+
+    function formatPlacementSentence(nounName, placementLabel) {
+      const meta = PLACEMENT_CLASS_META[placementLabel];
+      if (meta) return `${nounName}${meta.phrase}`;
+      return `${nounName}放置完成`;
+    }
+
+    function analyzeLandmarkSequence(frames, contextObjectId, fpsHint = null, options = {}) {
+      if (!frames || frames.length < 4) {
+        return {
+          isPut: false, putScore: 0, putStatus: '非放動作',
+          putStartMs: 0, putEndMs: 0, ndhHoldScore: 0,
+          observedDh: '', observedNdh: '非主手未偵測到',
+          sentence: '影格過少', trace: ['影格不足']
+        };
+      }
+      const trace = [];
+      const blindMode = options.forceBlind ? true : Boolean(document.getElementById('chkBlindMode')?.checked);
+      const ctxObj = blindMode ? null : (state.objects.find(o => o.id === contextObjectId) || null);
+      const tol = state.tolerance || { dyMin: 0.08, contactRatio: 0.25, normalizeScale: true };
+      const realLive = frames.filter(f => f && (f.phase === 'live' || f.phase === 'video_mp' || f.phase === 'phone_upload'));
+      const sourceFrames = realLive.length >= 4 ? realLive : frames;
+      const rawValid = sourceFrames.filter(f => f && f.dominant && getPalmCenter(f.dominant));
+      if (rawValid.length < 4) {
+        return {
+          isPut: false, putScore: 0, putStatus: '非放動作',
+          putStartMs: 0, putEndMs: 0, ndhHoldScore: 0,
+          observedDh: '', observedNdh: '非主手未偵測到',
+          sentence: '未偵測到足夠主手影格', trace: ['主手影格不足']
+        };
+      }
+
+      // 實際取樣率推算（相容 5–7 FPS 低速電腦、15 FPS 舊資料與 30 FPS 新資料）
       const effectiveFps = inferEffectiveFps(rawValid, fpsHint || 15);
-      const k = Math.max(0.5, Math.min(4.0, effectiveFps / FPS_REF));
       const stepMs = 1000 / Math.max(1, effectiveFps);
       const getTs = (f, idx) => (typeof f.timestampMs === 'number' && !isNaN(f.timestampMs)) ? Math.round(f.timestampMs) : Math.round(idx * stepMs);
-      trace.push(`⏱️ 實際取樣率：約 ${effectiveFps.toFixed(1)} FPS（時間換算係數 k=${k.toFixed(2)}，基準 ${FPS_REF} FPS）`);
+      const tsArr = rawValid.map((f, i) => getTs(f, i));
+      const t0 = tsArr[0], tEnd = tsArr[tsArr.length - 1];
+      const totalSpanMs = Math.max(1, tEnd - t0);
+      trace.push(`⏱️ 實際取樣率：約 ${effectiveFps.toFixed(1)} FPS（全長 ${totalSpanMs}ms，全部改採毫秒與每秒速度門檻）`);
 
-      // 0. Hand-over-Hand Occlusion Carry-Forward (非主手交叉遮擋記憶補強，依 k 換算幀數)
-      let lastNdh = null, lastNdhIdx = -999, occludedCount = 0;
-      const occStart = Math.floor(rawValid.length * 0.30);
-      const occMaxFrames = Math.round(18 * k);
+      // 0. 非主手交叉遮擋補強（改用毫秒 PUT_TIME_MS.occCarryMs = 1200ms，不依賴格數！）
+      let lastNdh = null, lastNdhTs = -1e9, occludedCount = 0;
+      const occStartTs = t0 + totalSpanMs * 0.25;
       const valid = rawValid.map((f, i) => {
-        if (f.nonDominant) {
+        const ts = tsArr[i];
+        if (f.nonDominant && getPalmCenter(f.nonDominant)) {
           lastNdh = f.nonDominant;
-          lastNdhIdx = i;
-          return f;
+          lastNdhTs = ts;
+          return { ...f, _ts: ts };
         }
-        if (i >= occStart && lastNdh && (i - lastNdhIdx) <= occMaxFrames) {
+        if (ts >= occStartTs && lastNdh && (ts - lastNdhTs) <= PUT_TIME_MS.occCarryMs) {
           const dp = getPalmCenter(f.dominant);
           const np = getPalmCenter(lastNdh);
           if (dp && np && Math.hypot(dp.x - np.x, dp.y - np.y) < 0.30) {
             occludedCount++;
-            return { ...f, nonDominant: { ...lastNdh, occluded: true } };
+            return { ...f, _ts: ts, nonDominant: { ...lastNdh, occluded: true } };
           }
         }
-        return f;
+        return { ...f, _ts: ts };
       });
       if (occludedCount > 0) {
-        trace.push(`🛡️ 交叉遮擋補強：偵測到 ${occludedCount} 幀雙手重疊遮擋副手，已由「非主手定格記憶」自動補全！`);
+        trace.push(`🛡️ 交叉遮擋補強：偵測到 ${occludedCount} 幀雙手重疊遮擋副手，已於 ${PUT_TIME_MS.occCarryMs}ms 視窗內補全！`);
       }
 
-      // 1. Order-Independent PUT Contact Search (scan from 15% to 100%, allowing PUT in middle OR end!)
-      const searchStart = Math.floor(valid.length * 0.15);
-      let bestIdx = valid.length - 1;
+      // 輔助：計算某時刻前後 halfMs 內之掌心移動速度（歸一化座標單位／秒，FPS 無關）
+      const localSpeedAt = (centerTs, halfMs, handKey = 'dominant') => {
+        const win = valid.filter(f => Math.abs(f._ts - centerTs) <= halfMs && f[handKey] && getPalmCenter(f[handKey]));
+        if (win.length < 2) return 0.28;
+        let totD = 0, totT = 0;
+        for (let i = 1; i < win.length; i++) {
+          const p0 = getPalmCenter(win[i - 1][handKey]), p1 = getPalmCenter(win[i][handKey]);
+          const dtSec = Math.max(0.02, (win[i]._ts - win[i - 1]._ts) / 1000);
+          totD += Math.hypot(p1.x - p0.x, p1.y - p0.y);
+          totT += dtSec;
+        }
+        return totD / Math.max(0.05, totT);
+      };
+
+      // 1. 任務 2：不限上下位置之接觸／落點搜尋（18%～92% 時間區間，避開片尾雙手放下休息；主手在非主手上方或下方皆接受！）
+      const searchStartTs = t0 + totalSpanMs * 0.18;
+      const searchEndTs = t0 + totalSpanMs * 0.92;
+      let bestIdx = Math.min(valid.length - 1, Math.floor(valid.length * 0.65));
       let bestDist = Infinity;
       let dualCount = 0;
 
-      for (let i = searchStart; i < valid.length; i++) {
+      for (let i = 0; i < valid.length; i++) {
         const f = valid[i];
-        if (!f.nonDominant) continue;
+        if (f._ts < searchStartTs || f._ts > searchEndTs || !f.nonDominant) continue;
+        const dp = getPalmCenter(f.dominant), np = getPalmCenter(f.nonDominant);
+        if (!dp || !np) continue;
         dualCount++;
-        const dp = getPalmCenter(f.dominant);
-        const np = getPalmCenter(f.nonDominant);
         const hx = Math.abs(dp.x - np.x);
-        const vy = np.y - dp.y;
-        const vertPenalty = vy < -0.08 ? Math.abs(vy + 0.08) * 2.5 : Math.abs(vy - 0.04);
-        const isTablePose = (f.dominant.handshape === 'Open B' && f.dominant.palm === 'down');
-        const palmPenalty = isTablePose ? 0.22 : (f.dominant.palm === 'up' || f.dominant.palm === 'in' ? 0 : 0.03);
-        const buoyBonus = (f.nonDominant.handshape === 'Open B') ? -0.05 : 0;
-        const score = Math.hypot(hx, vertPenalty) + palmPenalty + buoyBonus;
+        const absVy = Math.abs(dp.y - np.y); // 上方或下方皆一視同仁，把上下差留給第二步 classifyPlacement！
+        const dhSpd = localSpeedAt(f._ts, 180, 'dominant');
+        const ndhSpd = localSpeedAt(f._ts, 200, 'nonDominant');
+        const buoyBonus = (f.nonDominant.handshape === 'Open B') ? -0.02 : 0;
+        const score = Math.hypot(hx, absVy * 0.72) + dhSpd * 0.22 + ndhSpd * 0.18 + buoyBonus;
         if (score < bestDist) {
           bestDist = score;
           bestIdx = i;
         }
       }
 
-      const winStart = Math.max(0, bestIdx - Math.round(6 * k));
-      const winEnd = Math.min(valid.length - 1, bestIdx + Math.round(5 * k));
-      const contactWin = valid.slice(winStart, winEnd + 1);
-      const ndhWin = contactWin.filter(f => f.nonDominant);
+      // 若非主手未出現（< 2 幀），改於 25%～90% 找主手停駐點（不直接判非放！）
+      if (dualCount < 2) {
+        let bestSpd = Infinity;
+        for (let i = 0; i < valid.length; i++) {
+          if (valid[i]._ts < t0 + totalSpanMs * 0.25 || valid[i]._ts > t0 + totalSpanMs * 0.90) continue;
+          const s = localSpeedAt(valid[i]._ts, 200, 'dominant');
+          if (s < bestSpd) { bestSpd = s; bestIdx = i; }
+        }
+      }
 
-      // ① NDH stability & handshape inside contact window (per-frame displacement scaled by k!)
+      const contactTs = valid[bestIdx]._ts;
+      const contactWin = valid.filter(f => f._ts >= (contactTs - PUT_TIME_MS.contactWinBeforeMs) && f._ts <= (contactTs + PUT_TIME_MS.contactWinAfterMs));
+      const ndhWin = contactWin.filter(f => f.nonDominant && getPalmCenter(f.nonDominant));
+
+      // ① 非主手穩定度與手形（每秒速度，5–30 FPS 一致）
       let ndhHoldScore = 0, ndhPalm = 'none', ndhShape = '無';
       const ndhDetected = ndhWin.length >= 2;
       if (ndhDetected) {
-        const steps = [];
+        const speeds = [];
         for (let i = 1; i < ndhWin.length; i++) {
           const p0 = getPalmCenter(ndhWin[i - 1].nonDominant);
           const p1 = getPalmCenter(ndhWin[i].nonDominant);
-          steps.push(Math.hypot(p1.x - p0.x, p1.y - p0.y));
+          const dtSec = Math.max(0.02, (ndhWin[i]._ts - ndhWin[i - 1]._ts) / 1000);
+          speeds.push(Math.hypot(p1.x - p0.x, p1.y - p0.y) / dtSec);
         }
-        steps.sort((a, b) => a - b);
-        const medMv = steps[Math.floor(steps.length * 0.5)];
-        ndhHoldScore = Math.max(0, Math.min(100, Math.round((1 - medMv * 24 * k) * 100)));
+        speeds.sort((a, b) => a - b);
+        const medSpd = speeds[Math.floor(speeds.length * 0.5)] || 0;
+        ndhHoldScore = Math.max(0, Math.min(100, Math.round((1 - medSpd / 0.65) * 100)));
         ndhPalm = majorityVote(ndhWin.map(f => f.nonDominant.palm), ndhWin[ndhWin.length - 1].nonDominant.palm);
         ndhShape = majorityVote(ndhWin.map(f => f.nonDominant.handshape), 'Open B');
       }
       const observedNdh = ndhDetected ? `${ndhShape}_${ndhPalm}` : '非主手未偵測到';
       trace.push(ndhDetected
-        ? `① 非主手（接觸視窗 #${bestIdx + 1}）：${formatHandshapeTag(ndhShape)}（掌心${ndhPalm === 'down' ? '朝下＝桌子' : ndhPalm === 'up' ? '朝上＝一般放底掌' : '朝側'}），穩定度 ${ndhHoldScore}%`
-        : '① 非主手未偵測到（骨架中非主手為空，與「沒有打放」分開標記）');
+        ? `① 非主手（接觸視窗 ${contactTs}ms ±0.4s）：${formatHandshapeTag(ndhShape)}（掌心${ndhPalm === 'down' ? '朝下' : ndhPalm === 'up' ? '朝上' : '朝側'}），穩定度 ${ndhHoldScore}%`
+        : '① 非主手未偵測到，只用主手判斷（給予較低非主手權重，不直接否定為非放）');
 
-      // ② Item 3: PUT Action Window [putStartIdx .. putEndIdx] & PUT-only observed_dh_shape (FPS-normalized)
-      const contactTs = getTs(valid[bestIdx], bestIdx);
-      const backFrames = Math.round(24 * k);
+      // ② 「放」動作時段 [putStartMs .. putEndMs]（全改用毫秒：回溯 1500ms、定格 130～700ms）
+      const contactDh = getPalmCenter(valid[bestIdx].dominant);
       let putStartIdx = Math.max(0, bestIdx - 1);
-      let minDhY = getPalmCenter(valid[bestIdx].dominant).y;
-      for (let i = bestIdx; i >= Math.max(0, bestIdx - backFrames); i--) {
-        if (contactTs - getTs(valid[i], i) > 1200) break;
-        const py = getPalmCenter(valid[i].dominant).y;
-        if (py <= minDhY) { minDhY = py; putStartIdx = i; }
+      let minDhY = contactDh.y;
+      let maxApproachDist = 0;
+      for (let i = bestIdx; i >= 0; i--) {
+        if (contactTs - valid[i]._ts > PUT_TIME_MS.backSearchMs) break;
+        const p = getPalmCenter(valid[i].dominant);
+        if (p.y <= minDhY) minDhY = p.y;
+        const d = Math.hypot(contactDh.x - p.x, contactDh.y - p.y);
+        if (d > maxApproachDist) {
+          maxApproachDist = d;
+          putStartIdx = i;
+        }
       }
-      const fwdMin = Math.max(1, Math.round(2 * k));
-      const fwdMax = Math.round(11 * k);
-      const stepMoveThresh = 0.038 / k;
-      let putEndIdx = Math.min(valid.length - 1, bestIdx + fwdMin);
-      for (let i = bestIdx + 1; i < Math.min(valid.length, bestIdx + fwdMax); i++) {
-        if (getTs(valid[i], i) - contactTs > 600) break;
+      let putEndIdx = bestIdx;
+      for (let i = bestIdx + 1; i < valid.length; i++) {
+        const dtFromC = valid[i]._ts - contactTs;
+        if (dtFromC > PUT_TIME_MS.fwdMaxMs) break;
         const pPrev = getPalmCenter(valid[i - 1].dominant);
         const pCur = getPalmCenter(valid[i].dominant);
-        if (Math.hypot(pCur.x - pPrev.x, pCur.y - pPrev.y) < stepMoveThresh) {
+        const dtSec = Math.max(0.02, (valid[i]._ts - valid[i - 1]._ts) / 1000);
+        const stepSpd = Math.hypot(pCur.x - pPrev.x, pCur.y - pPrev.y) / dtSec;
+        if (dtFromC <= PUT_TIME_MS.fwdMinMs || stepSpd < 0.55) {
           putEndIdx = i;
-        } else if (i > bestIdx + fwdMin) {
+        } else {
           break;
         }
       }
-      const putStartMs = ndhDetected ? getTs(valid[putStartIdx], putStartIdx) : 0;
-      const putEndMs = ndhDetected ? getTs(valid[putEndIdx], putEndIdx) : 0;
+      const putStartMs = valid[putStartIdx]._ts;
+      const putEndMs = valid[putEndIdx]._ts;
       const putSegment = valid.slice(putStartIdx, putEndIdx + 1);
       const dhShape = majorityVote(putSegment.map(f => f.dominant.handshape), valid[bestIdx].dominant.handshape);
       const dhPalm = majorityVote(putSegment.map(f => f.dominant.palm), valid[bestIdx].dominant.palm);
       const spec = HANDSHAPE_SPECS[dhShape] || HANDSHAPE_SPECS['Open O'];
-      trace.push(`② 「放」動作時段（${putStartMs}ms → ${putEndMs}ms，共 ${putSegment.length} 幀）主手實際手形：${formatHandshapeTag(dhShape)} (${dhShape}) · 掌心${dhPalm === 'up' ? '朝上' : dhPalm === 'down' ? '朝下' : '朝側'} · ${spec.category}`);
+      trace.push(`② 「放」動作時段（${putStartMs}ms → ${putEndMs}ms，共 ${putSegment.length} 幀）主手手形：${formatHandshapeTag(dhShape)} (${dhShape}) · 掌心${dhPalm === 'up' ? '朝上' : dhPalm === 'down' ? '朝下' : '朝側'}`);
 
-      // ③ Peak-to-Contact downward trajectory & palm-center proximity (FPS-normalized hold window & threshold)
-      const contactDh = getPalmCenter(valid[bestIdx].dominant);
-      const contactNdh = valid[bestIdx].nonDominant ? getPalmCenter(valid[bestIdx].nonDominant) : null;
-      const peakDropDy = contactDh.y - minDhY;
+      // ③ 任務 2：0～1 連續加權 putScore（移動 motion + 停駐 hold + 非主手關係 ndh，皆以毫秒與速度計算）
+      const peakDropDy = Math.max(0, contactDh.y - minDhY);
+      const motionScore = Math.max(0, Math.min(1, Math.max(peakDropDy / 0.045, maxApproachDist / 0.09)));
 
-      const holdSlice = valid.slice(Math.max(0, bestIdx - Math.round(2 * k)), Math.min(valid.length, bestIdx + Math.round(5 * k)));
-      let tailMove = 0;
+      // Hold 視窗（接觸前 150ms ～ 接觸後 350ms）
+      const holdSlice = valid.filter(f => f._ts >= (contactTs - PUT_TIME_MS.holdBeforeMs) && f._ts <= (contactTs + PUT_TIME_MS.holdAfterMs));
+      let holdTotD = 0, holdTotT = 0;
       for (let i = 1; i < holdSlice.length; i++) {
         const p0 = getPalmCenter(holdSlice[i - 1].dominant);
         const p1 = getPalmCenter(holdSlice[i].dominant);
-        tailMove += Math.hypot(p1.x - p0.x, p1.y - p0.y);
+        const dtSec = Math.max(0.02, (holdSlice[i]._ts - holdSlice[i - 1]._ts) / 1000);
+        holdTotD += Math.hypot(p1.x - p0.x, p1.y - p0.y);
+        holdTotT += dtSec;
       }
-      const avgTailMove = tailMove / Math.max(1, holdSlice.length - 1);
-      const hasHold = avgTailMove < (0.036 / k) * (1 + tol.contactRatio);
+      const holdSpd = holdTotT > 0.03 ? (holdTotD / holdTotT) : localSpeedAt(contactTs, 250, 'dominant');
+      const holdScore = Math.max(0, Math.min(1, 1 - Math.max(0, holdSpd - 0.12) / 0.60));
+      const hasHold = holdScore >= 0.45;
 
-      const isClassifierShape = (dhShape !== 'Open B');
-      let nearNdh = false, hx = 1, vy = 1;
-      if (contactNdh) {
+      const contactNdh = (valid[bestIdx].nonDominant && getPalmCenter(valid[bestIdx].nonDominant))
+        ? getPalmCenter(valid[bestIdx].nonDominant)
+        : (ndhWin.length ? getPalmCenter(ndhWin[ndhWin.length - 1].nonDominant) : null);
+      let hx = 1, vy = 0, nearNdh = false, ndhScore = 0.25;
+      if (ndhDetected && contactNdh) {
         hx = Math.abs(contactDh.x - contactNdh.x);
-        vy = contactNdh.y - contactDh.y;
-        const hxLim = (isClassifierShape ? 0.175 : 0.145) * (1 + tol.contactRatio);
-        const vyLim = (isClassifierShape ? 0.225 : 0.145) * (1 + tol.contactRatio);
-        nearNdh = hx < hxLim && vy >= -0.075 && vy <= vyLim;
+        vy = contactNdh.y - contactDh.y; // 正＝主手在非主手上方，負＝主手在非主手下方（兩者皆可！）
+        const hxLim = 0.35 * (1 + tol.contactRatio * 0.4);
+        const vyLim = 0.40 * (1 + tol.contactRatio * 0.4);
+        nearNdh = hx < hxLim && Math.abs(vy) < vyLim;
+        const proxScore = Math.max(0, Math.min(1, 1 - Math.hypot(hx / hxLim, Math.abs(vy) / vyLim) * 0.55));
+        ndhScore = 0.55 * (ndhHoldScore / 100) + 0.45 * proxScore;
       }
 
-      const isLexicalStack = (ndhPalm === 'up' && dhPalm === 'up' && dhShape === 'Open B' && nearNdh && hx < 0.145 * (1 + tol.contactRatio));
-      const isFlatPlanePut = (dhShape === 'Open B' && ndhPalm === 'down' && nearNdh && hx < 0.135 * (1 + tol.contactRatio) && peakDropDy >= tol.dyMin);
-      const effectiveDyMin = isLexicalStack
-        ? Math.max(0.03, tol.dyMin * 0.45)
-        : (isClassifierShape && nearNdh && hasHold ? Math.max(0.045, tol.dyMin * 0.68) : tol.dyMin);
-      const hasDownward = peakDropDy >= effectiveDyMin;
+      const putScore = r3(
+        PUT_SCORE_WEIGHTS.motion * motionScore +
+        PUT_SCORE_WEIGHTS.hold * holdScore +
+        PUT_SCORE_WEIGHTS.ndh * ndhScore
+      );
+      const isPut = putScore >= 0.50;
+      const putStatus = isPut
+        ? (ndhDetected ? '已驗證為放' : '已驗證為放（僅主手）')
+        : (ndhDetected ? '非放動作' : '非主手未偵測到');
+      const trajScore = Math.round(putScore * 100);
 
-      let trajScore = (hasDownward ? 45 : (isLexicalStack && nearNdh ? 35 : 0)) + (hasHold ? 25 : 0) + (nearNdh ? 30 : 0);
-      // Item 5 HARD RULE: ndh_hold_pct MUST be >= 50% (never TRUE when ndh_hold_pct < 50!)
-      const minHold = Math.max(50, Math.round(68 - tol.contactRatio * 40));
-      const validDhPalm = isClassifierShape ? true : (dhPalm === 'up' || (dhPalm === 'in' && ndhPalm === 'down') || isFlatPlanePut);
-      const isPut = ndhDetected && (ndhHoldScore >= minHold) && nearNdh && (trajScore >= 75 || (isLexicalStack && hasHold)) && validDhPalm;
-      const putStatus = !ndhDetected ? '非主手未偵測到' : (isPut ? '已驗證為放' : '非放動作');
+      trace.push(`③ 放動作信心分數 putScore = ${putScore.toFixed(2)}（門檻 ≥ 0.50 → ${isPut ? '✅ 判定為「放」' : '⚠️ 非「放」'}；移動 ${(motionScore*100).toFixed(0)}% · 定格 ${(holdScore*100).toFixed(0)}% · 非主手 ${(ndhScore*100).toFixed(0)}% · hx=${hx.toFixed(2)}, vy=${vy.toFixed(2)}, 路徑=${maxApproachDist.toFixed(2)}）`);
 
-      trace.push(isPut
-        ? `③ 軌跡與掌心接觸：掌心水平距 ${hx.toFixed(2)}、垂直高差 ${vy.toFixed(2)}、向下 Δy=+${peakDropDy.toFixed(2)}、非主手穩 ${ndhHoldScore}%（≥${minHold}%）→ 確認為「放」！`
-        : `③ 軌跡驗證未通過（狀態：${putStatus}；非主手穩 ${ndhHoldScore}%，需 ≥${minHold}%；hx=${hx.toFixed(2)}, vy=${vy.toFixed(2)}, Δy=${peakDropDy.toFixed(2)}）`);
-
-      // Item 10: ORDER-INDEPENDENT 3-Component Detection across WHOLE clip (Object + Table + PUT in ANY order!)
-      const blindMode = Boolean(document.getElementById('chkBlindMode')?.checked);
+      // 不限語序單詞庫比對（僅當有真實單詞樣本時）
       const wordNouns = state.samples.filter(s => s.clipType === 'word_noun' && s.frames?.length >= 4 && s.dataSource !== 'demo');
       const wordLocs = state.samples.filter(s => s.clipType === 'word_loc' && s.frames?.length >= 4 && s.dataSource !== 'demo');
       let blindNoun = null, blindLoc = null, nounSlot = -1, locSlot = -1;
-
-      if (valid.length >= 12 && (wordNouns.length || wordLocs.length)) {
+      if (!options.skipWordMatch && valid.length >= 12 && (wordNouns.length || wordLocs.length)) {
         const windows = [
           valid.slice(0, Math.max(5, Math.floor(valid.length * 0.45))),
           valid.slice(Math.floor(valid.length * 0.25), Math.max(8, Math.floor(valid.length * 0.72))),
@@ -1679,62 +1840,278 @@
             if (m && (!blindLoc || m.distance < blindLoc.distance)) { blindLoc = m; locSlot = wi; }
           });
         }
-        if (blindNoun || blindLoc) {
-          trace.unshift(`🔍 不限語序三成分辨識：${blindNoun ? `物件「${blindNoun.word}」(區段${nounSlot+1}, ${blindNoun.similarity}%)` : '物件由代形詞推論'}${blindLoc ? ` · 處所「${blindLoc.word}」(區段${locSlot+1}, ${blindLoc.similarity}%)` : ' · 處所由非主手桌面判定'}`);
-        }
-      } else if (blindMode) {
-        trace.unshift('💡 不限語序盲測提示：先錄製真實單詞（名詞／桌子）樣本後，系統會自動跨全段獨立偵測「物件＋桌子＋放」三成分！');
       }
 
       const detectedOrderType = (nounSlot >= 0 && locSlot >= 0)
         ? (locSlot < nounSlot ? '背景先' : (nounSlot < locSlot ? '主體先' : '同時打出'))
         : (ndhDetected && isPut ? '同時打出' : '');
 
-      let matchedRule = null, matchedObj = (blindMode && blindNoun)
+      // ④ 任務 3：第二步「放在哪裡」空間判斷（classifyPlacement）
+      const partialPut = { isPut, putScore, putStartMs, putEndMs, contactTs, ndhDetected, ndhHoldScore };
+      const placementRes = options.skipPlacement
+        ? null
+        : classifyPlacement(frames, partialPut, {
+            classifier: options.placementClassifier || null,
+            handedness: options.handedness || state.handedness || 'right',
+            excludeSampleId: options.excludeSampleId || null,
+            excludeSignerId: options.excludeSignerId || null,
+            method: options.placementMethod || 'prototype'
+          });
+
+      let matchedRule = null;
+      let matchedObj = (blindMode && blindNoun)
         ? (state.objects.find(o => o.id === blindNoun.objectId || o.name === blindNoun.word) || ctxObj)
         : (blindMode ? null : ctxObj);
       let ruleScore = 18, sentence = '';
-      const locName = blindLoc ? blindLoc.word : '桌子';
 
       if (isPut) {
         if (ndhPalm === 'up' && dhShape === 'Open B') {
           matchedRule = state.rules.find(r => r.coMode === 'lexical_put') || state.rules[0];
-          if (!matchedObj) matchedObj = state.objects.find(o => o.ruleId === matchedRule.id) || ctxObj || state.objects[2];
+          if (!matchedObj && !blindMode) matchedObj = state.objects.find(o => o.ruleId === matchedRule.id) || ctxObj || state.objects[2];
         } else {
-          if (!matchedObj && dhShape === 'Open B' && ndhPalm === 'down') {
-            const nonBShapes = valid.map(f => f.dominant.handshape).filter(sh => sh && sh !== 'Open B');
-            const preShape = majorityVote(nonBShapes, null);
-            if (preShape) matchedObj = state.objects.find(o => o.handshape === preShape && o.ndhMode === 'Open B_down') || null;
-          }
-          if (!matchedObj) matchedObj = state.objects.find(o => o.handshape === dhShape && o.ndhMode === 'Open B_down') || ctxObj;
+          if (!matchedObj && !blindMode) matchedObj = state.objects.find(o => o.handshape === dhShape && o.ndhMode === 'Open B_down') || ctxObj;
           matchedRule = matchedObj ? (state.rules.find(r => r.id === matchedObj.ruleId) || state.rules[2]) : state.rules[2];
         }
-        ruleScore = 95;
-        const nounName = blindNoun ? blindNoun.word : (matchedObj ? matchedObj.name : spec.category);
-        sentence = `${nounName}放在${locName}上`;
-        const clInfo = matchedObj ? `（特徵：${matchedObj.shapeDesc || ''} · 實際手形：${formatHandshapeTag(dhShape)}）` : '';
-        trace.push(`④ 三成分驗證（不限語序）：物件「${nounName}」＋ 處所「${locName}」＋ 放動作皆齊備${clInfo} → 句意：「${sentence}」`);
+        const nounName = blindNoun ? blindNoun.word : (matchedObj ? matchedObj.name : (blindMode ? '物體' : spec.category));
+        if (placementRes && placementRes.predictedPlacement) {
+          ruleScore = placementRes.confidence;
+          sentence = formatPlacementSentence(nounName, placementRes.predictedPlacement);
+          const f = placementRes.features;
+          trace.push(`④ 第二步「放在哪裡」：AI 判斷「${placementRes.predictedZh}」（信心 ${placementRes.confidence}%，方法：${placementRes.method === 'knn3' ? 'k=3 最近鄰' : '最近原型'}）｜肩高 dhY=${f.dhY_rel_shoulder.toFixed(2)}、鼻高 ${f.dhY_rel_nose.toFixed(2)}、主副手高差 ${f.dh_minus_ndh_y.toFixed(2)}、左右 ${f.dhX_rel_shoulder.toFixed(2)}`);
+        } else {
+          ruleScore = Math.round(putScore * 100);
+          sentence = `${nounName}放置完成（尚無足夠已標記語料訓練空間分類）`;
+          trace.push('④ 空間分類提示：同步下載真實語料後，即可自動進行 5 類空間位置判斷。');
+        }
       } else {
         const nounName = blindNoun ? blindNoun.word : (ctxObj ? ctxObj.name : formatHandshapeTag(dhShape));
         sentence = putStatus === '非主手未偵測到'
-          ? `非主手未偵測到（主手偵測到 ${nounName}）`
-          : `非「放」動作（僅偵測到 ${nounName}）`;
-        trace.push(putStatus === '非主手未偵測到'
-          ? '⚠️ 非主手未入鏡或未被追蹤（與「沒有打放」區隔標記）。'
-          : '⚠️ 未偵測到雙手掌心向下放置接觸，排除為非放置詞彙。');
+          ? `非主手未偵測到（putScore=${putScore.toFixed(2)}）`
+          : `非「放」動作（putScore=${putScore.toFixed(2)} · 僅偵測到 ${nounName}）`;
+        trace.push(`⚠️ putScore=${putScore.toFixed(2)} < 0.50，未達「放」門檻。`);
       }
-      if (state.trainedModel && state.trainedModel.prototypes?.length) {
-        const dtw = matchWithTrainedModel(frames);
-        if (dtw) trace.push(`⚡ 自學 DTW 模型：最接近「${dtw.label}」(${formatHandshapeTag(dtw.handshape)})，時序相似度 ${dtw.similarity}%`);
-      }
+
       return {
-        isPut, putStatus, sentence, ndhHoldScore,
-        putStartMs, putEndMs,
+        isPut, putScore, putScoreParts: { motionScore: r3(motionScore), holdScore: r3(holdScore), ndhScore: r3(ndhScore) },
+        putStatus, sentence, ndhHoldScore,
+        putStartMs, putEndMs, contactTs, effectiveFps: r1(effectiveFps),
         observedDh: dhShape, observedNdh, detectedOrderType,
-        ndhSummary: ndhDetected ? `${formatHandshapeTag(ndhShape)} · 掌心${ndhPalm === 'down' ? '朝下(桌子)' : ndhPalm === 'up' ? '朝上(一般放)' : '朝側'}` : '非主手未偵測到',
+        placement: placementRes,
+        predictedPlacement: placementRes?.predictedPlacement || '',
+        predictedPlacementZh: placementRes?.predictedZh || '',
+        ndhSummary: ndhDetected ? `${formatHandshapeTag(ndhShape)} · 掌心${ndhPalm === 'down' ? '朝下' : ndhPalm === 'up' ? '朝上' : '朝側'} (穩 ${ndhHoldScore}%)` : '非主手未偵測到（改由主手判斷）',
         dhShape, dhSummary: `${formatHandshapeTag(dhShape)} (${dhShape}) · 掌心${dhPalm === 'up' ? '朝上' : dhPalm === 'down' ? '朝下' : '朝側'}`,
-        shapeScore: 92, trajScore, trajSummary: isPut ? `掌心重疊接觸 · 向下 Δy=+${peakDropDy.toFixed(2)}` : `Δy=${peakDropDy.toFixed(2)} · 掌心距 ${hx.toFixed(2)}`,
-        ruleScore, ruleSummary: matchedRule ? `${matchedRule.code}：${matchedRule.name}` : putStatus, matchedRule, matchedObj, trace
+        shapeScore: 92, trajScore,
+        trajSummary: `putScore=${putScore.toFixed(2)} · Δy=+${peakDropDy.toFixed(2)} · 路徑 ${maxApproachDist.toFixed(2)} · 掌心距 ${hx.toFixed(2)}`,
+        ruleScore,
+        ruleSummary: placementRes?.predictedZh
+          ? `AI 判斷：${placementRes.predictedZh}（信心 ${placementRes.confidence}%）`
+          : (matchedRule ? `${matchedRule.code}：${matchedRule.name}` : putStatus),
+        matchedRule, matchedObj, trace
+      };
+    }
+
+    // =========================================================================
+    // 任務 3：第二步「放在哪裡」特徵萃取與 5 類空間分類器（肩寬正規化，最近原型 / k=3）
+    // =========================================================================
+    function extractPlacementFeatures(frames, putResult, handedness = 'right') {
+      const hSign = (handedness === 'left') ? -1 : 1;
+      const valid = (frames || []).filter(f => f && f.dominant && getPalmCenter(f.dominant));
+      if (!valid.length) return null;
+      const getTs = (f, idx) => (typeof f.timestampMs === 'number' && !isNaN(f.timestampMs)) ? Math.round(f.timestampMs) : Math.round(idx * 66);
+      const stamped = valid.map((f, i) => ({ ...f, _ts: getTs(f, i) }));
+
+      const startMs = putResult?.putStartMs || 0;
+      const endMs = putResult?.putEndMs || 0;
+      const cMs = putResult?.contactTs || endMs || stamped[stamped.length - 1]._ts;
+
+      let holdWin = endMs > 0
+        ? stamped.filter(f => f._ts >= (cMs - 180) && f._ts <= (endMs + 150))
+        : [];
+      if (!holdWin.length) holdWin = stamped.slice(Math.max(0, stamped.length - 4));
+
+      let putWin = (endMs > startMs)
+        ? stamped.filter(f => f._ts >= startMs && f._ts <= endMs)
+        : stamped;
+      if (!putWin.length) putWin = stamped;
+
+      const mean = (arr, fb = 0) => arr.length ? (arr.reduce((a, b) => a + b, 0) / arr.length) : fb;
+      const getPoseRef = (f) => {
+        const po = f.pose;
+        const shW = (po && po.shWidth > 0.05) ? po.shWidth : 0.30;
+        const shX = (po && po.shMid && typeof po.shMid.x === 'number') ? po.shMid.x : 0.5;
+        const shY = (po && po.shMid && typeof po.shMid.y === 'number') ? po.shMid.y : 0.5;
+        const nsY = (po && po.nose && typeof po.nose.y === 'number') ? po.nose.y : 0.25;
+        return { shW, shX, shY, nsY };
+      };
+
+      const dhX_sh = [], dhY_sh = [], dhY_ns = [], dny = [], dnx = [], ny_sh = [], nx_sh = [], dz = [];
+      const rawHoldX = [], rawHoldY = [];
+      const ndhShapes = [], ndhPalms = [];
+      let ndhCnt = 0, pdCnt = 0, piCnt = 0;
+
+      for (const f of holdWin) {
+        const dp = getPalmCenter(f.dominant);
+        const { shW, shX, shY, nsY } = getPoseRef(f);
+        const rx = (dp.x - shX) / shW;
+        const ry = (dp.y - shY) / shW;
+        rawHoldX.push(rx);
+        rawHoldY.push(ry);
+        dhX_sh.push(rx * hSign);
+        dhY_sh.push(ry);
+        dhY_ns.push((dp.y - nsY) / shW);
+        if (f.nonDominant && getPalmCenter(f.nonDominant)) {
+          const np = getPalmCenter(f.nonDominant);
+          ndhCnt++;
+          dny.push((dp.y - np.y) / shW);
+          dnx.push(((dp.x - np.x) / shW) * hSign);
+          ny_sh.push((np.y - shY) / shW);
+          nx_sh.push(((np.x - shX) / shW) * hSign);
+          const dhZ = f.dominant.wrist?.z || 0;
+          const ndhZ = f.nonDominant.wrist?.z || 0;
+          if (dhZ !== 0 || ndhZ !== 0) dz.push((dhZ - ndhZ) / shW);
+          if (f.nonDominant.handshape) ndhShapes.push(f.nonDominant.handshape);
+          if (f.nonDominant.palm) {
+            ndhPalms.push(f.nonDominant.palm);
+            if (f.nonDominant.palm === 'down') pdCnt++;
+            if (f.nonDominant.palm === 'in') piCnt++;
+          }
+        }
+      }
+
+      const wY = [], wX = [];
+      for (const f of stamped) {
+        const dp = getPalmCenter(f.dominant);
+        const { shW, shX, shY } = getPoseRef(f);
+        wY.push((dp.y - shY) / shW);
+        wX.push(((dp.x - shX) / shW) * hSign);
+      }
+
+      const pStart = getPalmCenter(putWin[0].dominant);
+      const pEnd = getPalmCenter(holdWin[holdWin.length - 1].dominant);
+      const ref0 = getPoseRef(putWin[0]);
+      const path_dx = ((pEnd.x - pStart.x) / ref0.shW) * hSign;
+      const path_dy = (pEnd.y - pStart.y) / ref0.shW;
+
+      return {
+        dhX_rel_shoulder: r3(mean(dhX_sh)),
+        dhY_rel_shoulder: r3(mean(dhY_sh)),
+        dhY_rel_nose: r3(mean(dhY_ns)),
+        dh_minus_ndh_y: r3(mean(dny)),
+        dh_minus_ndh_x: r3(mean(dnx)),
+        ndh_y_rel_shoulder: r3(mean(ny_sh)),
+        ndh_x_rel_shoulder: r3(mean(nx_sh)),
+        ndh_present: r3(ndhCnt / holdWin.length),
+        ndh_shape: majorityVote(ndhShapes, '無'),
+        ndh_palm: majorityVote(ndhPalms, 'none'),
+        ndh_palm_down: r3(pdCnt / Math.max(1, ndhCnt)),
+        ndh_palm_in: r3(piCnt / Math.max(1, ndhCnt)),
+        dh_z_rel_ndh: r3(mean(dz)),
+        path_dx: r3(path_dx),
+        path_dy: r3(path_dy),
+        min_dhY_sh: r3(Math.min(...wY)),
+        max_dhY_sh: r3(Math.max(...wY)),
+        min_dhX_sh: r3(Math.min(...wX)),
+        holdX_sh: r3(mean(rawHoldX)),
+        holdY_sh: r3(mean(rawHoldY))
+      };
+    }
+
+    function buildPlacementClassifier(trainItems, method = 'prototype') {
+      const validItems = (trainItems || []).filter(it => it && it.features && PLACEMENT_CLASSES_5.includes(it.label));
+      if (!validItems.length) return null;
+
+      // 多數類別基準線
+      const counts = {};
+      validItems.forEach(it => { counts[it.label] = (counts[it.label] || 0) + 1; });
+      const majorityClass = Object.entries(counts).sort((a, b) => b[1] - a[1])[0][0];
+
+      // 計算 z-score 正規化參數
+      const mu = {}, sd = {};
+      for (const k of PLACEMENT_FEAT_KEYS) {
+        const vals = validItems.map(it => Number(it.features[k]) || 0);
+        const m = vals.reduce((a, b) => a + b, 0) / vals.length;
+        const v = vals.reduce((a, b) => a + (b - m) * (b - m), 0) / vals.length;
+        mu[k] = m;
+        sd[k] = Math.max(0.05, Math.sqrt(v));
+      }
+
+      const toVec = (ft) => PLACEMENT_FEAT_KEYS.map(k => ((Number(ft[k]) || 0) - mu[k]) / sd[k] * Math.sqrt(PLACEMENT_FEAT_WEIGHTS[k]));
+      const trainVecs = validItems.map(it => ({ label: it.label, vec: toVec(it.features) }));
+      const prototypes = {};
+      for (const cls of PLACEMENT_CLASSES_5) {
+        const vs = trainVecs.filter(x => x.label === cls).map(x => x.vec);
+        if (vs.length) {
+          prototypes[cls] = PLACEMENT_FEAT_KEYS.map((_, i) => vs.reduce((a, v) => a + v[i], 0) / vs.length);
+        }
+      }
+      return { method, mu, sd, toVec, trainVecs, prototypes, majorityClass, counts };
+    }
+
+    function classifyPlacement(frames, putResult, opts = {}) {
+      const features = extractPlacementFeatures(frames, putResult, opts.handedness || 'right');
+      if (!features) return null;
+
+      let clf = opts.classifier || null;
+      if (!clf) {
+        // 從資料庫現有真實語料即時建立分類器（排除目前測試樣本／指定語者避免外洩）
+        const pool = state.samples.filter(s => {
+          if (s.dataSource === 'demo' || s.reviewStatus === 'duplicate') return false;
+          if (s.clipType !== 'sentence' || !s.frames?.length) return false;
+          if (!PLACEMENT_CLASSES_5.includes(s.placementLabel)) return false;
+          if (opts.excludeSampleId && s.id === opts.excludeSampleId) return false;
+          if (opts.excludeSignerId && s.signerId === opts.excludeSignerId) return false;
+          return true;
+        });
+        if (pool.length < 3) return null;
+        const trainItems = pool.map(s => {
+          const pr = analyzeLandmarkSequence(s.frames, null, s.fps, { forceBlind: true, skipPlacement: true, skipWordMatch: true });
+          return { label: s.placementLabel, features: extractPlacementFeatures(s.frames, pr, s.handedness || 'right') };
+        }).filter(x => x.features);
+        clf = buildPlacementClassifier(trainItems, opts.method || 'prototype');
+      }
+      if (!clf) return null;
+
+      const v = clf.toVec(features);
+      const euc = (a, b) => {
+        let sum = 0;
+        for (let i = 0; i < a.length; i++) { const d = a[i] - b[i]; sum += d * d; }
+        return Math.sqrt(sum);
+      };
+
+      const distances = {};
+      for (const cls of Object.keys(clf.prototypes)) {
+        distances[cls] = r3(euc(v, clf.prototypes[cls]));
+      }
+
+      let predictedPlacement = clf.majorityClass;
+      let confidence = 50;
+
+      if (clf.method === 'knn3' && clf.trainVecs.length >= 3) {
+        const nearest = clf.trainVecs.map(tv => ({ label: tv.label, d: euc(v, tv.vec) }))
+          .sort((a, b) => a.d - b.d).slice(0, 3);
+        const votes = {};
+        let sumW = 0;
+        nearest.forEach(n => { const w = 1 / (n.d + 0.1); votes[n.label] = (votes[n.label] || 0) + w; sumW += w; });
+        const sorted = Object.entries(votes).sort((a, b) => b[1] - a[1]);
+        predictedPlacement = sorted[0][0];
+        confidence = Math.max(10, Math.min(99, Math.round((sorted[0][1] / Math.max(1e-6, sumW)) * 100)));
+      } else {
+        const entries = Object.entries(distances).sort((a, b) => a[1] - b[1]);
+        predictedPlacement = entries[0][0];
+        const minD = entries[0][1];
+        const exps = entries.map(([c, d]) => [c, Math.exp(-(d - minD) * 0.85)]);
+        const sumE = exps.reduce((a, x) => a + x[1], 0);
+        confidence = Math.max(10, Math.min(99, Math.round((exps[0][1] / Math.max(1e-6, sumE)) * 100)));
+      }
+
+      return {
+        predictedPlacement,
+        predictedZh: PLACEMENT_CLASS_META[predictedPlacement]?.zh || predictedPlacement,
+        confidence,
+        distances,
+        features,
+        method: clf.method
       };
     }
 
@@ -2842,20 +3219,59 @@
 
     // RECOGNIZER TAB
     function refreshRecognizerSelects() {
-      document.getElementById('recogScenarioChips').innerHTML = state.objects.map(o => `<button class="btn btn-sm" onclick="runScenarioRecognition('${o.id}',false)">${o.name}放在桌子上</button>`).join('') +
-        `<button class="btn btn-sm" onclick="runScenarioRecognition('obj_apple',true,'static_noun')">[對照組] 只比蘋果</button><button class="btn btn-sm" onclick="runScenarioRecognition('obj_watermelon',true,'sideways_wave')">[對照組] 水平揮動</button>`;
-      document.getElementById('recogDbSelect').innerHTML = state.samples.map(s => `<option value="${s.id}">${s.label} (${s.frameCount}f)</option>`).join('');
+      const box = document.getElementById('recogScenarioBox');
+      if (box) box.classList.toggle('hidden', !ENABLE_SIM_STREAM);
+      if (ENABLE_SIM_STREAM) {
+        document.getElementById('recogScenarioChips').innerHTML = state.objects.map(o => `<button class="btn btn-sm" onclick="runScenarioRecognition('${o.id}',false)">${o.name}放在桌子上</button>`).join('') +
+          `<button class="btn btn-sm" onclick="runScenarioRecognition('obj_apple',true,'static_noun')">[對照組] 只比蘋果</button><button class="btn btn-sm" onclick="runScenarioRecognition('obj_watermelon',true,'sideways_wave')">[對照組] 水平揮動</button>`;
+      }
+      const realSamples = state.samples.filter(s => s.dataSource !== 'demo' && s.reviewStatus !== 'duplicate' && s.frames?.length);
+      const list = realSamples.length ? realSamples : state.samples;
+      document.getElementById('recogDbSelect').innerHTML = list.map(s => {
+        const plZh = PLACEMENT_CLASS_META[s.placementLabel]?.zh || formatPlacementZh(s.ground, s.relation);
+        return `<option value="${s.id}">[${s.signerId || 'D01'}] ${s.label} · ${plZh} (${s.frameCount || s.frames?.length || 0}f)</option>`;
+      }).join('');
     }
     function runScenarioRecognition(id, neg=false, negType=null) {
       const obj = state.objects.find(o => o.id === id) || state.objects[0];
       startRecognitionPlayback(synthesizeSequence({ objectId: id, isNegative: neg, negativeType: negType }, 15, 2.5), { objectId: id, title: neg ? '非放置對照組' : `${obj.name}放在桌子上` });
     }
-    function runDbSampleRecognition() { const s = state.samples.find(x => x.id === document.getElementById('recogDbSelect').value); if (s) startRecognitionPlayback(s.frames, { objectId: s.objectId, title: s.label }); }
+    function runDbSampleRecognition(putOnly = false) {
+      const s = state.samples.find(x => x.id === document.getElementById('recogDbSelect').value);
+      if (!s) return;
+      let framesToPlay = s.frames;
+      let titleSuffix = '';
+      if (putOnly) {
+        const step1 = analyzeLandmarkSequence(s.frames, null, s.fps, { forceBlind: true, skipPlacement: true, skipWordMatch: true });
+        if (step1.putEndMs > step1.putStartMs) {
+          const sliced = s.frames.filter(f => typeof f.timestampMs === 'number' && f.timestampMs >= step1.putStartMs && f.timestampMs <= step1.putEndMs);
+          if (sliced.length >= 2) {
+            framesToPlay = sliced;
+            titleSuffix = ` [只看放 ${step1.putStartMs}–${step1.putEndMs}ms]`;
+          }
+        }
+      }
+      startRecognitionPlayback(framesToPlay, {
+        sampleId: s.id,
+        signerId: s.signerId,
+        objectId: s.objectId,
+        actualPlacement: s.placementLabel,
+        handedness: s.handedness || 'right',
+        fps: s.fps,
+        putOnly,
+        title: `[${s.signerId || 'D01'}] ${s.label}${titleSuffix}`
+      });
+    }
     function replayCurrentRecognition() { if (state.recogFrames.length) startRecognitionPlayback(state.recogFrames, state.recogMeta); }
     function startRecognitionPlayback(frames, meta) {
       if (state.recogAnimId) cancelAnimationFrame(state.recogAnimId);
       state.recogFrames = frames; state.recogMeta = meta; state.recogFrameIdx = 0;
-      const res = analyzeLandmarkSequence(frames, meta.objectId), canvas = document.getElementById('recogCanvas');
+      const res = analyzeLandmarkSequence(frames, meta.objectId, meta.fps, {
+        excludeSampleId: meta.sampleId || null,
+        handedness: meta.handedness || 'right',
+        placementMethod: document.getElementById('qaMethodSelect')?.value || 'prototype'
+      });
+      const canvas = document.getElementById('recogCanvas');
       document.getElementById('recogVerdictOverlay').classList.add('hidden');
       let last = 0;
       function step(ts) {
@@ -2865,17 +3281,30 @@
           renderLandmarkFrame(canvas, frames[idx], `${meta.title} · ${idx+1}/${frames.length}`);
           document.getElementById('recogPhaseBanner').textContent = `${meta.title}（${Math.round(p*100)}%）`;
           [['m1', res.ndhHoldScore, res.ndhSummary], ['m2', res.shapeScore, res.dhSummary], ['m3', res.trajScore, res.trajSummary], ['m4', res.ruleScore, res.ruleSummary]].forEach(([k, v, sub]) => {
-            const val = Math.round(v * Math.min(1, p * 1.4));
+            const val = Math.round((v || 0) * Math.min(1, p * 1.4));
             document.getElementById(k+'Val').textContent = `${val}%`;
             document.getElementById(k+'Bar').style.width = `${val}%`;
             document.getElementById(k+'Sub').textContent = sub;
           });
           state.recogFrameIdx++;
           if (state.recogFrameIdx >= frames.length) {
-            document.getElementById('recogBadge').textContent = res.isPut ? '✅ 確認為「放」' : '⚠️ 非「放」動作';
+            document.getElementById('recogBadge').textContent = res.isPut ? `✅ 確認為「放」(${res.putScore.toFixed(2)})` : `⚠️ 非「放」(${res.putScore.toFixed(2)})`;
             document.getElementById('recogVerdictOverlay').classList.remove('hidden');
             document.getElementById('recogFinalSentence').textContent = res.sentence;
-            document.getElementById('recogIsPutPill').textContent = res.isPut ? (res.matchedRule?.code || '確認為放') : '非放置動作';
+            const cmpEl = document.getElementById('recogPlacementCompare');
+            if (cmpEl) {
+              const predZh = res.predictedPlacementZh || '—';
+              const actZh = PLACEMENT_CLASS_META[meta.actualPlacement]?.zh || meta.actualPlacement || '';
+              if (res.predictedPlacement && actZh) {
+                const ok = res.predictedPlacement === meta.actualPlacement;
+                cmpEl.innerHTML = `<span style="font-weight:700;color:${ok ? 'var(--sage)' : 'var(--primary)'};">AI 判斷：${predZh}（信心 ${res.placement?.confidence || 0}%）</span> ｜ <b>正確答案：${actZh}</b> ${ok ? '✅ 一致' : '❌ 不符'}`;
+              } else if (res.predictedPlacement) {
+                cmpEl.innerHTML = `<span style="font-weight:700;color:var(--sage);">AI 判斷：${predZh}（信心 ${res.placement?.confidence || 0}%）</span>`;
+              } else {
+                cmpEl.innerHTML = '';
+              }
+            }
+            document.getElementById('recogIsPutPill').textContent = res.isPut ? `putScore ${res.putScore.toFixed(2)}` : `非放 (${res.putScore.toFixed(2)})`;
             document.getElementById('reasoningTrace').innerHTML = res.trace.map(l => `<div>${l}</div>`).join('');
             return;
           }
@@ -3343,6 +3772,548 @@
       triggerDownload(new Blob(['\uFEFF' + lines.join('\n')], { type: 'text/csv;charset=utf-8' }), 'tsl_put_cross_signer_evaluation.csv');
     }
 
+    // =========================================================================
+    // 任務 4（12/15 報告前快速分析）：盲測 LOSO（完整句子 vs 只剩放片段）
+    // 輸出：5×5 混淆矩陣（圖＋表）、每類／整體／基準線／每位受試者正確率、落點散佈圖、CSV
+    // =========================================================================
+    state.lastQuickAnalysis = null;
+
+    function scrollToQuickAnalysisAndRun() {
+      switchTab('record');
+      const card = document.getElementById('quickAnalysisCard');
+      if (card) card.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      runQuickPresentationAnalysis();
+    }
+
+    function runQuickPresentationAnalysis() {
+      const onlyP = Boolean(document.getElementById('qaOnlyPBatch')?.checked);
+      const method = document.getElementById('qaMethodSelect')?.value || 'prototype';
+      const emptyEl = document.getElementById('qaEmptyHint');
+      const wrapEl = document.getElementById('qaResultWrap');
+
+      // 只取真實句子語料（data_source=real、排除 duplicate、clip_type=sentence、屬於 5 類空間）
+      const eligible = state.samples.filter(s => {
+        if (!s || s.dataSource === 'demo' || s.reviewStatus === 'duplicate') return false;
+        if ((s.clipType || 'sentence') !== 'sentence') return false;
+        if (!s.frames || s.frames.length < 4) return false;
+        if (!PLACEMENT_CLASSES_5.includes(s.placementLabel)) return false;
+        if (onlyP && !/^P/i.test(String(s.signerId || '').trim())) return false;
+        return true;
+      });
+
+      const signers = [...new Set(eligible.map(s => String(s.signerId || '').trim()))].sort();
+      if (!eligible.length || signers.length < 2) {
+        if (emptyEl) {
+          emptyEl.classList.remove('hidden');
+          emptyEl.innerHTML = `<b style="color:var(--warn);">⚠️ 符合條件的真實語料不足</b>（目前找到 <b>${eligible.length}</b> 句、<b>${signers.length}</b> 位受試者：${signers.join('、') || '無'}）。請先按上方「⬇️ 同步下載」從 Google 試算表載入第 1 批真實語料！`;
+        }
+        if (wrapEl) wrapEl.classList.add('hidden');
+        state.lastQuickAnalysis = null;
+        return;
+      }
+
+      // Step 1（嚴格盲測：不傳 objectId）：對每段算 putScore、putStartMs、putEndMs 與兩種切法的特徵
+      const prepared = [];
+      for (const s of eligible) {
+        const putRes = analyzeLandmarkSequence(s.frames, null, s.fps, {
+          forceBlind: true, skipPlacement: true, skipWordMatch: true, handedness: s.handedness || 'right'
+        });
+        const featFull = extractPlacementFeatures(s.frames, putRes, s.handedness || 'right');
+        let putOnlyFrames = s.frames;
+        if (putRes.putEndMs > putRes.putStartMs) {
+          const sliced = s.frames.filter(f => typeof f.timestampMs === 'number' && f.timestampMs >= putRes.putStartMs && f.timestampMs <= putRes.putEndMs);
+          if (sliced.length >= 2) putOnlyFrames = sliced;
+        }
+        const featPutOnly = extractPlacementFeatures(putOnlyFrames, putRes, s.handedness || 'right');
+        if (!featFull || !featPutOnly) continue;
+
+        const objInfo = state.objects.find(o => o.id === s.objectId);
+        prepared.push({
+          sample: s,
+          sample_id: s.id,
+          signer_id: String(s.signerId || '').trim(),
+          object_id: s.objectId || '',
+          object_name: objInfo?.name || s.objectId || '',
+          actual: s.placementLabel,
+          putRes,
+          featFull,
+          featPutOnly,
+          actual_fps: putRes.effectiveFps || s.fps || 0,
+          frame_count: s.frames.length
+        });
+      }
+
+      // Step 2：LOSO 留一位受試者跨語者驗證（完整句子 & 只剩放片段兩種都跑）
+      const rows = [];
+      const cmFull = {}, cmPut = {};
+      PLACEMENT_CLASSES_5.forEach(a => {
+        cmFull[a] = {}; cmPut[a] = {};
+        PLACEMENT_CLASSES_5.forEach(b => { cmFull[a][b] = 0; cmPut[a][b] = 0; });
+      });
+
+      let fullOk = 0, putOnlyOk = 0, baseOk = 0, putDetectedCnt = 0;
+      let underTotal = 0, underPutCnt = 0;
+      const perSignerStats = {};
+      const perClassStats = {};
+      PLACEMENT_CLASSES_5.forEach(c => { perClassStats[c] = { total: 0, putOk: 0, fullOk: 0, putOnlyOk: 0 }; });
+
+      for (const testSigner of signers) {
+        const trainItemsFull = prepared.filter(x => x.signer_id !== testSigner).map(x => ({ label: x.actual, features: x.featFull }));
+        const trainItemsPut = prepared.filter(x => x.signer_id !== testSigner).map(x => ({ label: x.actual, features: x.featPutOnly }));
+        const testItems = prepared.filter(x => x.signer_id === testSigner);
+        if (!trainItemsFull.length || !testItems.length) continue;
+
+        const clfFull = buildPlacementClassifier(trainItemsFull, method);
+        const clfPut = buildPlacementClassifier(trainItemsPut, method);
+        const majorityCls = clfFull.majorityClass;
+
+        let sFullOk = 0, sPutOnlyOk = 0, sPutDet = 0, sFpsSum = 0;
+        for (const it of testItems) {
+          const predFullObj = classifyPlacement(it.sample.frames, it.putRes, { classifier: clfFull, handedness: it.sample.handedness || 'right' });
+          let slicedFrames = it.sample.frames;
+          if (it.putRes.putEndMs > it.putRes.putStartMs) {
+            const sl = it.sample.frames.filter(f => typeof f.timestampMs === 'number' && f.timestampMs >= it.putRes.putStartMs && f.timestampMs <= it.putRes.putEndMs);
+            if (sl.length >= 2) slicedFrames = sl;
+          }
+          const predPutObj = classifyPlacement(slicedFrames, it.putRes, { classifier: clfPut, handedness: it.sample.handedness || 'right' });
+
+          const predFull = predFullObj?.predictedPlacement || majorityCls;
+          const predPut = predPutObj?.predictedPlacement || majorityCls;
+          const isFullHit = predFull === it.actual;
+          const isPutHit = predPut === it.actual;
+          const isBaseHit = majorityCls === it.actual;
+
+          if (isFullHit) { fullOk++; sFullOk++; perClassStats[it.actual].fullOk++; }
+          if (isPutHit) { putOnlyOk++; sPutOnlyOk++; perClassStats[it.actual].putOnlyOk++; }
+          if (isBaseHit) baseOk++;
+          if (it.putRes.isPut) { putDetectedCnt++; sPutDet++; perClassStats[it.actual].putOk++; }
+          perClassStats[it.actual].total++;
+          if (it.actual === 'table_under') {
+            underTotal++;
+            if (it.putRes.isPut) underPutCnt++;
+          }
+          sFpsSum += Number(it.actual_fps) || 0;
+
+          if (cmFull[it.actual] && cmFull[it.actual][predFull] !== undefined) cmFull[it.actual][predFull]++;
+          if (cmPut[it.actual] && cmPut[it.actual][predPut] !== undefined) cmPut[it.actual][predPut]++;
+
+          rows.push({
+            sample_id: it.sample_id,
+            signer_id: it.signer_id,
+            object_id: it.object_id,
+            object_name: it.object_name,
+            ground: it.sample.ground || '',
+            relation: it.sample.relation || '',
+            actual_placement: it.actual,
+            pred_full: predFull,
+            pred_put_only: predPut,
+            correct_full: isFullHit ? 1 : 0,
+            correct_put_only: isPutHit ? 1 : 0,
+            put_score: it.putRes.putScore,
+            is_put: it.putRes.isPut ? 1 : 0,
+            put_status: it.putRes.putStatus,
+            put_start_ms: it.putRes.putStartMs,
+            put_end_ms: it.putRes.putEndMs,
+            actual_fps: it.actual_fps,
+            frame_count: it.frame_count,
+            features: it.featFull
+          });
+        }
+        perSignerStats[testSigner] = {
+          total: testItems.length,
+          putDet: sPutDet,
+          fullOk: sFullOk,
+          putOnlyOk: sPutOnlyOk,
+          avgFps: r1(sFpsSum / testItems.length)
+        };
+      }
+
+      const N = rows.length;
+      const fullAcc = r1((fullOk / Math.max(1, N)) * 100);
+      const putOnlyAcc = r1((putOnlyOk / Math.max(1, N)) * 100);
+      const baseAcc = r1((baseOk / Math.max(1, N)) * 100);
+      const putDetPct = r1((putDetectedCnt / Math.max(1, N)) * 100);
+      const underPutPct = underTotal ? r1((underPutCnt / underTotal) * 100) : 0;
+
+      state.lastQuickAnalysis = {
+        method, signers, N,
+        fullOk, fullAcc, putOnlyOk, putOnlyAcc, baseOk, baseAcc,
+        putDetectedCnt, putDetPct, underTotal, underPutCnt, underPutPct,
+        cmFull, cmPut, perClassStats, perSignerStats, rows,
+        activeCmMode: 'full'
+      };
+
+      if (emptyEl) emptyEl.classList.add('hidden');
+      if (wrapEl) wrapEl.classList.remove('hidden');
+
+      // 1. KPI Cards
+      const kpiEl = document.getElementById('qaKpiGrid');
+      const kpiCard = (label, val, sub, color = 'var(--fg)') =>
+        `<div class="subcard" style="background:#fff;border-left:4px solid ${color};">
+          <div class="muted" style="font-size:11px;font-weight:700;">${label}</div>
+          <div style="font-size:22px;font-weight:800;color:${color};margin:2px 0;">${val}</div>
+          <div class="muted" style="font-size:11px;">${sub}</div>
+        </div>`;
+      kpiEl.innerHTML = [
+        kpiCard('分析樣本／受試者', `${N} 句 / ${signers.length} 人`, signers.join('、'), '#2b6cb0'),
+        kpiCard('「放」偵測率（含桌下）', `${putDetPct}% (${putDetectedCnt}/${N})`, `桌下專項：${underPutCnt}/${underTotal} (${underPutPct}%)`, '#247a68'),
+        kpiCard('完整句子 LOSO 正確率', `${fullAcc}% (${fullOk}/${N})`, `多數類基準線 ${baseAcc}%（+${r1(fullAcc - baseAcc)}%）`, '#c95238'),
+        kpiCard('只剩放片段 LOSO 正確率', `${putOnlyAcc}% (${putOnlyOk}/${N})`, `切掉名詞後仍高於基準線 ${baseAcc}%`, '#805ad5')
+      ].join('');
+
+      // 2. 混淆矩陣（圖＋表）
+      switchQaCmMode('full');
+
+      // 3. 落點散佈圖
+      drawQaScatterCanvas(rows);
+
+      // 4. 每類正確率表
+      document.getElementById('qaPerClassBox').innerHTML = `
+        <table style="width:100%;font-size:12px;">
+          <thead><tr><th>空間類別</th><th>筆數</th><th>放偵測率</th><th>完整句子正確率</th><th>只剩放片段正確率</th></tr></thead>
+          <tbody>${PLACEMENT_CLASSES_5.map(c => {
+            const st = perClassStats[c];
+            const pPct = st.total ? Math.round((st.putOk / st.total) * 100) : 0;
+            const fPct = st.total ? Math.round((st.fullOk / st.total) * 100) : 0;
+            const poPct = st.total ? Math.round((st.putOnlyOk / st.total) * 100) : 0;
+            return `<tr>
+              <td><span style="display:inline-block;width:9px;height:9px;border-radius:50%;background:${PLACEMENT_CLASS_META[c].color};margin-right:5px;"></span><b>${PLACEMENT_CLASS_META[c].zh}</b> <span class="muted">(${c})</span></td>
+              <td style="text-align:center;">${st.total}</td>
+              <td style="text-align:center;">${st.putOk}/${st.total} (${pPct}%)</td>
+              <td style="text-align:center;font-weight:700;color:var(--sage);">${st.fullOk}/${st.total} (${fPct}%)</td>
+              <td style="text-align:center;font-weight:700;color:#805ad5;">${st.putOnlyOk}/${st.total} (${poPct}%)</td>
+            </tr>`;
+          }).join('')}</tbody>
+        </table>`;
+
+      // 5. 每位受試者正確率＋平均 FPS 表
+      document.getElementById('qaPerSignerBox').innerHTML = `
+        <table style="width:100%;font-size:12px;">
+          <thead><tr><th>受試者</th><th>句數</th><th>平均實際 FPS</th><th>放偵測</th><th>完整句子</th><th>只剩放片段</th></tr></thead>
+          <tbody>${signers.map(sid => {
+            const st = perSignerStats[sid];
+            if (!st) return '';
+            const fPct = Math.round((st.fullOk / Math.max(1, st.total)) * 100);
+            const poPct = Math.round((st.putOnlyOk / Math.max(1, st.total)) * 100);
+            const pPct = Math.round((st.putDet / Math.max(1, st.total)) * 100);
+            return `<tr>
+              <td><b>${sid}</b></td>
+              <td style="text-align:center;">${st.total}</td>
+              <td style="text-align:center;font-family:monospace;">${st.avgFps} fps</td>
+              <td style="text-align:center;">${st.putDet}/${st.total} (${pPct}%)</td>
+              <td style="text-align:center;font-weight:700;color:var(--sage);">${st.fullOk}/${st.total} (${fPct}%)</td>
+              <td style="text-align:center;font-weight:700;color:#805ad5;">${st.putOnlyOk}/${st.total} (${poPct}%)</td>
+            </tr>`;
+          }).join('')}</tbody>
+        </table>`;
+    }
+
+    function switchQaCmMode(mode) {
+      const qa = state.lastQuickAnalysis;
+      if (!qa) return;
+      qa.activeCmMode = mode;
+      const isPutOnly = mode === 'put_only';
+      const mat = isPutOnly ? qa.cmPut : qa.cmFull;
+      const acc = isPutOnly ? qa.putOnlyAcc : qa.fullAcc;
+      const okCnt = isPutOnly ? qa.putOnlyOk : qa.fullOk;
+      const modeZh = isPutOnly ? '只剩「放」片段' : '完整句子';
+      const title = `5×5 空間混淆矩陣（${modeZh} · LOSO 盲測 ${acc}%，基準線 ${qa.baseAcc}%）`;
+
+      document.getElementById('qaCmTitle').textContent = title;
+      const btnF = document.getElementById('btnQaCmFull');
+      const btnP = document.getElementById('btnQaCmPutOnly');
+      if (btnF) btnF.className = isPutOnly ? 'btn btn-sm' : 'btn btn-sm btn-primary';
+      if (btnP) btnP.className = isPutOnly ? 'btn btn-sm btn-primary' : 'btn btn-sm';
+
+      // Render HTML numeric table
+      document.getElementById('qaCmTableBox').innerHTML = `
+        <table style="width:100%;font-size:11px;">
+          <thead><tr><th>實際 \\ 預測</th>${PLACEMENT_CLASSES_5.map(c => `<th>${PLACEMENT_CLASS_META[c].shortZh}</th>`).join('')}<th>正確率</th></tr></thead>
+          <tbody>${PLACEMENT_CLASSES_5.map(a => {
+            const rowSum = PLACEMENT_CLASSES_5.reduce((s, b) => s + (mat[a][b] || 0), 0);
+            const diag = mat[a][a] || 0;
+            const rPct = rowSum ? Math.round((diag / rowSum) * 100) : 0;
+            return `<tr><td><b>${PLACEMENT_CLASS_META[a].shortZh}</b></td>${PLACEMENT_CLASSES_5.map(b => {
+              const v = mat[a][b] || 0;
+              const style = v > 0
+                ? (a === b ? 'background:#e5f5f0;color:#247a68;font-weight:800;' : 'background:#fdecea;color:#c95238;font-weight:700;')
+                : 'color:var(--muted);';
+              return `<td style="text-align:center;${style}">${v}</td>`;
+            }).join('')}<td style="text-align:center;font-weight:700;">${rPct}%</td></tr>`;
+          }).join('')}</tbody>
+        </table>`;
+
+      drawQaConfusionCanvas(mat, `${modeZh}（${okCnt}/${qa.N} = ${acc}% ｜ 基準線 ${qa.baseAcc}%）`);
+    }
+
+    function drawQaConfusionCanvas(mat, subtitle) {
+      const cv = document.getElementById('qaConfusionCanvas');
+      if (!cv) return;
+      const ctx = cv.getContext('2d');
+      const W = cv.width, H = cv.height;
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, W, H);
+
+      ctx.fillStyle = '#1f292e';
+      ctx.font = 'bold 16px "Noto Sans TC", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('臺灣手語放置空間 5×5 混淆矩陣（LOSO 盲測）', W / 2, 24);
+      ctx.fillStyle = '#65737b';
+      ctx.font = '12px "Noto Sans TC", sans-serif';
+      ctx.fillText(subtitle, W / 2, 43);
+
+      const padL = 105, padT = 96, padR = 26, padB = 30;
+      const n = PLACEMENT_CLASSES_5.length;
+      const cellW = (W - padL - padR) / n;
+      const cellH = (H - padT - padB) / n;
+
+      // Column headers (Predicted)
+      ctx.fillStyle = '#475569';
+      ctx.font = 'bold 11px "Noto Sans TC", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('AI 預測位置 →', padL + (W - padL - padR) / 2, 66);
+      ctx.fillStyle = '#1f292e';
+      ctx.font = 'bold 12px "Noto Sans TC", sans-serif';
+      PLACEMENT_CLASSES_5.forEach((c, j) => {
+        ctx.fillText(PLACEMENT_CLASS_META[c].shortZh, padL + j * cellW + cellW / 2, padT - 10);
+      });
+
+      // Cells
+      PLACEMENT_CLASSES_5.forEach((a, i) => {
+        const rowSum = Math.max(1, PLACEMENT_CLASSES_5.reduce((s, b) => s + (mat[a][b] || 0), 0));
+        ctx.fillStyle = '#1f292e';
+        ctx.font = 'bold 12px "Noto Sans TC", sans-serif';
+        ctx.textAlign = 'right';
+        ctx.fillText(PLACEMENT_CLASS_META[a].shortZh, padL - 10, padT + i * cellH + cellH / 2 + 4);
+
+        PLACEMENT_CLASSES_5.forEach((b, j) => {
+          const v = mat[a][b] || 0;
+          const ratio = v / rowSum;
+          const x = padL + j * cellW, y = padT + i * cellH;
+          if (a === b) {
+            const alpha = 0.10 + ratio * 0.78;
+            ctx.fillStyle = `rgba(36, 122, 104, ${alpha.toFixed(2)})`;
+          } else if (v > 0) {
+            const alpha = 0.08 + ratio * 0.65;
+            ctx.fillStyle = `rgba(201, 82, 56, ${alpha.toFixed(2)})`;
+          } else {
+            ctx.fillStyle = '#f8f6f2';
+          }
+          ctx.fillRect(x + 2, y + 2, cellW - 4, cellH - 4);
+          ctx.strokeStyle = '#dfd6c7';
+          ctx.strokeRect(x + 2, y + 2, cellW - 4, cellH - 4);
+
+          const isDarkBg = (a === b && ratio > 0.55) || (a !== b && ratio > 0.55);
+          ctx.fillStyle = isDarkBg ? '#ffffff' : (v > 0 ? '#1f292e' : '#a0acb3');
+          ctx.font = v > 0 ? 'bold 16px "Noto Sans TC", sans-serif' : '13px "Noto Sans TC", sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText(String(v), x + cellW / 2, y + cellH / 2 + 2);
+          if (v > 0) {
+            ctx.font = '10px "Noto Sans TC", sans-serif';
+            ctx.fillText(`${Math.round(ratio * 100)}%`, x + cellW / 2, y + cellH / 2 + 17);
+          }
+        });
+      });
+
+      ctx.fillStyle = '#65737b';
+      ctx.font = '11px "Noto Sans TC", sans-serif';
+      ctx.textAlign = 'left';
+      ctx.fillText('列＝實際標註位置（百分比為各列召回率）', padL, H - 10);
+    }
+
+    function drawQaScatterCanvas(rows) {
+      const cv = document.getElementById('qaScatterCanvas');
+      if (!cv) return;
+      const ctx = cv.getContext('2d');
+      const W = cv.width, H = cv.height;
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, W, H);
+
+      ctx.fillStyle = '#1f292e';
+      ctx.font = 'bold 16px "Noto Sans TC", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('臺灣手語 5 類空間「放」落點散佈圖（肩寬正規化）', W / 2, 26);
+
+      // Extract (x = dhX_rel_shoulder, y = -dhY_rel_shoulder so UP is positive!)
+      const pts = rows.map(r => ({
+        cls: r.actual_placement,
+        x: Number(r.features?.dhX_rel_shoulder) || 0,
+        y: -(Number(r.features?.dhY_rel_shoulder) || 0),
+        noseY: -((Number(r.features?.dhY_rel_shoulder) || 0) - (Number(r.features?.dhY_rel_nose) || 0))
+      }));
+
+      const xs = pts.map(p => p.x), ys = pts.map(p => p.y);
+      const xMin = Math.min(-1.6, Math.floor((Math.min(...xs) - 0.25) * 4) / 4);
+      const xMax = Math.max(1.2, Math.ceil((Math.max(...xs) + 0.25) * 4) / 4);
+      const yMin = Math.min(-1.0, Math.floor((Math.min(...ys) - 0.25) * 4) / 4);
+      const yMax = Math.max(1.2, Math.ceil((Math.max(...ys) + 0.25) * 4) / 4);
+
+      const padL = 62, padT = 66, padR = 26, padB = 56;
+      const plotW = W - padL - padR, plotH = H - padT - padB;
+      const toPx = x => padL + ((x - xMin) / Math.max(0.1, xMax - xMin)) * plotW;
+      const toPy = y => padT + ((yMax - y) / Math.max(0.1, yMax - yMin)) * plotH;
+
+      // Grid & axes
+      ctx.fillStyle = '#fbfaf7';
+      ctx.fillRect(padL, padT, plotW, plotH);
+      ctx.strokeStyle = '#e7e1d5';
+      ctx.lineWidth = 1;
+      for (let gx = Math.ceil(xMin * 2) / 2; gx <= xMax; gx += 0.5) {
+        const px = toPx(gx);
+        ctx.beginPath(); ctx.moveTo(px, padT); ctx.lineTo(px, padT + plotH); ctx.stroke();
+        ctx.fillStyle = '#65737b'; ctx.font = '11px monospace'; ctx.textAlign = 'center';
+        ctx.fillText(gx.toFixed(1), px, padT + plotH + 16);
+      }
+      for (let gy = Math.ceil(yMin * 2) / 2; gy <= yMax; gy += 0.5) {
+        const py = toPy(gy);
+        ctx.beginPath(); ctx.moveTo(padL, py); ctx.lineTo(padL + plotW, py); ctx.stroke();
+        ctx.fillStyle = '#65737b'; ctx.font = '11px monospace'; ctx.textAlign = 'right';
+        ctx.fillText(gy.toFixed(1), padL - 8, py + 4);
+      }
+
+      // Reference dashed lines: shoulder line (y = 0), centerline (x = 0), average nose height
+      ctx.save();
+      ctx.setLineDash([6, 4]);
+      ctx.strokeStyle = '#9aa5ad';
+      ctx.lineWidth = 1.4;
+      const shPy = toPy(0);
+      ctx.beginPath(); ctx.moveTo(padL, shPy); ctx.lineTo(padL + plotW, shPy); ctx.stroke();
+      const cxPx = toPx(0);
+      ctx.beginPath(); ctx.moveTo(cxPx, padT); ctx.lineTo(cxPx, padT + plotH); ctx.stroke();
+      const avgNoseY = pts.length ? pts.reduce((a, p) => a + p.noseY, 0) / pts.length : 0.65;
+      if (avgNoseY >= yMin && avgNoseY <= yMax) {
+        const nsPy = toPy(avgNoseY);
+        ctx.strokeStyle = '#c49a6c';
+        ctx.beginPath(); ctx.moveTo(padL, nsPy); ctx.lineTo(padL + plotW, nsPy); ctx.stroke();
+        ctx.fillStyle = '#9a6f3d'; ctx.font = '11px "Noto Sans TC", sans-serif'; ctx.textAlign = 'right';
+        ctx.fillText('鼻子高度', padL + plotW - 6, nsPy - 5);
+      }
+      ctx.restore();
+      ctx.fillStyle = '#65737b'; ctx.font = '11px "Noto Sans TC", sans-serif'; ctx.textAlign = 'right';
+      ctx.fillText('肩膀高度 (y=0)', padL + plotW - 6, shPy - 5);
+
+      const drawMarker = (x, y, shape, r, color, alpha = 0.78) => {
+        ctx.save();
+        ctx.globalAlpha = alpha;
+        ctx.fillStyle = color;
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        if (shape === 'circle') { ctx.arc(x, y, r, 0, Math.PI * 2); }
+        else if (shape === 'up_tri') { ctx.moveTo(x, y - r - 1); ctx.lineTo(x + r + 1, y + r); ctx.lineTo(x - r - 1, y + r); ctx.closePath(); }
+        else if (shape === 'down_tri') { ctx.moveTo(x, y + r + 1); ctx.lineTo(x + r + 1, y - r); ctx.lineTo(x - r - 1, y - r); ctx.closePath(); }
+        else if (shape === 'square') { ctx.rect(x - r, y - r, r * 2, r * 2); }
+        else { ctx.moveTo(x, y - r - 1); ctx.lineTo(x + r + 1, y); ctx.lineTo(x, y + r + 1); ctx.lineTo(x - r - 1, y); ctx.closePath(); }
+        ctx.fill();
+        ctx.stroke();
+        ctx.restore();
+      };
+
+      const drawStar = (cx, cy, outerR, innerR, color) => {
+        ctx.save();
+        ctx.fillStyle = color;
+        ctx.strokeStyle = '#1f292e';
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        for (let i = 0; i < 10; i++) {
+          const ang = -Math.PI / 2 + (i * Math.PI) / 5;
+          const rad = i % 2 === 0 ? outerR : innerR;
+          const px = cx + Math.cos(ang) * rad, py = cy + Math.sin(ang) * rad;
+          if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+        }
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+        ctx.restore();
+      };
+
+      // Draw all points
+      for (const p of pts) {
+        const meta = PLACEMENT_CLASS_META[p.cls];
+        if (!meta) continue;
+        drawMarker(toPx(p.x), toPy(p.y), meta.shape, 5.2, meta.color, 0.72);
+      }
+
+      // Draw class centroids as bold stars
+      for (const cls of PLACEMENT_CLASSES_5) {
+        const sub = pts.filter(p => p.cls === cls);
+        if (!sub.length) continue;
+        const mx = sub.reduce((a, p) => a + p.x, 0) / sub.length;
+        const my = sub.reduce((a, p) => a + p.y, 0) / sub.length;
+        drawStar(toPx(mx), toPy(my), 11, 5, PLACEMENT_CLASS_META[cls].color);
+      }
+
+      // Plot border & axis titles
+      ctx.strokeStyle = '#bdb3a2'; ctx.lineWidth = 1.2;
+      ctx.strokeRect(padL, padT, plotW, plotH);
+
+      ctx.fillStyle = '#1f292e'; ctx.font = 'bold 12px "Noto Sans TC", sans-serif'; ctx.textAlign = 'center';
+      ctx.fillText('← 非慣用手側　　左右位置（以肩膀中點為 0，單位＝肩寬）　　慣用手側 →', padL + plotW / 2, H - 14);
+      ctx.save();
+      ctx.translate(18, padT + plotH / 2);
+      ctx.rotate(-Math.PI / 2);
+      ctx.fillText('高低位置（高於肩膀＋ ／ 低於肩膀－，單位＝肩寬）', 0, 0);
+      ctx.restore();
+
+      // Top Legend
+      let lx = padL;
+      const ly = 48;
+      ctx.font = 'bold 12px "Noto Sans TC", sans-serif';
+      ctx.textAlign = 'left';
+      for (const cls of PLACEMENT_CLASSES_5) {
+        const meta = PLACEMENT_CLASS_META[cls];
+        const cnt = pts.filter(p => p.cls === cls).length;
+        drawMarker(lx + 6, ly - 4, meta.shape, 5.5, meta.color, 1);
+        ctx.fillStyle = '#1f292e';
+        const txt = `${meta.shortZh} (${cnt})`;
+        ctx.fillText(txt, lx + 16, ly);
+        lx += ctx.measureText(txt).width + 30;
+      }
+    }
+
+    function downloadCanvasPng(canvasId, filename) {
+      const cv = document.getElementById(canvasId);
+      if (!cv) return;
+      const a = document.createElement('a');
+      a.href = cv.toDataURL('image/png');
+      a.download = filename;
+      a.click();
+    }
+
+    function exportQuickAnalysisCsv() {
+      const qa = state.lastQuickAnalysis;
+      if (!qa || !qa.rows?.length) return;
+      const esc = v => {
+        const s = String(v ?? '');
+        return /[,"\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+      };
+      const headers = [
+        'sample_id', 'signer_id', 'object_id', 'object_name', 'ground', 'relation',
+        'actual_placement', 'pred_full', 'pred_put_only', 'correct_full', 'correct_put_only',
+        'put_score', 'is_put', 'put_status', 'put_start_ms', 'put_end_ms',
+        'actual_fps', 'frame_count',
+        'dhX_rel_shoulder', 'dhY_rel_shoulder', 'dhY_rel_nose',
+        'dh_minus_ndh_y', 'dh_minus_ndh_x', 'ndh_y_rel_shoulder', 'ndh_x_rel_shoulder',
+        'ndh_present', 'ndh_shape', 'ndh_palm', 'dh_z_rel_ndh', 'path_dx', 'path_dy',
+        'holdX_sh', 'holdY_sh'
+      ];
+      const lines = [headers.join(',')];
+      for (const r of qa.rows) {
+        const f = r.features || {};
+        lines.push([
+          r.sample_id, r.signer_id, r.object_id, r.object_name, r.ground, r.relation,
+          r.actual_placement, r.pred_full, r.pred_put_only, r.correct_full, r.correct_put_only,
+          r.put_score, r.is_put, r.put_status, r.put_start_ms, r.put_end_ms,
+          r.actual_fps, r.frame_count,
+          f.dhX_rel_shoulder, f.dhY_rel_shoulder, f.dhY_rel_nose,
+          f.dh_minus_ndh_y, f.dh_minus_ndh_x, f.ndh_y_rel_shoulder, f.ndh_x_rel_shoulder,
+          f.ndh_present, f.ndh_shape, f.ndh_palm, f.dh_z_rel_ndh, f.path_dx, f.path_dy,
+          f.holdX_sh, f.holdY_sh
+        ].map(esc).join(','));
+      }
+      triggerDownload(new Blob(['\uFEFF' + lines.join('\n')], { type: 'text/csv;charset=utf-8' }), `tsl_batch1_quick_analysis_${qa.method}.csv`);
+    }
+
     function matchWithTrainedModel(frames) {
       if (!state.trainedModel?.prototypes?.length) return null;
       const seq = extractNormalizedSequence(frames, 18);
@@ -3742,6 +4713,8 @@
     state.avatarLmTitle = '';
     state.evaluations = [];
 
+    function r1(v) { return Math.round((Number(v) || 0) * 10) / 10; }
+    function r2(v) { return Math.round((Number(v) || 0) * 100) / 100; }
     function r3(v) { return Math.round((Number(v) || 0) * 1000) / 1000; }
 
     // 3c & 3g: Uniform time-interval packing with 7-element fc & FPS-aware fallback timestamps (< 50k chars)
