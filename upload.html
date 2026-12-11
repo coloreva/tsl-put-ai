@@ -1,0 +1,1702 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>臺灣手語空間表達錄製：手機影片補登</title>
+  <style>
+    :root {
+      --bg: #f7f4ee;
+      --surface: #fffdf9;
+      --surface-2: #f1ece2;
+      --fg: #1f292e;
+      --muted: #65737b;
+      --primary: #c95238;
+      --primary-hover: #ad4129;
+      --sage: #247a68;
+      --sage-bg: #eef7f4;
+      --warn: #b86e12;
+      --warn-bg: #fff8eb;
+      --danger: #b83227;
+      --danger-bg: #fdf1f0;
+      --border: #dfd6c7;
+      --shadow: 0 8px 26px rgba(31, 41, 46, 0.06);
+      --radius: 16px;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--fg);
+      font-family: "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", system-ui, sans-serif;
+      line-height: 1.6;
+    }
+    .wrap { max-width: 1020px; margin: 0 auto; padding: 18px 16px 48px; }
+    .topbar {
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+      gap: 10px; margin-bottom: 16px; padding-bottom: 12px; border-bottom: 1px solid var(--border);
+    }
+    .brand { font-weight: 800; font-size: 16px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .pill {
+      display: inline-flex; align-items: center; gap: 6px; padding: 4px 12px;
+      border-radius: 999px; font-size: 12px; font-weight: 700;
+      background: var(--surface); border: 1px solid var(--border); color: var(--muted);
+    }
+    .pill.ok { color: var(--sage); border-color: var(--sage); background: var(--sage-bg); }
+    .pill.warn { color: var(--warn); border-color: var(--warn); background: var(--warn-bg); }
+    .pill.err { color: var(--danger); border-color: var(--danger); background: var(--danger-bg); }
+
+    .card {
+      background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
+      padding: 20px 22px; box-shadow: var(--shadow); margin-bottom: 16px;
+    }
+    .subcard {
+      background: var(--surface-2); border: 1px solid var(--border); border-radius: 12px;
+      padding: 14px 16px;
+    }
+    h1 { margin: 0 0 6px; font-size: 22px; }
+    h2 { margin: 0 0 10px; font-size: 16px; display: flex; align-items: center; gap: 8px; }
+    .muted { color: var(--muted); font-size: 13px; }
+    .space-y > * + * { margin-top: 12px; }
+    .space-y-sm > * + * { margin-top: 8px; }
+    .row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .between { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; }
+    .grid-4 { display: grid; grid-template-columns: repeat(auto-fit, minmax(185px, 1fr)); gap: 10px; }
+
+    .field-label { display: block; font-size: 12px; font-weight: 700; color: var(--muted); margin-bottom: 4px; }
+    input[type="text"], input[type="url"], select, textarea {
+      width: 100%; padding: 9px 11px; border-radius: 10px; border: 1px solid var(--border);
+      background: #fff; color: var(--fg); font-size: 14px; font-family: inherit;
+    }
+    .btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+      padding: 9px 16px; border-radius: 10px; border: 1px solid var(--border);
+      background: #fff; color: var(--fg); font-weight: 700; font-size: 14px;
+      cursor: pointer; transition: all 0.14s ease; font-family: inherit;
+    }
+    .btn:hover:not(:disabled) { border-color: var(--primary); color: var(--primary); }
+    .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+    .btn-primary { background: var(--primary); color: #fff; border-color: var(--primary); }
+    .btn-primary:hover:not(:disabled) { background: var(--primary-hover); color: #fff; }
+    .btn-sage { background: var(--sage); color: #fff; border-color: var(--sage); }
+    .btn-sage:hover:not(:disabled) { opacity: 0.92; color: #fff; }
+    .btn-sm { padding: 6px 10px; font-size: 12px; border-radius: 8px; }
+    .btn-lg { padding: 12px 24px; font-size: 15px; border-radius: 12px; }
+
+    .dropzone {
+      border: 2px dashed #c8bca8; border-radius: 14px; padding: 24px 16px;
+      text-align: center; background: #fbf9f4; cursor: pointer; transition: 0.15s;
+    }
+    .dropzone.dragover { border-color: var(--primary); background: #fff4f0; }
+
+    .clip-card {
+      background: #fff; border: 1px solid var(--border); border-radius: 12px;
+      padding: 12px 14px; display: flex; flex-direction: column; gap: 8px;
+    }
+    .clip-card.done { border-color: var(--sage); }
+    .clip-card.err { border-color: var(--danger); background: var(--danger-bg); }
+    .clip-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+    .clip-grid { display: grid; grid-template-columns: 2fr 1fr auto; gap: 8px; align-items: center; }
+    @media (max-width: 720px) { .clip-grid { grid-template-columns: 1fr; } }
+
+    .progress-bar { height: 10px; background: var(--surface-2); border-radius: 999px; overflow: hidden; }
+    .progress-fill { height: 100%; background: var(--primary); width: 0%; transition: width 0.2s ease; }
+
+    .preview-stage {
+      position: relative; width: 100%; max-width: 720px; margin: 0 auto;
+      background: #0f1417; border-radius: 14px; overflow: hidden;
+      display: flex; align-items: center; justify-content: center;
+    }
+    .preview-stage video {
+      display: block; max-width: 100%; max-height: 480px; width: auto; height: auto;
+    }
+    .preview-stage canvas {
+      position: absolute; pointer-events: none;
+    }
+    .seg-drawer {
+      background: #faf6ee; border: 1px solid #e2d8c6; border-radius: 10px; padding: 10px 12px;
+    }
+    .hidden { display: none !important; }
+    .alert-box {
+      padding: 12px 14px; border-radius: 12px; font-size: 13px; border: 1px solid;
+    }
+    .alert-warn { background: var(--warn-bg); border-color: #e4b669; color: #7a4805; }
+    .alert-err { background: var(--danger-bg); border-color: #e2958e; color: #8c1f16; }
+    .alert-ok { background: var(--sage-bg); border-color: #8bc7b8; color: #195649; }
+    .legend-dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 4px; vertical-align: middle; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="topbar">
+      <div class="brand">
+        <span>📱 臺灣手語空間表達錄製：手機影片補登</span>
+        <span class="pill" style="color:var(--primary);border-color:var(--primary);">研究者專用</span>
+      </div>
+      <div class="row">
+        <span id="connStatusBadge" class="pill warn">⚠️ 未連線（練習模式）</span>
+        <span id="mpReadyBadge" class="pill">⏳ 載入 MediaPipe AI 模型中...</span>
+        <span id="bgUploadBadge" class="pill hidden">☁️ 準備上傳</span>
+      </div>
+    </div>
+
+    <!-- 連線設定（研究者專用：自動讀 ?k= 或本機儲存，亦可手動貼入） -->
+    <div id="endpointBar" class="card space-y-sm" style="padding:14px 18px;">
+      <div class="between">
+        <div>
+          <b>☁️ 研究資料庫連線</b>
+          <span class="muted">（與 record.html 共用同一張試算表與 Apps Script `/exec` 網址）</span>
+        </div>
+        <button class="btn btn-sm" onclick="toggleEndpointInput()">檢視／修改網址</button>
+      </div>
+      <div id="endpointInputRow" class="row hidden">
+        <input id="endpointInput" type="url" placeholder="https://script.google.com/macros/s/.../exec" style="flex:1;min-width:260px;" />
+        <button class="btn btn-sage btn-sm" onclick="saveManualEndpoint()">儲存並連線</button>
+      </div>
+      <div id="endpointStatusMsg" class="muted"></div>
+    </div>
+
+    <!-- 1. 受試者編號 & 協助資訊 -->
+    <section class="card space-y">
+      <h2>1. 受試者編號與協助資訊</h2>
+      <div class="grid-2">
+        <div>
+          <label class="field-label">受試者匿名編號（不可填中文真實姓名）</label>
+          <div class="row" style="flex-wrap:nowrap;">
+            <input id="signerIdInput" type="text" placeholder="例如：P07 或 TEST01" oninput="refreshAllClipBadges()" />
+            <button id="btnGetNewSignerId" class="btn btn-sage" style="white-space:nowrap;" onclick="requestNewSignerId()">✨ 取得新編號</button>
+          </div>
+          <div id="signerIdHint" class="muted" style="margin-top:4px;">可按「取得新編號」（呼叫 next_signer_id 不撞號），或直接輸入已有編號（例如 TEST01）。</div>
+        </div>
+        <div>
+          <label class="field-label">慣用手（主手）</label>
+          <select id="handednessSelect">
+            <option value="right">右手（右撇子）</option>
+            <option value="left">左手（左撇子）</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="grid-4">
+        <div>
+          <label class="field-label">上傳／補登者（uploaded_by）</label>
+          <input id="uploadedByInput" type="text" value="eva" placeholder="例如：eva" />
+        </div>
+        <div>
+          <label class="field-label">協助操作者（assisted_by）</label>
+          <input id="assistedByInput" type="text" value="eva" placeholder="受試者自己錄可留空" />
+        </div>
+        <div style="grid-column: span 2;">
+          <label class="field-label">協助方式（assist_mode）</label>
+          <select id="assistModeSelect">
+            <option value="phone_by_researcher">phone_by_researcher（研究者用手機幫他拍）</option>
+            <option value="onsite_help">onsite_help（研究者在旁邊操作）</option>
+            <option value="remote_help">remote_help（視訊或訊息遠端教）</option>
+            <option value="self">self（受試者自己用手機錄好傳來）</option>
+          </select>
+        </div>
+      </div>
+    </section>
+
+    <!-- 2. 受試者背景資料（全部選填，與 record.html 3d 完全相同） -->
+    <section class="card space-y">
+      <div class="between">
+        <h2 style="margin:0;">2. 受試者背景資料（全部選填，可略過）</h2>
+        <button class="btn btn-sm" onclick="document.getElementById('bgFieldsWrap').classList.toggle('hidden')">展開／收合</button>
+      </div>
+      <div id="bgFieldsWrap" class="grid-4">
+        <div>
+          <label class="field-label">聽力</label>
+          <select id="bgHearing">
+            <option value="">（選填／可略過）</option>
+            <option value="聾">聾</option>
+            <option value="重聽">重聽</option>
+            <option value="聽人">聽人</option>
+            <option value="不想回答">不想回答</option>
+          </select>
+        </div>
+        <div>
+          <label class="field-label">年齡</label>
+          <select id="bgAgeGroup">
+            <option value="">（選填／可略過）</option>
+            <option value="20 以下">20 以下</option>
+            <option value="20–29">20–29</option>
+            <option value="30–39">30–39</option>
+            <option value="40–49">40–49</option>
+            <option value="50–59">50–59</option>
+            <option value="60 以上">60 以上</option>
+            <option value="不想回答">不想回答</option>
+          </select>
+        </div>
+        <div>
+          <label class="field-label">幾歲開始學台灣手語</label>
+          <select id="bgAcqAge">
+            <option value="">（選填／可略過）</option>
+            <option value="出生就會（家人用手語）">出生就會（家人用手語）</option>
+            <option value="6 歲以前">6 歲以前</option>
+            <option value="6–12 歲">6–12 歲</option>
+            <option value="13 歲以後">13 歲以後</option>
+            <option value="不想回答">不想回答</option>
+          </select>
+        </div>
+        <div>
+          <label class="field-label">家中有聾人家人嗎</label>
+          <select id="bgDeafFamily">
+            <option value="">（選填／可略過）</option>
+            <option value="有（父母）">有（父母）</option>
+            <option value="有（其他家人）">有（其他家人）</option>
+            <option value="沒有">沒有</option>
+            <option value="不想回答">不想回答</option>
+          </select>
+        </div>
+        <div>
+          <label class="field-label">是否讀過啟聰學校</label>
+          <select id="bgSchool">
+            <option value="">（選填／可略過）</option>
+            <option value="是">是</option>
+            <option value="否">否</option>
+            <option value="不想回答">不想回答</option>
+          </select>
+        </div>
+        <div>
+          <label class="field-label">主要在哪裡學或用手語</label>
+          <select id="bgRegion">
+            <option value="">（選填／可略過）</option>
+            <option value="北部">北部</option>
+            <option value="中部">中部</option>
+            <option value="南部">南部</option>
+            <option value="東部">東部</option>
+            <option value="外島">外島</option>
+            <option value="不想回答">不想回答</option>
+          </select>
+        </div>
+        <div>
+          <label class="field-label">平常每天用手語嗎</label>
+          <select id="bgDailyUse">
+            <option value="">（選填／可略過）</option>
+            <option value="每天">每天</option>
+            <option value="常常">常常</option>
+            <option value="偶爾">偶爾</option>
+            <option value="不想回答">不想回答</option>
+          </select>
+        </div>
+        <div>
+          <label class="field-label">這次怎麼錄</label>
+          <select id="bgRecSetting">
+            <option value="">（選填／可略過）</option>
+            <option value="自己對著鏡頭">自己對著鏡頭</option>
+            <option value="有人在鏡頭旁邊當對方">有人在鏡頭旁邊當對方</option>
+          </select>
+        </div>
+      </div>
+    </section>
+
+    <!-- 3. 同意書與資料使用範圍（第 3.3 節） -->
+    <section class="card space-y">
+      <h2>3. 同意書與資料使用範圍（必填）</h2>
+      <label class="row" style="cursor:pointer;padding:10px 12px;background:var(--sage-bg);border:1px solid #9bd1c3;border-radius:10px;font-weight:700;">
+        <input id="chkConsentObtained" type="checkbox" style="width:18px;height:18px;accent-color:var(--sage);" />
+        <span>已取得受試者的書面或線上同意書（必須勾選才能分析與送出）</span>
+      </label>
+      <div class="subcard space-y-sm">
+        <div style="font-weight:700;font-size:13px;color:var(--sage);">資料使用範圍（consent_scope，至少勾選第一項）</div>
+        <div class="grid-2" style="gap:8px;font-size:14px;">
+          <label class="row" style="cursor:pointer;">
+            <input id="consentScopeResearch" class="consent-scope-chk" type="checkbox" value="research" style="width:17px;height:17px;accent-color:var(--sage);" />
+            <span><b>本研究（期末報告與後續博士研究）使用</b>（必填）</span>
+          </label>
+          <label class="row" style="cursor:pointer;">
+            <input id="consentScopeAcademic" class="consent-scope-chk" type="checkbox" value="other_academic" style="width:17px;height:17px;accent-color:var(--sage);" />
+            <span>其他手語學術研究使用</span>
+          </label>
+          <label class="row" style="cursor:pointer;">
+            <input id="consentScopeTeaching" class="consent-scope-chk" type="checkbox" value="teaching" style="width:17px;height:17px;accent-color:var(--sage);" />
+            <span>教學使用（課堂展示）</span>
+          </label>
+          <label class="row" style="cursor:pointer;">
+            <input id="consentScopePublic" class="consent-scope-chk" type="checkbox" value="public_masked" style="width:17px;height:17px;accent-color:var(--sage);" />
+            <span>公開資料集（臉部會遮蔽）</span>
+          </label>
+        </div>
+      </div>
+    </section>
+
+    <!-- 4. 影片設定（第 3.5、4、7 節） -->
+    <section class="card space-y">
+      <h2>4. 影片設定（鏡像、對時、影片檔上傳）</h2>
+      <div class="grid-2">
+        <div>
+          <label class="field-label">影片是否左右相反（鏡像）？</label>
+          <select id="mirrorModeSelect">
+            <option value="auto">自動判斷（依第一段影片慣用手偵測，異常即提示確認）</option>
+            <option value="no">否（未鏡像：iPhone 前鏡頭與一般後鏡頭通常選此項）</option>
+            <option value="yes">是（已鏡像：部分 Android 前鏡頭影片，對調左右手且不翻轉 x）</option>
+          </select>
+          <div class="muted" style="margin-top:4px;">影片方向（landscape / portrait）會自動讀取；直拍影片照常分析並記錄 <code>orientation = portrait</code>。</div>
+        </div>
+        <div class="space-y-sm" style="padding-top:4px;">
+          <label class="row" style="cursor:pointer;font-size:14px;">
+            <input id="chkDetectClap" type="checkbox" checked style="width:17px;height:17px;accent-color:var(--sage);" />
+            <span>自動偵測片頭拍手對時（記錄 <code>clap_ms</code>，沒有則留空）</span>
+          </label>
+          <label class="row" style="cursor:pointer;font-size:14px;">
+            <input id="chkAutoTaskOrder" type="checkbox" checked style="width:17px;height:17px;accent-color:var(--sage);" />
+            <span>依檔案時間／檔名自動填 <code>task_order</code>（取消則留空）</span>
+          </label>
+          <label class="row" style="cursor:pointer;font-size:14px;">
+            <input id="chkUploadVideo" type="checkbox" style="width:17px;height:17px;accent-color:var(--primary);" />
+            <span><b>同時上傳真人影片檔至 Google 硬碟</b>（預設不勾選，只存骨架）</span>
+          </label>
+          <div class="muted" style="font-size:12px;">
+            ※ 若勾選上傳影片，會透過背景佇列（大檔自動分段）上傳，檔名格式為 <code>{編號}_{物體}_{空間}_T1_A[_r2]_phone.{副檔名}</code>；若仍過大或失敗，畫面會明確列出檔名提醒您手動放入雲端資料夾。
+          </div>
+        </div>
+      </div>
+
+      <!-- 自動鏡像偵測提示框 -->
+      <div id="mirrorHintBanner" class="alert-box alert-warn hidden">
+        <div class="between">
+          <div id="mirrorHintText"></div>
+          <div class="row">
+            <button class="btn btn-primary btn-sm" onclick="applyMirrorAndReanalyze(true)">改為「已鏡像（是）」並重跑</button>
+            <button class="btn btn-sm" onclick="document.getElementById('mirrorHintBanner').classList.add('hidden')">維持目前設定</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 5. 選擇影片檔 & 對應題目 & 長影片切段（第 3.6、3.7、5 節） -->
+    <section class="card space-y">
+      <div class="between">
+        <h2 style="margin:0;">5. 選擇手機影片並對應題目（支援一次多選／長影片切段）</h2>
+        <div class="row">
+          <span id="clipCountPill" class="pill">目前 0 支影片</span>
+          <button class="btn btn-sm" onclick="clearAllClips()">清空清單</button>
+        </div>
+      </div>
+
+      <div id="dropZone" class="dropzone" onclick="document.getElementById('videoFileInput').click()">
+        <div style="font-size:28px;">🎬</div>
+        <div style="font-weight:700;font-size:15px;">點這裡選擇手機影片檔，或將多支影片拖曳到此處</div>
+        <div class="muted">支援 MP4 / MOV / WebM（可一次選 29 支；若檔名含題號或「物體_空間」會自動對應題目）</div>
+        <input id="videoFileInput" type="file" accept="video/*" multiple class="hidden" onchange="handleFilesSelected(this.files)" />
+      </div>
+
+      <div id="portraitNoticeBanner" class="alert-box alert-warn hidden">
+        📱 偵測到 <b>直拍影片（portrait）</b>：系統將照常進行 30 FPS 逐格 MediaPipe 分析，並於試算表記錄 <code>orientation = portrait</code>。
+      </div>
+
+      <div id="clipListContainer" class="space-y-sm"></div>
+    </section>
+
+    <!-- 6. 開始分析（第 3.8、4 節） -->
+    <section class="card space-y">
+      <div class="between">
+        <h2 style="margin:0;">6. 逐格 MediaPipe 分析（固定 30 FPS）</h2>
+        <div class="row">
+          <button id="btnStartAnalyze" class="btn btn-primary btn-lg" onclick="startBatchAnalysis()" disabled>🔬 開始分析全部影片</button>
+          <button id="btnCancelAnalyze" class="btn btn-sm hidden" onclick="cancelBatchAnalysis()">⏹ 停止分析</button>
+        </div>
+      </div>
+      <div id="analyzeProgressWrap" class="space-y-sm hidden">
+        <div class="between">
+          <b id="analyzeProgressText">準備分析...</b>
+          <span id="analyzeDetailText" class="muted"></span>
+        </div>
+        <div class="progress-bar"><div id="analyzeProgressFill" class="progress-fill"></div></div>
+      </div>
+    </section>
+
+    <!-- 7. 檢查畫面：影片疊骨架預覽（第 3.9 & 8.4 節） -->
+    <section id="previewSection" class="card space-y hidden">
+      <div class="between">
+        <div>
+          <h2 style="margin:0;">7. 檢查骨架疊圖畫面</h2>
+          <div class="muted">
+            <span class="legend-dot" style="background:#f5b841;"></span>慣用手（主手）= 黃色　
+            <span class="legend-dot" style="background:#32a890;"></span>非主手 = 青綠色　
+            <span class="legend-dot" style="background:#3be0c2;"></span>肩膀身體 = 亮青色
+          </div>
+        </div>
+        <div class="row">
+          <button id="btnToggleClipMirror" class="btn btn-sm" onclick="flipPreviewClipMirror()">⇄ 切換此片鏡像並重跑</button>
+          <button class="btn btn-sm" onclick="closePreview()">關閉預覽</button>
+        </div>
+      </div>
+      <div id="previewMetaBar" class="row"></div>
+      <div class="preview-stage" id="previewStage">
+        <video id="previewVideo" controls playsinline muted></video>
+        <canvas id="previewOverlayCanvas"></canvas>
+      </div>
+    </section>
+
+    <!-- 8. 送出與背景上傳（第 3.10 & 7 節） -->
+    <section class="card space-y">
+      <div class="between">
+        <div>
+          <h2 style="margin:0;">8. 送出至研究試算表</h2>
+          <div class="muted">送出後將與 record.html 存成完全相同的 103 欄格式（<code>capture_mode = phone_upload</code>），並壓縮上傳完整骨架 <code>.json.gz</code>。</div>
+        </div>
+        <div class="row">
+          <button id="btnDownloadBackup" class="btn" onclick="downloadAllAnalyzedBackup()" disabled>💾 下載本機骨架備份 JSON</button>
+          <button id="btnSubmitAll" class="btn btn-sage btn-lg" onclick="submitAllAnalyzed()" disabled>☁️ 確認送出全部已分析項目</button>
+        </div>
+      </div>
+
+      <div id="submitStatusBox" class="alert-box alert-ok hidden"></div>
+      <div id="manualVideoAlert" class="alert-box alert-err hidden"></div>
+    </section>
+  </div>
+
+  <!-- 隱藏的離線影片解碼元件 -->
+  <video id="hiddenDecodeVideo" class="hidden" muted playsinline preload="auto"></video>
+
+  <!-- MediaPipe Holistic 553-point Loader -->
+  <script type="module">
+    const badge = document.getElementById('mpReadyBadge');
+    async function createDetectors(vision, fileset) {
+      const detector = await vision.HandLandmarker.createFromOptions(fileset, {
+        baseOptions: { modelAssetPath: 'https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task', delegate: 'GPU' },
+        runningMode: 'VIDEO', numHands: 2, minHandDetectionConfidence: 0.45, minHandPresenceConfidence: 0.45, minTrackingConfidence: 0.45
+      });
+      const faceDetector = await vision.FaceLandmarker.createFromOptions(fileset, {
+        baseOptions: { modelAssetPath: 'https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task', delegate: 'GPU' },
+        runningMode: 'VIDEO', numFaces: 1, outputFaceBlendshapes: true, outputFacialTransformationMatrixes: true
+      });
+      const poseDetector = await vision.PoseLandmarker.createFromOptions(fileset, {
+        baseOptions: { modelAssetPath: 'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task', delegate: 'GPU' },
+        runningMode: 'VIDEO', numPoses: 1
+      });
+      return { detector, faceDetector, poseDetector };
+    }
+    try {
+      const vision = await import('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/vision_bundle.mjs');
+      const fileset = await vision.FilesetResolver.forVisionTasks('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm');
+      const dets = await createDetectors(vision, fileset);
+      window.realMediaPipe = {
+        ready: true,
+        ...dets,
+        FaceLandmarker: vision.FaceLandmarker,
+        recreateDetectors: async () => {
+          try { window.realMediaPipe.detector?.close?.(); } catch (e) {}
+          try { window.realMediaPipe.faceDetector?.close?.(); } catch (e) {}
+          try { window.realMediaPipe.poseDetector?.close?.(); } catch (e) {}
+          const fresh = await createDetectors(vision, fileset);
+          Object.assign(window.realMediaPipe, fresh);
+          return fresh;
+        }
+      };
+      badge.textContent = '✨ MediaPipe 553 點模型就緒';
+      badge.className = 'pill ok';
+    } catch (err) {
+      badge.textContent = '⚠️ MediaPipe 載入失敗（請確認網路連線）';
+      badge.className = 'pill err';
+    }
+  </script>
+
+  <script src="shared_frame.js"></script>
+  <script>
+    const UPLOAD_QUEUE_DB_NAME = 'TSL_UPLOAD_QUEUE_DB_V1';
+    const VIDEO_DIRECT_LIMIT_BYTES = 9 * 1024 * 1024;   // <= 9 MB direct upload
+    const VIDEO_CHUNK_SIZE_BYTES = 3 * 1024 * 1024;     // 3 MB per chunk
+    const VIDEO_MAX_CHUNKED_BYTES = 30 * 1024 * 1024;   // > 30 MB -> explicit manual upload notice
+
+    const up = {
+      endpoint: '',
+      clips: [], // { uid, file, fileName, fileSize, lastModified, objectUrl, origWidth, origHeight, orientation, origDurationMs, origFps, taskId, mirrorOverride, segStartMs, segEndMs, effectiveMirrored, frames, row, clapMs, status, progressPct, errorMsg, uploaded, rawHandCounts }
+      analyzing: false,
+      cancelRequested: false,
+      mpTimestampCursor: 0,
+      previewUid: null,
+      previewRaf: null,
+      queueDb: null,
+      queueRunning: false,
+      manualVideoList: []
+    };
+
+    let _uidCounter = 1;
+
+    // =========================================================================
+    // 1. Endpoint & IndexedDB Queue Bootstrap
+    // =========================================================================
+    function openUploadQueueDb() {
+      return new Promise(resolve => {
+        if (!window.indexedDB) return resolve(null);
+        const req = indexedDB.open(UPLOAD_QUEUE_DB_NAME, 1);
+        req.onupgradeneeded = e => {
+          const db = e.target.result;
+          if (!db.objectStoreNames.contains('queue')) db.createObjectStore('queue', { keyPath: 'sample_id' });
+        };
+        req.onsuccess = e => { up.queueDb = e.target.result; resolve(up.queueDb); };
+        req.onerror = () => resolve(null);
+      });
+    }
+    function uqPut(val) {
+      return new Promise(res => {
+        if (!up.queueDb) return res();
+        try {
+          const tx = up.queueDb.transaction('queue', 'readwrite');
+          tx.objectStore('queue').put(val);
+          tx.oncomplete = () => res();
+          tx.onerror = () => res();
+        } catch (e) { res(); }
+      });
+    }
+    function uqGetAll() {
+      return new Promise(res => {
+        if (!up.queueDb) return res([]);
+        try {
+          const tx = up.queueDb.transaction('queue', 'readonly');
+          const r = tx.objectStore('queue').getAll();
+          r.onsuccess = () => res(r.result || []);
+          r.onerror = () => res([]);
+        } catch (e) { res([]); }
+      });
+    }
+
+    function updateEndpointUI() {
+      const badge = document.getElementById('connStatusBadge');
+      const msg = document.getElementById('endpointStatusMsg');
+      const inp = document.getElementById('endpointInput');
+      if (inp) inp.value = up.endpoint;
+      if (up.endpoint) {
+        badge.textContent = '☁️ 已連線研究資料庫';
+        badge.className = 'pill ok';
+        msg.textContent = '✅ 已綁定 Google Apps Script 網址（送出後將寫入同一張試算表）。';
+      } else {
+        badge.textContent = '⚠️ 未連線（僅本機測試）';
+        badge.className = 'pill warn';
+        msg.textContent = '尚未帶入 ?k= 網址；可點右上「檢視／修改網址」貼入 Apps Script 網址，或先以本機模式分析並下載備份 JSON。';
+      }
+    }
+
+    function toggleEndpointInput() {
+      document.getElementById('endpointInputRow').classList.toggle('hidden');
+    }
+
+    function saveManualEndpoint() {
+      const val = (document.getElementById('endpointInput')?.value || '').trim();
+      if (val && val.startsWith('https://')) {
+        up.endpoint = val;
+        sessionStorage.setItem('TSL_RECORD_EP', val);
+        localStorage.setItem('TSL_GS_ENDPOINT', val);
+        updateEndpointUI();
+      } else {
+        alert('請輸入有效的 https:// Apps Script 網址。');
+      }
+    }
+
+    (function bootstrapUploadPage() {
+      const params = new URLSearchParams(window.location.search);
+      let ep = params.get('api') || '';
+      if (!ep && params.get('k')) {
+        try { ep = decodeURIComponent(escape(atob(params.get('k')))); } catch (e) {}
+      }
+      if (ep && ep.startsWith('https://')) {
+        sessionStorage.setItem('TSL_RECORD_EP', ep);
+      }
+      up.endpoint = (sessionStorage.getItem('TSL_RECORD_EP') || localStorage.getItem('TSL_GS_ENDPOINT') || '').trim();
+
+      const sParam = (params.get('signer') || '').trim();
+      if (sParam) document.getElementById('signerIdInput').value = sParam;
+      const byParam = (params.get('by') || params.get('assist') || '').trim();
+      if (byParam) {
+        document.getElementById('uploadedByInput').value = byParam;
+        document.getElementById('assistedByInput').value = byParam;
+      }
+      updateEndpointUI();
+
+      // Drag-and-drop handlers
+      const dz = document.getElementById('dropZone');
+      dz.addEventListener('dragover', e => { e.preventDefault(); dz.classList.add('dragover'); });
+      dz.addEventListener('dragleave', () => dz.classList.remove('dragover'));
+      dz.addEventListener('drop', e => {
+        e.preventDefault();
+        dz.classList.remove('dragover');
+        if (e.dataTransfer?.files?.length) handleFilesSelected(e.dataTransfer.files);
+      });
+
+      openUploadQueueDb().then(async () => {
+        await refreshUploadBadge();
+        if (up.endpoint && navigator.onLine) processUploadQueue(true);
+      });
+      window.addEventListener('online', () => { if (up.endpoint) processUploadQueue(true); });
+      window.addEventListener('offline', () => refreshUploadBadge());
+    })();
+
+    // =========================================================================
+    // 2. Signer ID & Background / Consent Helpers
+    // =========================================================================
+    function readBgFromUI() {
+      return {
+        signer_hearing: document.getElementById('bgHearing')?.value || '',
+        signer_age_group: document.getElementById('bgAgeGroup')?.value || '',
+        signer_acq_age: document.getElementById('bgAcqAge')?.value || '',
+        signer_deaf_family: document.getElementById('bgDeafFamily')?.value || '',
+        signer_school: document.getElementById('bgSchool')?.value || '',
+        signer_region: document.getElementById('bgRegion')?.value || '',
+        signer_daily_use: document.getElementById('bgDailyUse')?.value || '',
+        rec_setting: document.getElementById('bgRecSetting')?.value || ''
+      };
+    }
+
+    function readConsentScopeFromUI() {
+      return Array.from(document.querySelectorAll('.consent-scope-chk:checked')).map(el => el.value).join(',');
+    }
+
+    async function requestNewSignerId() {
+      if (!up.endpoint) {
+        alert('目前未連線研究資料庫（缺少 Apps Script 網址），無法自動取得正式編號。測試時請直接手動輸入 TEST01。');
+        return;
+      }
+      const btn = document.getElementById('btnGetNewSignerId');
+      btn.disabled = true;
+      btn.textContent = '⏳ 取得中...';
+      try {
+        const res = await fetch(up.endpoint, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({
+            action: 'next_signer_id',
+            handedness: document.getElementById('handednessSelect').value || 'right',
+            consent_scope: readConsentScopeFromUI(),
+            video_mode: document.getElementById('chkUploadVideo').checked ? 'with_video' : 'skeleton_only',
+            assisted_by: (document.getElementById('assistedByInput').value || '').trim(),
+            assist_mode: document.getElementById('assistModeSelect').value || 'phone_by_researcher',
+            ...readBgFromUI()
+          })
+        });
+        const d = await res.json();
+        const assigned = String(d.signer_id || d.signerId || d.id || '').trim();
+        if (!d.ok || !assigned) throw new Error(d.error || '回傳編號為空');
+        document.getElementById('signerIdInput').value = assigned;
+        document.getElementById('signerIdHint').textContent = `✅ 已取得新編號：${assigned}（已寫入「受試者編號」工作表，不會重複）。`;
+        refreshAllClipBadges();
+      } catch (err) {
+        alert('取得新編號失敗：' + err.message);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = '✨ 取得新編號';
+      }
+    }
+
+    // =========================================================================
+    // 3. Video File Loading, Metadata Probe, Auto-Task Match & Segmenting (Sec 5)
+    // =========================================================================
+    // Handle WebM / MediaRecorder files whose initial video.duration is Infinity
+    function resolveFiniteDuration(vid) {
+      return new Promise(resolve => {
+        if (isFinite(vid.duration) && vid.duration > 0) return resolve(vid.duration);
+        let settled = false;
+        const finish = () => {
+          if (settled) return;
+          settled = true;
+          vid.removeEventListener('durationchange', onUpdate);
+          vid.removeEventListener('seeked', onUpdate);
+          vid.removeEventListener('timeupdate', onUpdate);
+          const d = (isFinite(vid.duration) && vid.duration > 0) ? vid.duration : (vid.currentTime || 0);
+          try { vid.currentTime = 0; } catch (e) {}
+          resolve(d);
+        };
+        const onUpdate = () => {
+          if (isFinite(vid.duration) && vid.duration > 0) finish();
+        };
+        vid.addEventListener('durationchange', onUpdate);
+        vid.addEventListener('seeked', onUpdate);
+        vid.addEventListener('timeupdate', onUpdate);
+        try { vid.currentTime = 1e7; } catch (e) { finish(); }
+        setTimeout(finish, 1500);
+      });
+    }
+
+    function probeVideoFileMetadata(file) {
+      return new Promise(resolve => {
+        const url = URL.createObjectURL(file);
+        const v = document.createElement('video');
+        v.muted = true;
+        v.playsInline = true;
+        v.preload = 'metadata';
+        let settled = false;
+        const done = (meta) => {
+          if (settled) return;
+          settled = true;
+          resolve({ objectUrl: url, ...meta });
+        };
+        v.onloadedmetadata = async () => {
+          const w = v.videoWidth || 0;
+          const h = v.videoHeight || 0;
+          const durSec = await resolveFiniteDuration(v);
+          const durMs = (isFinite(durSec) && durSec > 0) ? Math.round(durSec * 1000) : 0;
+          const orient = (w > 0 && h > 0) ? (h > w ? 'portrait' : 'landscape') : '';
+          done({ origWidth: w, origHeight: h, orientation: orient, origDurationMs: durMs, origFps: '' });
+        };
+        v.onerror = () => done({ origWidth: 0, origHeight: 0, orientation: '', origDurationMs: 0, origFps: '' });
+        setTimeout(() => done({ origWidth: 0, origHeight: 0, orientation: '', origDurationMs: 0, origFps: '' }), 4000);
+        v.src = url;
+      });
+    }
+
+    async function handleFilesSelected(fileList) {
+      const files = Array.from(fileList || []).filter(f => f && (f.type.startsWith('video/') || /\.(mp4|mov|webm|m4v|mkv)$/i.test(f.name)));
+      if (!files.length) return;
+      files.sort((a, b) => (a.lastModified - b.lastModified) || a.name.localeCompare(b.name, 'zh-Hant'));
+
+      for (const file of files) {
+        const meta = await probeVideoFileMetadata(file);
+        const matchedTaskId = matchTaskFromFilename(file.name, RECORDING_TASKS);
+        up.clips.push({
+          uid: 'clip_' + (_uidCounter++),
+          file,
+          fileName: file.name,
+          fileSize: file.size || 0,
+          lastModified: file.lastModified || 0,
+          objectUrl: meta.objectUrl,
+          origWidth: meta.origWidth,
+          origHeight: meta.origHeight,
+          orientation: meta.orientation,
+          origDurationMs: meta.origDurationMs,
+          origFps: meta.origFps,
+          taskId: matchedTaskId,
+          mirrorOverride: 'global', // global | no | yes
+          segStartMs: '',
+          segEndMs: '',
+          effectiveMirrored: false,
+          frames: [],
+          row: null,
+          clapMs: '',
+          rawHandCounts: { Right: 0, Left: 0 },
+          status: 'pending', // pending | analyzing | done | error
+          progressPct: 0,
+          errorMsg: '',
+          uploaded: false
+        });
+      }
+      document.getElementById('videoFileInput').value = '';
+      renderClipList();
+    }
+
+    function clearAllClips() {
+      if (up.analyzing) return;
+      for (const c of up.clips) {
+        if (c.objectUrl && !up.clips.some(other => other !== c && other.objectUrl === c.objectUrl)) {
+          URL.revokeObjectURL(c.objectUrl);
+        }
+      }
+      up.clips = [];
+      closePreview();
+      renderClipList();
+    }
+
+    function removeClip(uid) {
+      if (up.analyzing) return;
+      const idx = up.clips.findIndex(c => c.uid === uid);
+      if (idx === -1) return;
+      const c = up.clips[idx];
+      up.clips.splice(idx, 1);
+      if (c.objectUrl && !up.clips.some(other => other.objectUrl === c.objectUrl)) {
+        URL.revokeObjectURL(c.objectUrl);
+      }
+      if (up.previewUid === uid) closePreview();
+      renderClipList();
+    }
+
+    function computeDuplicateIndices() {
+      const counts = {};
+      const out = {};
+      for (const c of up.clips) {
+        if (!c.taskId) { out[c.uid] = 1; continue; }
+        counts[c.taskId] = (counts[c.taskId] || 0) + 1;
+        out[c.uid] = counts[c.taskId];
+      }
+      return out;
+    }
+
+    function buildPhoneVideoFileName(clip, task, dupIndex) {
+      const signerId = (document.getElementById('signerIdInput').value || 'TEST01').trim().replace(/[^\w\-]/g, '') || 'TEST01';
+      const extMatch = (clip.fileName || '').match(/\.([a-zA-Z0-9]+)$/);
+      const ext = extMatch ? extMatch[1].toLowerCase() : 'mp4';
+      const objName = (task?.objectZh || task?.label || '未指定').replace(/[\\/:*?"<>|\s]/g, '');
+      const spaceName = (task?.spaceZh || '單詞').replace(/[\\/:*?"<>|\s]/g, '');
+      const suffix = dupIndex > 1 ? `_r${dupIndex}` : '';
+      return `${signerId}_${objName}_${spaceName}_T1_A${suffix}_phone.${ext}`;
+    }
+
+    function refreshAllClipBadges() {
+      renderClipList();
+    }
+
+    function onClipTaskChange(uid, val) {
+      const c = up.clips.find(x => x.uid === uid);
+      if (c) {
+        c.taskId = val;
+        if (c.status === 'done') {
+          c.status = 'pending';
+          c.row = null;
+        }
+      }
+      renderClipList();
+    }
+
+    function onClipMirrorChange(uid, val) {
+      const c = up.clips.find(x => x.uid === uid);
+      if (c) {
+        c.mirrorOverride = val;
+        if (c.status === 'done') {
+          c.status = 'pending';
+          c.row = null;
+        }
+      }
+      renderClipList();
+    }
+
+    // Section 5: Optional long-video segment drawer
+    function toggleSegmentDrawer(uid) {
+      const el = document.getElementById('segDrawer_' + uid);
+      if (el) el.classList.toggle('hidden');
+    }
+
+    function markSegmentTime(uid, which) {
+      const v = document.getElementById('segVid_' + uid);
+      const inp = document.getElementById((which === 'start' ? 'segStart_' : 'segEnd_') + uid);
+      if (v && inp) {
+        inp.value = String(Math.round((v.currentTime || 0) * 1000));
+      }
+    }
+
+    function addSegmentClip(parentUid, replaceParent = false) {
+      const parent = up.clips.find(x => x.uid === parentUid);
+      if (!parent) return;
+      const startMs = parseInt(document.getElementById('segStart_' + parentUid)?.value || '0', 10);
+      const endMs = parseInt(document.getElementById('segEnd_' + parentUid)?.value || '0', 10);
+      const taskId = document.getElementById('segTask_' + parentUid)?.value || '';
+      if (isNaN(startMs) || isNaN(endMs) || endMs <= startMs + 200) {
+        alert('請設定有效的「這題開始」與「這題結束」時間（結束須大於開始至少 200 ms）。');
+        return;
+      }
+      const segClip = {
+        ...parent,
+        uid: 'clip_' + (_uidCounter++),
+        taskId,
+        segStartMs: startMs,
+        segEndMs: endMs,
+        frames: [],
+        row: null,
+        clapMs: '',
+        rawHandCounts: { Right: 0, Left: 0 },
+        status: 'pending',
+        progressPct: 0,
+        errorMsg: '',
+        uploaded: false
+      };
+      const pIdx = up.clips.findIndex(x => x.uid === parentUid);
+      if (replaceParent && pIdx !== -1) {
+        up.clips.splice(pIdx, 1, segClip);
+      } else {
+        up.clips.splice(pIdx + 1, 0, segClip);
+      }
+      renderClipList();
+    }
+
+    function buildTaskOptionsHtml(selectedId) {
+      let html = `<option value="">— 請選擇對應題目（29 題）—</option>`;
+      RECORDING_TASKS.forEach((t, i) => {
+        const tag = `${i + 1}. [${t.sentenceId}] ${t.objectZh}${t.spaceZh ? ' · ' + t.spaceZh : ''}（${t.label}）`;
+        html += `<option value="${t.sentenceId}" ${t.sentenceId === selectedId ? 'selected' : ''}>${tag}</option>`;
+      });
+      return html;
+    }
+
+    function renderClipList() {
+      const container = document.getElementById('clipListContainer');
+      const countPill = document.getElementById('clipCountPill');
+      const portraitBanner = document.getElementById('portraitNoticeBanner');
+      countPill.textContent = `目前 ${up.clips.length} 支影片`;
+      const hasPortrait = up.clips.some(c => c.orientation === 'portrait');
+      portraitBanner.classList.toggle('hidden', !hasPortrait);
+
+      const dupMap = computeDuplicateIndices();
+      const analyzedCount = up.clips.filter(c => c.status === 'done' && c.row).length;
+      document.getElementById('btnStartAnalyze').disabled = up.clips.length === 0 || up.analyzing;
+      document.getElementById('btnSubmitAll').disabled = analyzedCount === 0 || up.analyzing;
+      document.getElementById('btnDownloadBackup').disabled = analyzedCount === 0 || up.analyzing;
+
+      if (!up.clips.length) {
+        container.innerHTML = `<div class="muted" style="text-align:center;padding:8px;">尚未選擇影片。</div>`;
+        return;
+      }
+
+      container.innerHTML = up.clips.map((c, idx) => {
+        const task = RECORDING_TASKS.find(t => t.sentenceId === c.taskId) || null;
+        const dupIdx = dupMap[c.uid] || 1;
+        const sizeMb = (c.fileSize / (1024 * 1024)).toFixed(1);
+        const durSec = c.origDurationMs ? (c.origDurationMs / 1000).toFixed(1) + 's' : '—';
+        const orientPill = c.orientation === 'portrait'
+          ? `<span class="pill warn">📱 直拍 portrait (${c.origWidth}×${c.origHeight})</span>`
+          : (c.origWidth ? `<span class="pill">🖼️ 橫拍 landscape (${c.origWidth}×${c.origHeight})</span>` : '');
+        const dupPill = dupIdx > 1 ? `<span class="pill warn">重複題 _r${dupIdx}</span>` : '';
+        const segPill = (c.segStartMs !== '' && c.segEndMs !== '')
+          ? `<span class="pill ok">✂️ 切段 ${(c.segStartMs/1000).toFixed(2)}s–${(c.segEndMs/1000).toFixed(2)}s</span>` : '';
+        let stPill = `<span class="pill">⏳ 待分析</span>`;
+        if (c.status === 'analyzing') stPill = `<span class="pill warn">🔬 分析中 ${c.progressPct}%</span>`;
+        else if (c.status === 'done') stPill = `<span class="pill ok">✅ ${c.frames.length}f · ${c.row?.put_status || '完成'}${c.clapMs !== '' ? ' · clap ' + c.clapMs + 'ms' : ''}</span>`;
+        else if (c.status === 'error') stPill = `<span class="pill err">❌ ${c.errorMsg || '分析失敗'}</span>`;
+        const upPill = c.uploaded ? `<span class="pill ok">☁️ 已送出</span>` : '';
+        const phoneName = task ? buildPhoneVideoFileName(c, task, dupIdx) : '';
+
+        return `
+          <div class="clip-card ${c.status === 'done' ? 'done' : (c.status === 'error' ? 'err' : '')}">
+            <div class="clip-head">
+              <div class="row" style="gap:6px;">
+                <b>#${idx + 1} ${escapeHtml(c.fileName)}</b>
+                <span class="muted">(${sizeMb} MB · ${durSec})</span>
+                ${orientPill} ${dupPill} ${segPill}
+              </div>
+              <div class="row" style="gap:6px;">
+                ${stPill} ${upPill}
+              </div>
+            </div>
+            <div class="clip-grid">
+              <div>
+                <select onchange="onClipTaskChange('${c.uid}', this.value)" ${up.analyzing ? 'disabled' : ''}>
+                  ${buildTaskOptionsHtml(c.taskId)}
+                </select>
+              </div>
+              <div>
+                <select onchange="onClipMirrorChange('${c.uid}', this.value)" ${up.analyzing ? 'disabled' : ''} title="此影片鏡像設定">
+                  <option value="global" ${c.mirrorOverride === 'global' ? 'selected' : ''}>鏡像：跟隨全域</option>
+                  <option value="no" ${c.mirrorOverride === 'no' ? 'selected' : ''}>鏡像：否（未翻轉）</option>
+                  <option value="yes" ${c.mirrorOverride === 'yes' ? 'selected' : ''}>鏡像：是（已鏡像）</option>
+                </select>
+              </div>
+              <div class="row" style="gap:6px;justify-content:flex-end;">
+                <button class="btn btn-sm" onclick="toggleSegmentDrawer('${c.uid}')" ${up.analyzing ? 'disabled' : ''}>✂️ 切段</button>
+                <button class="btn btn-sm btn-sage" onclick="openPreview('${c.uid}')" ${c.status !== 'done' ? 'disabled' : ''}>▶ 預覽疊骨架</button>
+                <button class="btn btn-sm" onclick="removeClip('${c.uid}')" ${up.analyzing ? 'disabled' : ''}>✕</button>
+              </div>
+            </div>
+            ${phoneName ? `<div class="muted" style="font-size:12px;">歸檔命名：<code>${escapeHtml(phoneName)}</code>${c.status === 'done' ? ` · 鏡像=${c.effectiveMirrored ? '是' : '否'} · 主手偵測 ${c.row?.dh_detect_pct}%` : ''}</div>` : ''}
+            <div id="segDrawer_${c.uid}" class="seg-drawer hidden space-y-sm">
+              <div style="font-weight:700;font-size:13px;">✂️ 長影片切段工具（選用：一支影片錄多題時使用）</div>
+              <video id="segVid_${c.uid}" src="${c.objectUrl}" controls playsinline muted style="max-width:100%;max-height:220px;border-radius:8px;background:#000;"></video>
+              <div class="grid-4" style="align-items:end;">
+                <div>
+                  <label class="field-label">這題開始 (ms)</label>
+                  <div class="row" style="flex-wrap:nowrap;gap:4px;">
+                    <input id="segStart_${c.uid}" type="text" value="${c.segStartMs !== '' ? c.segStartMs : 0}" />
+                    <button class="btn btn-sm" onclick="markSegmentTime('${c.uid}', 'start')">設為現在</button>
+                  </div>
+                </div>
+                <div>
+                  <label class="field-label">這題結束 (ms)</label>
+                  <div class="row" style="flex-wrap:nowrap;gap:4px;">
+                    <input id="segEnd_${c.uid}" type="text" value="${c.segEndMs !== '' ? c.segEndMs : c.origDurationMs}" />
+                    <button class="btn btn-sm" onclick="markSegmentTime('${c.uid}', 'end')">設為現在</button>
+                  </div>
+                </div>
+                <div style="grid-column: span 2;">
+                  <label class="field-label">此切段對應題目</label>
+                  <select id="segTask_${c.uid}">${buildTaskOptionsHtml(c.taskId)}</select>
+                </div>
+              </div>
+              <div class="row">
+                <button class="btn btn-sage btn-sm" onclick="addSegmentClip('${c.uid}', false)">＋ 新增為獨立切段題</button>
+                <button class="btn btn-sm" onclick="addSegmentClip('${c.uid}', true)">以此切段取代本列</button>
+              </div>
+            </div>
+          </div>`;
+      }).join('');
+    }
+
+    function escapeHtml(s) {
+      return String(s || '').replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+    }
+
+    // =========================================================================
+    // 4. Frame-by-Frame 30 FPS MediaPipe Video Analysis (Section 4)
+    // =========================================================================
+    function seekVideoTo(vid, timeSec) {
+      return new Promise(resolve => {
+        if (Math.abs((vid.currentTime || 0) - timeSec) < 0.002 && vid.readyState >= 2) {
+          return resolve();
+        }
+        let done = false;
+        const finish = () => {
+          if (done) return;
+          done = true;
+          vid.removeEventListener('seeked', onSeeked);
+          resolve();
+        };
+        const onSeeked = () => finish();
+        vid.addEventListener('seeked', onSeeked, { once: true });
+        try { vid.currentTime = timeSec; } catch (e) { finish(); }
+        setTimeout(finish, 1200);
+      });
+    }
+
+    function loadVideoIntoDecoder(vid, url) {
+      return new Promise((resolve, reject) => {
+        let done = false;
+        const onMeta = async () => {
+          if (done) return;
+          done = true;
+          vid.removeEventListener('error', onErr);
+          await resolveFiniteDuration(vid);
+          resolve();
+        };
+        const onErr = () => {
+          if (done) return;
+          done = true;
+          vid.removeEventListener('loadeddata', onMeta);
+          reject(new Error('瀏覽器無法解碼此影片格式'));
+        };
+        vid.addEventListener('loadeddata', onMeta, { once: true });
+        vid.addEventListener('error', onErr, { once: true });
+        vid.src = url;
+        vid.load();
+        setTimeout(() => { if (!done && vid.readyState >= 2) onMeta(); }, 2500);
+      });
+    }
+
+    function resolveMirroredForClip(clip) {
+      if (clip.mirrorOverride === 'yes') return true;
+      if (clip.mirrorOverride === 'no') return false;
+      const g = document.getElementById('mirrorModeSelect').value;
+      return g === 'yes';
+    }
+
+    function validateBeforeAnalyzeOrSubmit() {
+      const signerId = (document.getElementById('signerIdInput').value || '').trim();
+      if (!signerId) {
+        alert('請先輸入或取得受試者匿名編號（例如 P07 或 TEST01）。');
+        return null;
+      }
+      if (/[\u4e00-\u9fff]/.test(signerId)) {
+        alert('為保護隱私，受試者編號不可含中文姓名，請改用英文＋數字匿名代號（如 P07、TEST01）。');
+        return null;
+      }
+      if (!document.getElementById('chkConsentObtained').checked) {
+        alert('請先勾選「已取得受試者的書面或線上同意書」。');
+        return null;
+      }
+      if (!document.getElementById('consentScopeResearch').checked) {
+        alert('請至少勾選「資料使用範圍」的第一項（本研究使用）。');
+        return null;
+      }
+      const unmapped = up.clips.filter(c => !c.taskId);
+      if (unmapped.length) {
+        alert(`尚有 ${unmapped.length} 支影片未選擇對應題目，請先為每支影片選好題目。`);
+        return null;
+      }
+      return signerId;
+    }
+
+    async function analyzeSingleClip(clip, clipIdx, totalClips, dupIdx, taskOrderVal) {
+      const task = RECORDING_TASKS.find(t => t.sentenceId === clip.taskId);
+      if (!task) throw new Error('找不到對應題目');
+      const vid = document.getElementById('hiddenDecodeVideo');
+      await loadVideoIntoDecoder(vid, clip.objectUrl);
+
+      const durSec = (isFinite(vid.duration) && vid.duration > 0) ? vid.duration : (clip.origDurationMs / 1000);
+      if (!durSec || durSec <= 0) throw new Error('影片長度為 0');
+
+      clip.origWidth = vid.videoWidth || clip.origWidth;
+      clip.origHeight = vid.videoHeight || clip.origHeight;
+      clip.orientation = (clip.origWidth > 0 && clip.origHeight > 0)
+        ? (clip.origHeight > clip.origWidth ? 'portrait' : 'landscape')
+        : clip.orientation;
+      clip.origDurationMs = Math.round(durSec * 1000);
+
+      const startSec = (clip.segStartMs !== '' && !isNaN(Number(clip.segStartMs))) ? Math.max(0, Number(clip.segStartMs) / 1000) : 0;
+      const endSec = (clip.segEndMs !== '' && !isNaN(Number(clip.segEndMs))) ? Math.min(durSec, Number(clip.segEndMs) / 1000) : durSec;
+      const segDurSec = Math.max(0.05, endSec - startSec);
+      const stepSec = 1 / TARGET_FPS; // 固定 30 fps
+      const totalSteps = Math.max(1, Math.floor(segDurSec * TARGET_FPS) + 1);
+
+      const handedness = document.getElementById('handednessSelect').value || 'right';
+      const mirroredSource = resolveMirroredForClip(clip);
+      clip.effectiveMirrored = mirroredSource;
+
+      const frames = [];
+      const prevNdhState = { lastKnownNdh: null, lastKnownNdhTs: 0 };
+      const stats = { total: 0, dh: 0, ndh: 0, face: 0, pose: 0, shWidths: [], lumaSamples: [] };
+      const rawHandCounts = { Right: 0, Left: 0 };
+
+      // Ensure strictly monotonic MediaPipe VIDEO timestamp across all clips (Section 4)
+      up.mpTimestampCursor = Math.max(up.mpTimestampCursor + 1000, Math.round(performance.now()));
+      const mpBaseTs = up.mpTimestampCursor;
+
+      clip.status = 'analyzing';
+      clip.progressPct = 0;
+
+      for (let i = 0; i < totalSteps; i++) {
+        if (up.cancelRequested) throw new Error('已由研究者中止');
+        const tSec = Math.min(endSec, startSec + i * stepSec);
+        await seekVideoTo(vid, tSec);
+
+        const relMs = Math.round((tSec - startSec) * 1000);
+        const mpTs = Math.max(up.mpTimestampCursor + 1, mpBaseTs + relMs);
+        up.mpTimestampCursor = mpTs;
+
+        let hRes = null, fRes = null, pRes = null;
+        if (window.realMediaPipe?.ready && window.realMediaPipe.detector) {
+          hRes = window.realMediaPipe.detector.detectForVideo(vid, mpTs);
+          fRes = window.realMediaPipe.faceDetector ? window.realMediaPipe.faceDetector.detectForVideo(vid, mpTs) : null;
+          pRes = window.realMediaPipe.poseDetector ? window.realMediaPipe.poseDetector.detectForVideo(vid, mpTs) : null;
+        }
+
+        // Count raw MediaPipe hand labels for mirror auto-detection (Section 3 #5)
+        (hRes?.handedness || []).forEach(arr => {
+          const lbl = arr?.[0]?.categoryName;
+          if (lbl === 'Right' || lbl === 'Left') rawHandCounts[lbl]++;
+        });
+
+        const frame = buildFrameFromResults(hRes, fRes, pRes, relMs, {
+          frameIndex: i,
+          phase: 'phone_upload',
+          handedness,
+          mirroredSource,
+          prevNdhState
+        });
+        frames.push(frame);
+
+        stats.total++;
+        if (frame.dominant) stats.dh++;
+        if (frame.nonDominant && !frame.nonDominant.occluded) stats.ndh++;
+        if (frame.face) stats.face++;
+        if (frame.pose) {
+          stats.pose++;
+          if (frame.pose.shWidth) stats.shWidths.push(frame.pose.shWidth);
+        }
+        if (i % 6 === 0) {
+          const luma = sampleFrameBrightness(vid);
+          if (luma > 0) stats.lumaSamples.push(luma);
+        }
+
+        const pct = Math.min(100, Math.round(((i + 1) / totalSteps) * 100));
+        clip.progressPct = pct;
+        if (i % 5 === 0 || i === totalSteps - 1) {
+          const overallPct = Math.round(((clipIdx + (i + 1) / totalSteps) / totalClips) * 100);
+          document.getElementById('analyzeProgressText').textContent = `第 ${clipIdx + 1} / ${totalClips} 支，${pct}%（總進度 ${overallPct}%）`;
+          document.getElementById('analyzeDetailText').textContent = `${clip.fileName} · ${i + 1}/${totalSteps} 格`;
+          document.getElementById('analyzeProgressFill').style.width = `${overallPct}%`;
+          // Yield to UI so progress stays smooth
+          await new Promise(r => setTimeout(r, 0));
+        }
+      }
+
+      const clapMs = document.getElementById('chkDetectClap').checked ? detectClapMs(frames) : '';
+      clip.frames = frames;
+      clip.clapMs = clapMs;
+      clip.rawHandCounts = rawHandCounts;
+
+      const signerId = (document.getElementById('signerIdInput').value || 'TEST01').trim();
+      const dupSuffix = dupIdx > 1 ? `_r${dupIdx}` : '';
+      const sampleId = `rec_${signerId}_${task.sentenceId}_T1${dupSuffix}_${Date.now()}_${clipIdx + 1}`;
+      const uploadVideoChecked = document.getElementById('chkUploadVideo').checked;
+      const videoUploadStatus = !uploadVideoChecked
+        ? 'skeleton_only'
+        : (up.endpoint ? 'queued' : 'practice_local_only');
+
+      clip.row = buildIdenticalSheetRow(task, sampleId, frames, taskOrderVal, {
+        endpoint: up.endpoint,
+        signerId,
+        handedness,
+        skeletonOnly: !uploadVideoChecked,
+        videoMode: uploadVideoChecked ? 'with_video' : 'skeleton_only',
+        videoUploadStatus,
+        consentScope: readConsentScopeFromUI(),
+        consentSigned: document.getElementById('chkConsentObtained').checked ? '是' : '',
+        signerBg: readBgFromUI(),
+        actualFps: TARGET_FPS,
+        fpsOverride: TARGET_FPS,
+        retakeCount: 0,
+        promptToRecMs: 0,
+        clipDurationMs: Math.round(segDurSec * 1000),
+        videoWidth: clip.origWidth,
+        videoHeight: clip.origHeight,
+        recTickStats: stats,
+        appVersion: UPLOAD_APP_VERSION,
+        sourceFile: clip.fileName,
+        sourceNote: '手機影片補登(upload.html)',
+        captureMode: 'phone_upload',
+        origFps: clip.origFps,
+        origWidth: clip.origWidth,
+        origHeight: clip.origHeight,
+        orientation: clip.orientation,
+        mirrored: mirroredSource ? '是' : '否',
+        origDurationMs: clip.origDurationMs,
+        clapMs,
+        sourceSegmentStartMs: clip.segStartMs !== '' ? Number(clip.segStartMs) : '',
+        sourceSegmentEndMs: clip.segEndMs !== '' ? Number(clip.segEndMs) : '',
+        uploadedBy: (document.getElementById('uploadedByInput').value || 'eva').trim(),
+        assistedBy: (document.getElementById('assistedByInput').value || '').trim(),
+        assistMode: document.getElementById('assistModeSelect').value || 'phone_by_researcher'
+      });
+
+      clip.status = 'done';
+      clip.progressPct = 100;
+    }
+
+    async function startBatchAnalysis(onlyUid = null) {
+      const signerId = validateBeforeAnalyzeOrSubmit();
+      if (!signerId) return;
+
+      up.analyzing = true;
+      up.cancelRequested = false;
+      document.getElementById('btnStartAnalyze').disabled = true;
+      document.getElementById('btnCancelAnalyze').classList.remove('hidden');
+      document.getElementById('analyzeProgressWrap').classList.remove('hidden');
+      document.getElementById('mirrorHintBanner').classList.add('hidden');
+      renderClipList();
+
+      const dupMap = computeDuplicateIndices();
+      const autoOrder = document.getElementById('chkAutoTaskOrder').checked;
+      const targets = onlyUid ? up.clips.filter(c => c.uid === onlyUid) : up.clips;
+      targets.forEach(c => { c.status = 'pending'; c.progressPct = 0; c.errorMsg = ''; });
+      renderClipList();
+
+      for (let i = 0; i < targets.length; i++) {
+        if (up.cancelRequested) break;
+        const c = targets[i];
+        const globalIdx = up.clips.indexOf(c);
+        const taskOrderVal = autoOrder ? (globalIdx + 1) : '';
+        try {
+          await analyzeSingleClip(c, i, targets.length, dupMap[c.uid] || 1, taskOrderVal);
+        } catch (err) {
+          c.status = 'error';
+          c.errorMsg = err?.message || String(err);
+        }
+        renderClipList();
+      }
+
+      // Auto-mirror check on first analyzed clip (Section 3 #5)
+      if (!onlyUid && document.getElementById('mirrorModeSelect').value === 'auto') {
+        const firstDone = up.clips.find(c => c.status === 'done');
+        if (firstDone) {
+          const handedness = document.getElementById('handednessSelect').value || 'right';
+          const rc = firstDone.rawHandCounts || { Right: 0, Left: 0 };
+          const totalH = rc.Right + rc.Left;
+          const oppositeCount = handedness === 'right' ? rc.Left : rc.Right;
+          if (totalH >= 10 && (oppositeCount / totalH) >= 0.65) {
+            const expectedZh = handedness === 'right' ? '右手' : '左手';
+            const detectedZh = handedness === 'right' ? '左手' : '右手';
+            document.getElementById('mirrorHintText').innerHTML =
+              `⚠️ <b>偵測到疑似鏡像影片！</b>您設定慣用手為「${expectedZh}」，但第一支影片（${escapeHtml(firstDone.fileName)}）中 MediaPipe 偵測到較多「${detectedZh}」（左 ${rc.Left} 格 / 右 ${rc.Right} 格）。請點開預覽確認黃色是否標在慣用手上，或直接套用鏡像重跑。`;
+            document.getElementById('mirrorHintBanner').classList.remove('hidden');
+          }
+        }
+      }
+
+      up.analyzing = false;
+      document.getElementById('btnCancelAnalyze').classList.add('hidden');
+      document.getElementById('analyzeProgressText').textContent = up.cancelRequested
+        ? '⏹ 已停止分析'
+        : `✅ 全部 ${targets.length} 支影片分析完成！可點「預覽疊骨架」檢查後再送出。`;
+      document.getElementById('analyzeProgressFill').style.width = '100%';
+      renderClipList();
+    }
+
+    function cancelBatchAnalysis() {
+      up.cancelRequested = true;
+    }
+
+    function applyMirrorAndReanalyze(isMirrored) {
+      document.getElementById('mirrorModeSelect').value = isMirrored ? 'yes' : 'no';
+      document.getElementById('mirrorHintBanner').classList.add('hidden');
+      startBatchAnalysis();
+    }
+
+    // =========================================================================
+    // 5. Interactive Skeleton Overlay Preview (Section 3 #9 & Section 8 #4)
+    // =========================================================================
+    function openPreview(uid) {
+      const c = up.clips.find(x => x.uid === uid);
+      if (!c || !c.frames.length) return;
+      up.previewUid = uid;
+      const sec = document.getElementById('previewSection');
+      sec.classList.remove('hidden');
+      sec.scrollIntoView({ behavior: 'smooth', block: 'center' });
+
+      const v = document.getElementById('previewVideo');
+      const task = RECORDING_TASKS.find(t => t.sentenceId === c.taskId);
+      document.getElementById('previewMetaBar').innerHTML = `
+        <span class="pill ok">題目：${escapeHtml(task?.sentenceId || '')} ${escapeHtml(task?.label || '')}</span>
+        <span class="pill">影格：${c.frames.length}f（${c.row?.actual_fps || 30} FPS）</span>
+        <span class="pill ${c.orientation === 'portrait' ? 'warn' : ''}">方向：${c.orientation || '—'} (${c.origWidth}×${c.origHeight})</span>
+        <span class="pill">鏡像：${c.effectiveMirrored ? '是' : '否'}</span>
+        <span class="pill">放狀態：${escapeHtml(c.row?.put_status || '—')}（穩定 ${c.row?.ndh_hold_pct ?? 0}%）</span>
+        ${c.clapMs !== '' ? `<span class="pill ok">👏 clap_ms = ${c.clapMs} ms</span>` : ''}
+      `;
+
+      v.src = c.objectUrl;
+      v.onloadedmetadata = () => {
+        if (c.segStartMs !== '') v.currentTime = Number(c.segStartMs) / 1000;
+        syncOverlayCanvasToVideo();
+        drawPreviewFrameAtCurrentTime();
+      };
+      v.onseeked = drawPreviewFrameAtCurrentTime;
+      v.ontimeupdate = drawPreviewFrameAtCurrentTime;
+      if (up.previewRaf) cancelAnimationFrame(up.previewRaf);
+      const tickOverlay = () => {
+        if (up.previewUid !== uid) return;
+        syncOverlayCanvasToVideo();
+        drawPreviewFrameAtCurrentTime();
+        up.previewRaf = requestAnimationFrame(tickOverlay);
+      };
+      up.previewRaf = requestAnimationFrame(tickOverlay);
+    }
+
+    function syncOverlayCanvasToVideo() {
+      const v = document.getElementById('previewVideo');
+      const cv = document.getElementById('previewOverlayCanvas');
+      if (!v || !cv) return;
+      const rect = v.getBoundingClientRect();
+      const stageRect = document.getElementById('previewStage').getBoundingClientRect();
+      if (rect.width > 0 && rect.height > 0) {
+        cv.style.left = `${rect.left - stageRect.left}px`;
+        cv.style.top = `${rect.top - stageRect.top}px`;
+        cv.style.width = `${rect.width}px`;
+        cv.style.height = `${rect.height}px`;
+        if (cv.width !== Math.round(rect.width) || cv.height !== Math.round(rect.height)) {
+          cv.width = Math.round(rect.width);
+          cv.height = Math.round(rect.height);
+        }
+      }
+    }
+
+    function drawPreviewFrameAtCurrentTime() {
+      const c = up.clips.find(x => x.uid === up.previewUid);
+      const v = document.getElementById('previewVideo');
+      const cv = document.getElementById('previewOverlayCanvas');
+      if (!c || !v || !cv || !c.frames.length) return;
+      const ctx = cv.getContext('2d');
+      ctx.clearRect(0, 0, cv.width, cv.height);
+      const segStartMs = c.segStartMs !== '' ? Number(c.segStartMs) : 0;
+      const curMs = Math.max(0, Math.round((v.currentTime || 0) * 1000) - segStartMs);
+
+      // Binary / nearest search for frame matching curMs
+      let best = c.frames[0], bestDiff = Math.abs((best.timestampMs || 0) - curMs);
+      for (const f of c.frames) {
+        const diff = Math.abs((f.timestampMs || 0) - curMs);
+        if (diff < bestDiff) { best = f; bestDiff = diff; }
+      }
+      // Stored coordinates have x = 1 - raw_x when effectiveMirrored=false, and raw_x when effectiveMirrored=true.
+      // Because <video> displays raw unflipped pixels, flipX = !effectiveMirrored aligns skeleton pixel-exact!
+      drawSkeletonReplayFrame(ctx, cv.width, cv.height, best, {
+        darkBg: false,
+        flipX: !c.effectiveMirrored,
+        drawBodyAndFace: true
+      });
+    }
+
+    function closePreview() {
+      up.previewUid = null;
+      if (up.previewRaf) { cancelAnimationFrame(up.previewRaf); up.previewRaf = null; }
+      const v = document.getElementById('previewVideo');
+      if (v) { v.pause(); v.removeAttribute('src'); }
+      document.getElementById('previewSection').classList.add('hidden');
+    }
+
+    async function flipPreviewClipMirror() {
+      const c = up.clips.find(x => x.uid === up.previewUid);
+      if (!c) return;
+      c.mirrorOverride = c.effectiveMirrored ? 'no' : 'yes';
+      await startBatchAnalysis(c.uid);
+      openPreview(c.uid);
+    }
+
+    // =========================================================================
+    // 6. Submit, Background Queue, Gzip Landmarks & Chunked Video (Sec 3.10 & 7)
+    // =========================================================================
+    async function refreshUploadBadge() {
+      const badge = document.getElementById('bgUploadBadge');
+      const items = await uqGetAll();
+      const rel = up.endpoint ? items.filter(it => it.endpoint) : [];
+      if (!rel.length) { badge.classList.add('hidden'); return; }
+      const total = rel.length;
+      const done = rel.filter(it => it.status === 'done').length;
+      const failed = rel.filter(it => it.status === 'failed').length;
+      const pending = total - done;
+      badge.classList.remove('hidden');
+      if (pending === 0) {
+        badge.textContent = `☁️ 已上傳 ${done}/${total}`;
+        badge.className = 'pill ok';
+      } else if (!navigator.onLine || failed > 0) {
+        badge.textContent = `⚠️ 待補傳 ${pending} 筆（已傳 ${done}/${total}）`;
+        badge.className = 'pill warn';
+      } else {
+        badge.textContent = `☁️ 上傳中 ${done}/${total}`;
+        badge.className = 'pill warn';
+      }
+    }
+
+    function showManualVideoAlert(fileName, reason) {
+      if (!up.manualVideoList.some(x => x.fileName === fileName)) {
+        up.manualVideoList.push({ fileName, reason });
+      }
+      const box = document.getElementById('manualVideoAlert');
+      box.classList.remove('hidden');
+      box.innerHTML = `
+        <b>⚠️ 以下影片太大或無法自動上傳，請手動放到 Google 雲端資料夾（<code>TSL_PUT_影片語料庫</code>）：</b>
+        <ul style="margin:6px 0 0 18px;padding:0;">
+          ${up.manualVideoList.map(x => `<li><code>${escapeHtml(x.fileName)}</code> — ${escapeHtml(x.reason)}</li>`).join('')}
+        </ul>
+      `;
+    }
+
+    async function uploadVideoViaQueue(next) {
+      const blob = next.videoBlob;
+      if (!blob || blob.size === 0) return 'skeleton_only';
+
+      if (blob.size > VIDEO_MAX_CHUNKED_BYTES) {
+        showManualVideoAlert(next.videoFileName, `檔案大小 ${(blob.size / 1048576).toFixed(1)} MB 超過自動上傳上限（30 MB），影片沒有上傳，請手動放到雲端資料夾`);
+        return 'too_large_manual_required';
+      }
+
+      // Direct upload for <= 9 MB
+      if (blob.size <= VIDEO_DIRECT_LIMIT_BYTES) {
+        const b64 = await blobToBase64(blob);
+        const res = await fetch(next.endpoint, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({
+            action: 'upload_video',
+            sample_id: next.sample_id,
+            signer_id: next.signer_id,
+            label: next.row.label,
+            mime_type: next.videoMime || blob.type || 'video/mp4',
+            file_name: next.videoFileName,
+            base64_data: b64
+          })
+        });
+        const d = await res.json();
+        if (!d.ok) throw new Error(d.error || '影片上傳失敗');
+        return 'uploaded';
+      }
+
+      // Chunked upload for 9 MB .. 30 MB (3 MB per chunk)
+      const totalChunks = Math.ceil(blob.size / VIDEO_CHUNK_SIZE_BYTES);
+      const uploadId = `vid_${next.sample_id}_${Date.now()}`;
+      try {
+        for (let idx = 0; idx < totalChunks; idx++) {
+          const slice = blob.slice(idx * VIDEO_CHUNK_SIZE_BYTES, Math.min(blob.size, (idx + 1) * VIDEO_CHUNK_SIZE_BYTES));
+          const b64 = await blobToBase64(slice);
+          const res = await fetch(next.endpoint, {
+            method: 'POST',
+            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+            body: JSON.stringify({
+              action: 'upload_video_chunk',
+              upload_id: uploadId,
+              chunk_index: idx,
+              total_chunks: totalChunks,
+              sample_id: next.sample_id,
+              signer_id: next.signer_id,
+              mime_type: next.videoMime || blob.type || 'video/mp4',
+              file_name: next.videoFileName,
+              base64_data: b64
+            })
+          });
+          const d = await res.json();
+          if (!d.ok) throw new Error(d.error || '分段上傳失敗');
+        }
+        return 'uploaded';
+      } catch (err) {
+        // Never silently skip: explicitly notify researcher to place in Drive folder!
+        showManualVideoAlert(next.videoFileName, `檔案 ${(blob.size / 1048576).toFixed(1)} MB 自動分段上傳未成功（${err.message}），沒有上傳，請手動放到雲端資料夾`);
+        return 'too_large_manual_required';
+      }
+    }
+
+    async function processUploadQueue(resetFailed = false) {
+      if (up.queueRunning || !up.endpoint || !navigator.onLine) {
+        await refreshUploadBadge();
+        return;
+      }
+      up.queueRunning = true;
+      try {
+        while (navigator.onLine) {
+          const all = await uqGetAll();
+          if (resetFailed) {
+            for (const it of all) {
+              if (it.status === 'failed') { it.status = 'pending'; it.retries = 0; await uqPut(it); }
+            }
+            resetFailed = false;
+          }
+          const next = all.filter(it => it.endpoint && (it.status === 'pending' || it.status === 'uploading'))
+            .sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0))[0];
+          if (!next) break;
+
+          next.status = 'uploading';
+          await uqPut(next);
+          await refreshUploadBadge();
+
+          try {
+            if (!next.stepDone?.row) {
+              const res1 = await fetch(next.endpoint, {
+                method: 'POST',
+                headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+                body: JSON.stringify({ action: 'upsert_sample', sample: next.row })
+              });
+              const d1 = await res1.json();
+              if (!d1.ok) throw new Error(d1.error || '試算表寫入失敗');
+              next.stepDone = { ...(next.stepDone || {}), row: true };
+              await uqPut(next);
+            }
+
+            if (!next.stepDone?.landmarks && next.fullLandmarksObj?.frames?.length) {
+              const jsonStr = JSON.stringify(next.fullLandmarksObj);
+              const gzB64 = await gzipStringToBase64(jsonStr);
+              const lmPayload = gzB64
+                ? {
+                    action: 'upload_landmarks',
+                    sample_id: next.sample_id,
+                    signer_id: next.signer_id,
+                    encoding: 'gzip_base64',
+                    file_name: `${next.signer_id}_${next.sample_id}_full_landmarks.json.gz`,
+                    base64_data: gzB64
+                  }
+                : {
+                    action: 'upload_landmarks',
+                    sample_id: next.sample_id,
+                    signer_id: next.signer_id,
+                    json_content: jsonStr
+                  };
+              const resLm = await fetch(next.endpoint, {
+                method: 'POST',
+                headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+                body: JSON.stringify(lmPayload)
+              });
+              const dLm = await resLm.json();
+              if (!dLm.ok) throw new Error(dLm.error || '骨架 JSON 上傳失敗');
+              next.stepDone = { ...(next.stepDone || {}), landmarks: true };
+              await uqPut(next);
+            } else {
+              next.stepDone = { ...(next.stepDone || {}), landmarks: true };
+            }
+
+            if (!next.stepDone?.video && next.videoBlob && next.videoBlob.size > 0) {
+              const vStatus = await uploadVideoViaQueue(next);
+              next.row.video_upload_status = vStatus;
+              if (vStatus === 'too_large_manual_required') {
+                try {
+                  await fetch(next.endpoint, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+                    body: JSON.stringify({ action: 'upsert_sample', sample: next.row })
+                  });
+                } catch (e) {}
+              }
+              next.stepDone = { ...(next.stepDone || {}), video: true };
+              await uqPut(next);
+            } else {
+              next.stepDone = { ...(next.stepDone || {}), video: true };
+            }
+
+            next.status = 'done';
+            next.completedAt = Date.now();
+            await uqPut(next);
+
+            const clipRef = up.clips.find(c => c.row?.sample_id === next.sample_id);
+            if (clipRef) { clipRef.uploaded = true; renderClipList(); }
+          } catch (err) {
+            next.retries = (next.retries || 0) + 1;
+            next.lastError = String(err?.message || err);
+            next.status = next.retries >= 3 ? 'failed' : 'pending';
+            await uqPut(next);
+            if (next.status === 'pending') await new Promise(r => setTimeout(r, 800 * next.retries));
+          }
+          await refreshUploadBadge();
+        }
+      } finally {
+        up.queueRunning = false;
+        await refreshUploadBadge();
+      }
+    }
+
+    async function submitAllAnalyzed() {
+      const signerId = validateBeforeAnalyzeOrSubmit();
+      if (!signerId) return;
+      const readyClips = up.clips.filter(c => c.status === 'done' && c.row && !c.uploaded);
+      if (!readyClips.length) {
+        alert('目前沒有待送出的已分析影片。');
+        return;
+      }
+
+      const dupMap = computeDuplicateIndices();
+      const uploadVideoChecked = document.getElementById('chkUploadVideo').checked;
+      const statusBox = document.getElementById('submitStatusBox');
+
+      for (const c of readyClips) {
+        const task = RECORDING_TASKS.find(t => t.sentenceId === c.taskId);
+        const videoFileName = buildPhoneVideoFileName(c, task, dupMap[c.uid] || 1);
+        const fullLandmarksObj = {
+          sample_id: c.row.sample_id,
+          signer_id: c.row.signer_id,
+          sentence_id: task?.sentenceId || '',
+          label: task?.label || '',
+          capture_mode: 'phone_upload',
+          source_file: c.fileName,
+          orientation: c.orientation,
+          mirrored: c.effectiveMirrored ? '是' : '否',
+          clap_ms: c.clapMs,
+          app_version: UPLOAD_APP_VERSION,
+          mediapipe_version: MEDIAPIPE_VERSION,
+          fps: TARGET_FPS,
+          frame_count: c.frames.length,
+          frames: c.frames
+        };
+
+        if (up.endpoint) {
+          await uqPut({
+            sample_id: c.row.sample_id,
+            signer_id: c.row.signer_id,
+            endpoint: up.endpoint,
+            row: c.row,
+            fullLandmarksObj,
+            videoBlob: uploadVideoChecked ? c.file : null,
+            videoMime: c.file?.type || 'video/mp4',
+            videoFileName,
+            status: 'pending',
+            retries: 0,
+            stepDone: { row: false, landmarks: false, video: !uploadVideoChecked },
+            createdAt: Date.now()
+          });
+        } else {
+          c.uploaded = true;
+        }
+      }
+
+      statusBox.classList.remove('hidden');
+      if (up.endpoint) {
+        statusBox.textContent = `☁️ 已將 ${readyClips.length} 筆補登資料加入背景上傳佇列（請保持視窗開啟直到右上角顯示「已上傳」）。`;
+        await refreshUploadBadge();
+        processUploadQueue(false);
+      } else {
+        statusBox.textContent = `💾 目前為未連線練習模式，已標記 ${readyClips.length} 筆完成；可點「下載本機骨架備份 JSON」檢視完整 103 欄與 553 點骨架資料。`;
+      }
+      renderClipList();
+    }
+
+    function downloadAllAnalyzedBackup() {
+      const ready = up.clips.filter(c => c.status === 'done' && c.row);
+      if (!ready.length) return;
+      const signerId = (document.getElementById('signerIdInput').value || 'TEST01').trim();
+      const payload = {
+        exported_at: formatIsoTime(new Date()),
+        app_version: UPLOAD_APP_VERSION,
+        signer_id: signerId,
+        count: ready.length,
+        samples: ready.map(c => ({ row: c.row, frames: c.frames }))
+      };
+      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+      const u = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = u;
+      a.download = `TSL_phone_upload_${signerId}_${Date.now()}.json`;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(u), 1500);
+    }
+  </script>
+</body>
+</html>

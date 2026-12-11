@@ -309,6 +309,20 @@
               <option value="有人在鏡頭旁邊當對方">有人在鏡頭旁邊當對方</option>
             </select>
           </div>
+          <!-- 6b. 誰在操作（選填；若網址帶 &assist= 則自動帶入並隱藏此題） -->
+          <div id="welcomeAssistBox" style="grid-column:1 / -1;">
+            <label class="field-label">今天是誰在操作？（選填）</label>
+            <div class="grid-2" style="gap:8px;">
+              <select id="welcomeAssistMode" onchange="updateAssistInputsUI()">
+                <option value="">（選填／可略過）</option>
+                <option value="self">我自己</option>
+                <option value="onsite_help">有人在旁邊幫我</option>
+                <option value="remote_help">有人用視訊教我</option>
+              </select>
+              <input id="welcomeAssistedBy" type="text" class="hidden" placeholder="協助者代號或稱呼（選填，如 eva）" />
+            </div>
+          </div>
+          <div id="welcomeAssistLockedPill" class="hidden" style="grid-column:1 / -1;font-size:12px;color:var(--sage);font-weight:700;"></div>
         </div>
       </div>
 
@@ -528,105 +542,10 @@
     }
   </script>
 
+  <script src="shared_frame.js"></script>
   <script>
-    // =========================================================================
-    // 1. 錄製題庫設定（第二組語料第 1 輪：26 句＋3 個地點單詞＝29 題）
-    //    ※ 舊版 9 題保留於 RECORDING_TASKS_V1_OLD 備查（依第 0 節規則不刪除）
-    // =========================================================================
-    const RECORDING_TASKS_V1_OLD = [
-      {
-        sentenceId: 'S01', label: '蘋果放在桌子上',
-        clipType: 'sentence', objectId: 'obj_apple', ruleCode: '規則二',
-        objectFeature: '較小圓形物', classifierTag: '依大小調整',
-        dhShape: 'Open O', dhPalm: 'up', ndhMode: 'Open B_down'
-      },
-      {
-        sentenceId: 'S02', label: '西瓜放在桌子上',
-        clipType: 'sentence', objectId: 'obj_watermelon', ruleCode: '規則三',
-        objectFeature: '大型圓形物', classifierTag: '依大小調整',
-        dhShape: 'Bent 5', dhPalm: 'up', ndhMode: 'Open B_down'
-      },
-      {
-        sentenceId: 'S03', label: '衣服放在桌子上',
-        clipType: 'sentence', objectId: 'obj_clothes', ruleCode: '規則一',
-        objectFeature: '無固定形狀', classifierTag: '一般放 (8-084)',
-        dhShape: 'Open B', dhPalm: 'up', ndhMode: 'Open B_up'
-      },
-      {
-        sentenceId: 'S04', label: '杯子放在桌子上',
-        clipType: 'sentence', objectId: 'obj_cup', ruleCode: '規則三',
-        objectFeature: '圓柱形', classifierTag: '/ C /',
-        dhShape: 'C', dhPalm: 'up', ndhMode: 'Open B_down'
-      },
-      {
-        sentenceId: 'S05', label: '筆放在桌子上',
-        clipType: 'sentence', objectId: 'obj_pen', ruleCode: '規則三',
-        objectFeature: '長條形', classifierTag: '/ 一 / 或保留筆的打法',
-        dhShape: '1', dhPalm: 'up', ndhMode: 'Open B_down'
-      },
-      {
-        sentenceId: 'S06', label: '書放在桌子上',
-        clipType: 'sentence', objectId: 'obj_book', ruleCode: '規則三',
-        objectFeature: '平面 / 扁平物', classifierTag: '/ 手 /',
-        dhShape: 'Open B', dhPalm: 'down', ndhMode: 'Open B_down'
-      },
-      {
-        sentenceId: 'S07', label: '鳳梨放在桌子上',
-        clipType: 'sentence', objectId: 'obj_pineapple', ruleCode: '規則三',
-        objectFeature: '較大的立體水果', classifierTag: '依大小調整',
-        dhShape: 'Bent 5', dhPalm: 'up', ndhMode: 'Open B_down'
-      },
-      {
-        sentenceId: 'S08', label: '報紙放在桌子上',
-        clipType: 'sentence', objectId: 'obj_newspaper', ruleCode: '規則三',
-        objectFeature: '平面 / 薄片狀', classifierTag: '/ 手 /',
-        dhShape: 'Open B', dhPalm: 'down', ndhMode: 'Open B_down'
-      },
-      {
-        sentenceId: 'S09', label: '雨傘放在桌子上',
-        clipType: 'sentence', objectId: 'obj_umbrella', ruleCode: '規則三',
-        objectFeature: '長條形', classifierTag: '/ 一 /',
-        dhShape: '1', dhPalm: 'up', ndhMode: 'Open B_down'
-      }
-    ];
-
-    const RECORDING_TASKS = [
-      { sentenceId: 'P2-01', label: '蘋果放在桌子上', clipType: 'sentence', objectId: 'obj_apple', objectZh: '蘋果', strategy: '直接用名詞', spaceZh: '桌上', ground: 'table', relation: 'on', placementLabel: 'table_on', taskGroup: '訓練', ruleCode: '規則二', objectFeature: '較小圓形物', classifierTag: '', dhShape: '', dhPalm: '', ndhMode: '' },
-      { sentenceId: 'P2-02', label: '蘋果放在桌子下面（地上）', clipType: 'sentence', objectId: 'obj_apple', objectZh: '蘋果', strategy: '直接用名詞', spaceZh: '桌下', ground: 'table', relation: 'under', placementLabel: 'table_under', taskGroup: '訓練', ruleCode: '規則二', objectFeature: '較小圓形物', classifierTag: '', dhShape: '', dhPalm: '', ndhMode: '' },
-      { sentenceId: 'P2-03', label: '蘋果放在書櫃最上面那一層', clipType: 'sentence', objectId: 'obj_apple', objectZh: '蘋果', strategy: '直接用名詞', spaceZh: '書櫃最上層', ground: 'shelf', relation: 'top_level', placementLabel: 'shelf_top_level', taskGroup: '訓練', ruleCode: '規則二', objectFeature: '較小圓形物', classifierTag: '', dhShape: '', dhPalm: '', ndhMode: '' },
-      { sentenceId: 'P2-04', label: '蘋果放進書櫃中間那一層', clipType: 'sentence', objectId: 'obj_apple', objectZh: '蘋果', strategy: '直接用名詞', spaceZh: '書櫃中間層', ground: 'shelf', relation: 'in', placementLabel: 'shelf_in', taskGroup: '訓練', ruleCode: '規則二', objectFeature: '較小圓形物', classifierTag: '', dhShape: '', dhPalm: '', ndhMode: '' },
-      { sentenceId: 'P2-05', label: '蘋果放進冰箱裡面', clipType: 'sentence', objectId: 'obj_apple', objectZh: '蘋果', strategy: '直接用名詞', spaceZh: '冰箱裡', ground: 'fridge', relation: 'in', placementLabel: 'fridge_in', taskGroup: '訓練', ruleCode: '規則二', objectFeature: '較小圓形物', classifierTag: '', dhShape: '', dhPalm: '', ndhMode: '' },
-      { sentenceId: 'P2-06', label: '衣服放在桌子上', clipType: 'sentence', objectId: 'obj_clothes', objectZh: '衣服', strategy: '一般的放', spaceZh: '桌上', ground: 'table', relation: 'on', placementLabel: 'table_on', taskGroup: '訓練', ruleCode: '規則一', objectFeature: '無固定形狀', classifierTag: '', dhShape: '', dhPalm: '', ndhMode: '' },
-      { sentenceId: 'P2-07', label: '衣服放在桌子下面（地上）', clipType: 'sentence', objectId: 'obj_clothes', objectZh: '衣服', strategy: '一般的放', spaceZh: '桌下', ground: 'table', relation: 'under', placementLabel: 'table_under', taskGroup: '訓練', ruleCode: '規則一', objectFeature: '無固定形狀', classifierTag: '', dhShape: '', dhPalm: '', ndhMode: '' },
-      { sentenceId: 'P2-08', label: '衣服放在書櫃最上面那一層', clipType: 'sentence', objectId: 'obj_clothes', objectZh: '衣服', strategy: '一般的放', spaceZh: '書櫃最上層', ground: 'shelf', relation: 'top_level', placementLabel: 'shelf_top_level', taskGroup: '測試2', ruleCode: '規則一', objectFeature: '無固定形狀', classifierTag: '', dhShape: '', dhPalm: '', ndhMode: '' },
-      { sentenceId: 'P2-09', label: '衣服放進書櫃中間那一層', clipType: 'sentence', objectId: 'obj_clothes', objectZh: '衣服', strategy: '一般的放', spaceZh: '書櫃中間層', ground: 'shelf', relation: 'in', placementLabel: 'shelf_in', taskGroup: '訓練', ruleCode: '規則一', objectFeature: '無固定形狀', classifierTag: '', dhShape: '', dhPalm: '', ndhMode: '' },
-      { sentenceId: 'P2-10', label: '書放在桌子上', clipType: 'sentence', objectId: 'obj_book', objectZh: '書', strategy: '取形（整體代形詞）', spaceZh: '桌上', ground: 'table', relation: 'on', placementLabel: 'table_on', taskGroup: '訓練', ruleCode: '規則三', objectFeature: '平面 / 扁平物', classifierTag: '', dhShape: '', dhPalm: '', ndhMode: '' },
-      { sentenceId: 'P2-11', label: '書放在桌子下面（地上）', clipType: 'sentence', objectId: 'obj_book', objectZh: '書', strategy: '取形（整體代形詞）', spaceZh: '桌下', ground: 'table', relation: 'under', placementLabel: 'table_under', taskGroup: '測試2', ruleCode: '規則三', objectFeature: '平面 / 扁平物', classifierTag: '', dhShape: '', dhPalm: '', ndhMode: '' },
-      { sentenceId: 'P2-12', label: '書放在書櫃最上面那一層', clipType: 'sentence', objectId: 'obj_book', objectZh: '書', strategy: '取形（整體代形詞）', spaceZh: '書櫃最上層', ground: 'shelf', relation: 'top_level', placementLabel: 'shelf_top_level', taskGroup: '訓練', ruleCode: '規則三', objectFeature: '平面 / 扁平物', classifierTag: '', dhShape: '', dhPalm: '', ndhMode: '' },
-      { sentenceId: 'P2-13', label: '書放進書櫃中間那一層', clipType: 'sentence', objectId: 'obj_book', objectZh: '書', strategy: '取形（整體代形詞）', spaceZh: '書櫃中間層', ground: 'shelf', relation: 'in', placementLabel: 'shelf_in', taskGroup: '訓練', ruleCode: '規則三', objectFeature: '平面 / 扁平物', classifierTag: '', dhShape: '', dhPalm: '', ndhMode: '' },
-      { sentenceId: 'P2-14', label: '用手拿著杯子，放在桌子上', clipType: 'sentence', objectId: 'obj_cup', objectZh: '手持杯子', strategy: '操弄', spaceZh: '桌上', ground: 'table', relation: 'on', placementLabel: 'table_on', taskGroup: '訓練', ruleCode: '規則三', objectFeature: '圓柱形（手拿著）', classifierTag: '', dhShape: '', dhPalm: '', ndhMode: '' },
-      { sentenceId: 'P2-15', label: '用手拿著杯子，放在桌子下面（地上）', clipType: 'sentence', objectId: 'obj_cup', objectZh: '手持杯子', strategy: '操弄', spaceZh: '桌下', ground: 'table', relation: 'under', placementLabel: 'table_under', taskGroup: '訓練', ruleCode: '規則三', objectFeature: '圓柱形（手拿著）', classifierTag: '', dhShape: '', dhPalm: '', ndhMode: '' },
-      { sentenceId: 'P2-16', label: '用手拿著杯子，放在書櫃最上面那一層', clipType: 'sentence', objectId: 'obj_cup', objectZh: '手持杯子', strategy: '操弄', spaceZh: '書櫃最上層', ground: 'shelf', relation: 'top_level', placementLabel: 'shelf_top_level', taskGroup: '訓練', ruleCode: '規則三', objectFeature: '圓柱形（手拿著）', classifierTag: '', dhShape: '', dhPalm: '', ndhMode: '' },
-      { sentenceId: 'P2-17', label: '用手拿著杯子，放進書櫃中間那一層', clipType: 'sentence', objectId: 'obj_cup', objectZh: '手持杯子', strategy: '操弄', spaceZh: '書櫃中間層', ground: 'shelf', relation: 'in', placementLabel: 'shelf_in', taskGroup: '訓練', ruleCode: '規則三', objectFeature: '圓柱形（手拿著）', classifierTag: '', dhShape: '', dhPalm: '', ndhMode: '' },
-      { sentenceId: 'P2-18', label: '用手拿著杯子，放進冰箱裡面', clipType: 'sentence', objectId: 'obj_cup', objectZh: '手持杯子', strategy: '操弄', spaceZh: '冰箱裡', ground: 'fridge', relation: 'in', placementLabel: 'fridge_in', taskGroup: '測試2', ruleCode: '規則三', objectFeature: '圓柱形（手拿著）', classifierTag: '', dhShape: '', dhPalm: '', ndhMode: '' },
-      { sentenceId: 'P2-19', label: '橘子放在桌子下面（地上）', clipType: 'sentence', objectId: 'obj_orange', objectZh: '橘子', strategy: '直接用名詞', spaceZh: '桌下', ground: 'table', relation: 'under', placementLabel: 'table_under', taskGroup: '測試3', ruleCode: '規則二', objectFeature: '較小圓形物', classifierTag: '', dhShape: '', dhPalm: '', ndhMode: '' },
-      { sentenceId: 'P2-20', label: '橘子放在書櫃最上面那一層', clipType: 'sentence', objectId: 'obj_orange', objectZh: '橘子', strategy: '直接用名詞', spaceZh: '書櫃最上層', ground: 'shelf', relation: 'top_level', placementLabel: 'shelf_top_level', taskGroup: '測試3', ruleCode: '規則二', objectFeature: '較小圓形物', classifierTag: '', dhShape: '', dhPalm: '', ndhMode: '' },
-      { sentenceId: 'P2-21', label: '毛巾放在桌子下面（地上）', clipType: 'sentence', objectId: 'obj_towel', objectZh: '毛巾', strategy: '一般的放', spaceZh: '桌下', ground: 'table', relation: 'under', placementLabel: 'table_under', taskGroup: '測試3', ruleCode: '規則一', objectFeature: '無固定形狀', classifierTag: '', dhShape: '', dhPalm: '', ndhMode: '' },
-      { sentenceId: 'P2-22', label: '毛巾放在書櫃最上面那一層', clipType: 'sentence', objectId: 'obj_towel', objectZh: '毛巾', strategy: '一般的放', spaceZh: '書櫃最上層', ground: 'shelf', relation: 'top_level', placementLabel: 'shelf_top_level', taskGroup: '測試3', ruleCode: '規則一', objectFeature: '無固定形狀', classifierTag: '', dhShape: '', dhPalm: '', ndhMode: '' },
-      { sentenceId: 'P2-23', label: '報紙放在桌子下面（地上）', clipType: 'sentence', objectId: 'obj_newspaper', objectZh: '報紙', strategy: '取形（整體代形詞）', spaceZh: '桌下', ground: 'table', relation: 'under', placementLabel: 'table_under', taskGroup: '測試3', ruleCode: '規則三', objectFeature: '平面 / 薄片狀', classifierTag: '', dhShape: '', dhPalm: '', ndhMode: '' },
-      { sentenceId: 'P2-24', label: '報紙放在書櫃最上面那一層', clipType: 'sentence', objectId: 'obj_newspaper', objectZh: '報紙', strategy: '取形（整體代形詞）', spaceZh: '書櫃最上層', ground: 'shelf', relation: 'top_level', placementLabel: 'shelf_top_level', taskGroup: '測試3', ruleCode: '規則三', objectFeature: '平面 / 薄片狀', classifierTag: '', dhShape: '', dhPalm: '', ndhMode: '' },
-      { sentenceId: 'P2-25', label: '用手拿著碗，放在桌子下面（地上）', clipType: 'sentence', objectId: 'obj_bowl', objectZh: '手持碗', strategy: '操弄', spaceZh: '桌下', ground: 'table', relation: 'under', placementLabel: 'table_under', taskGroup: '測試3', ruleCode: '規則三', objectFeature: '碗形（手拿著）', classifierTag: '', dhShape: '', dhPalm: '', ndhMode: '' },
-      { sentenceId: 'P2-26', label: '用手拿著碗，放在書櫃最上面那一層', clipType: 'sentence', objectId: 'obj_bowl', objectZh: '手持碗', strategy: '操弄', spaceZh: '書櫃最上層', ground: 'shelf', relation: 'top_level', placementLabel: 'shelf_top_level', taskGroup: '測試3', ruleCode: '規則三', objectFeature: '碗形（手拿著）', classifierTag: '', dhShape: '', dhPalm: '', ndhMode: '' },
-      // 1d. 3 個地點單詞（固定排在最後第 27～29 題，不參與打亂）
-      { sentenceId: 'P2-W1', label: '桌子', clipType: 'word_loc', objectId: '', objectZh: '桌子', strategy: '', spaceZh: '單詞', ground: 'table', relation: '', placementLabel: 'table_word', taskGroup: '單詞', ruleCode: '', objectFeature: '', classifierTag: '', dhShape: '', dhPalm: '', ndhMode: '' },
-      { sentenceId: 'P2-W2', label: '書櫃', clipType: 'word_loc', objectId: '', objectZh: '書櫃', strategy: '', spaceZh: '單詞', ground: 'shelf', relation: '', placementLabel: 'shelf_word', taskGroup: '單詞', ruleCode: '', objectFeature: '', classifierTag: '', dhShape: '', dhPalm: '', ndhMode: '' },
-      { sentenceId: 'P2-W3', label: '冰箱', clipType: 'word_loc', objectId: '', objectZh: '冰箱', strategy: '', spaceZh: '單詞', ground: 'fridge', relation: '', placementLabel: 'fridge_word', taskGroup: '單詞', ruleCode: '', objectFeature: '', classifierTag: '', dhShape: '', dhPalm: '', ndhMode: '' }
-    ];
-
-    const APP_VERSION = 'record-v2.1-1210';
-    const MEDIAPIPE_VERSION = 'tasks-vision@0.10.14';
-    const TARGET_FPS = 30;
-    const POSE_KEEP_INDICES = [0, 2, 5, 7, 8, 11, 12, 13, 14, 15, 16, 23, 24];
+    // 題庫 (RECORDING_TASKS_V1_OLD / RECORDING_TASKS)、影格轉換 (buildFrameFromResults)、
+    // 指標計算 (computePutMetrics / packFramesForSheet / buildIdenticalSheetRow) 皆由 shared_frame.js 共用提供。
     const QUEUE_DB_NAME = 'TSL_RECORD_QUEUE_DB_V1';
 
     const app = {
@@ -638,6 +557,12 @@
       privacyBlackBg: true,
       consentScope: '',
       signerBg: {},
+      captureMode: 'web_live',
+      mirrored: '否',
+      uploadedBy: '',
+      assistedBy: '',
+      assistMode: '',
+      assistLockedFromUrl: false,
       tasks: RECORDING_TASKS.map(t => ({ ...t })),
       submitCounts: {},
       taskIdx: 0,
@@ -672,35 +597,6 @@
       queueRunning: false
     };
 
-    // Deterministic per-signer shuffle (only shuffles the 26 sentences; 3 location words stay fixed at the end)
-    function hashSeed(str) {
-      let h = 2166136261 >>> 0;
-      for (let i = 0; i < str.length; i++) {
-        h ^= str.charCodeAt(i);
-        h = Math.imul(h, 16777619);
-      }
-      return h >>> 0;
-    }
-    function mulberry32(a) {
-      return function () {
-        a |= 0;
-        a = (a + 0x6D2B79F5) | 0;
-        let t = Math.imul(a ^ (a >>> 15), 1 | a);
-        t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-      };
-    }
-    function buildOrderedTasksForSigner(signerId) {
-      const sentences = RECORDING_TASKS.filter(t => t.clipType !== 'word_loc').map(t => ({ ...t }));
-      const locWords = RECORDING_TASKS.filter(t => t.clipType === 'word_loc').map(t => ({ ...t }));
-      const rng = mulberry32(hashSeed(String(signerId || 'TEST01')));
-      for (let i = sentences.length - 1; i > 0; i--) {
-        const j = Math.floor(rng() * (i + 1));
-        [sentences[i], sentences[j]] = [sentences[j], sentences[i]];
-      }
-      return [...sentences, ...locWords];
-    }
-
     function updateWelcomeSignerUI(id, suffix = '') {
       const inputEl = document.getElementById('welcomeSignerId');
       const dispEl = document.getElementById('welcomeSignerDisplay');
@@ -721,6 +617,16 @@
       if (notice) notice.classList.toggle('hidden', skelOnly);
     }
 
+    function updateAssistInputsUI() {
+      const mode = document.getElementById('welcomeAssistMode')?.value || '';
+      const byEl = document.getElementById('welcomeAssistedBy');
+      if (byEl) {
+        const needHelper = (mode === 'onsite_help' || mode === 'remote_help');
+        byEl.classList.toggle('hidden', !needHelper);
+        if (!needHelper) byEl.value = '';
+      }
+    }
+
     function readSignerBackgroundFromUI() {
       return {
         signer_hearing: document.getElementById('bgHearing')?.value || '',
@@ -736,19 +642,6 @@
 
     function readConsentScopeFromUI() {
       return Array.from(document.querySelectorAll('.consent-scope-chk:checked')).map(el => el.value).join(',');
-    }
-
-    function detectDeviceType() {
-      const ua = navigator.userAgent || '';
-      const isTablet = /iPad|Tablet|PlayBook|Silk/i.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-      const isMobile = !isTablet && /Mobi|Android|iPhone|iPod/i.test(ua);
-      const kind = isTablet ? '平板' : (isMobile ? '手機' : '電腦');
-      let browser = 'Other';
-      if (/Edg\//i.test(ua)) browser = 'Edge';
-      else if (/Chrome\//i.test(ua) && !/Chromium/i.test(ua)) browser = 'Chrome';
-      else if (/Safari\//i.test(ua) && !/Chrome\//i.test(ua)) browser = 'Safari';
-      else if (/Firefox\//i.test(ua)) browser = 'Firefox';
-      return `${kind} / ${browser}`;
     }
 
     // =========================================================================
@@ -879,6 +772,28 @@
       }
       updateVideoModeNotice();
 
+      // 6b. Researcher link parameter &assist=eva (optional &assist_mode=onsite_help|remote_help)
+      const assistParam = (params.get('assist') || '').trim();
+      const assistModeParam = (params.get('assist_mode') || '').trim();
+      if (assistParam) {
+        sessionStorage.setItem('TSL_URL_ASSIST', assistParam);
+        sessionStorage.setItem('TSL_URL_ASSIST_MODE', assistModeParam || 'onsite_help');
+      }
+      const storedAssist = (sessionStorage.getItem('TSL_URL_ASSIST') || '').trim();
+      const storedAssistMode = (sessionStorage.getItem('TSL_URL_ASSIST_MODE') || '').trim();
+      if (storedAssist) {
+        app.assistedBy = storedAssist;
+        app.assistMode = storedAssistMode || 'onsite_help';
+        app.assistLockedFromUrl = true;
+        document.getElementById('welcomeAssistBox')?.classList.add('hidden');
+        const pillEl = document.getElementById('welcomeAssistLockedPill');
+        if (pillEl) {
+          const modeZh = app.assistMode === 'remote_help' ? '遠端協助' : '現場協助';
+          pillEl.textContent = `🤝 已由研究者連結設定：${storedAssist}（${modeZh}）`;
+          pillEl.classList.remove('hidden');
+        }
+      }
+
       // Restore saved optional background selections if present
       try {
         const savedBg = JSON.parse(localStorage.getItem('TSL_SIGNER_BG') || '{}') || {};
@@ -954,614 +869,7 @@
       });
     })();
 
-    // =========================================================================
-    // 3. GEOMETRY, NON-MANUAL FEATURES (3c/3f), FPS-SCALED PUT VERIFICATION (3g)
-    // =========================================================================
-    function dist3(a, b) { return Math.hypot(a.x - b.x, a.y - b.y, (a.z || 0) - (b.z || 0)); }
-    function r1(v) { return Math.round((Number(v) || 0) * 10) / 10; }
-    function r3(v) { return Math.round((Number(v) || 0) * 1000) / 1000; }
-    function r4(v) { return Math.round((Number(v) || 0) * 10000) / 10000; }
-    function clamp(v, lo, hi) { return Math.max(lo, Math.min(hi, v)); }
-    function formatIsoTime(d = new Date()) {
-      const pad = n => String(n).padStart(2, '0');
-      return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
-    }
-
-    function detectPalmOrientation(landmarks, handLabel) {
-      const w = landmarks[0], idx = landmarks[5], pnk = landmarks[17];
-      const v1 = { x: idx.x - w.x, y: idx.y - w.y, z: (idx.z || 0) - (w.z || 0) };
-      const v2 = { x: pnk.x - w.x, y: pnk.y - w.y, z: (pnk.z || 0) - (w.z || 0) };
-      let ny = v1.z * v2.x - v1.x * v2.z;
-      if (handLabel === 'Left') ny = -ny;
-      if (ny < -0.002) return 'up';
-      if (ny > 0.002) return 'down';
-      return 'in';
-    }
-
-    function classifyRealHandshape(lm) {
-      const palmLen = Math.max(0.05, dist3(lm[0], lm[9]));
-      const fPairs = [[5,6,8],[9,10,12],[13,14,16],[17,18,20]];
-      const curls = fPairs.map(([m, p, tip]) => Math.max(0, Math.min(1, 1.95 - dist3(lm[0], lm[tip]) / palmLen)));
-      const avgCurl = curls.reduce((a, b) => a + b, 0) / 4;
-      const spread = (dist3(lm[8], lm[12]) + dist3(lm[12], lm[16]) + dist3(lm[16], lm[20])) / (3 * palmLen);
-      const aperture = dist3(lm[4], lm[8]) / palmLen;
-      if (curls[0] < 0.35 && curls[1] > 0.6 && curls[2] > 0.6 && curls[3] > 0.6) return '1';
-      if (avgCurl < 0.26 && spread < 0.44) return 'Open B';
-      if (avgCurl < 0.42 && spread < 0.28 && aperture > 0.28 && aperture < 0.65) return 'Bent C';
-      if ((spread >= 0.30 && aperture >= 0.46) || (spread >= 0.38 && avgCurl >= 0.22)) return 'Bent 5';
-      if (aperture >= 0.46 && spread < 0.32) return 'C';
-      return 'Open O';
-    }
-
-    function getPalmCenter(hand) {
-      if (!hand) return null;
-      if (hand.landmarks && hand.landmarks.length > 9) {
-        return { x: (hand.landmarks[0].x + hand.landmarks[9].x * 2) / 3, y: (hand.landmarks[0].y + hand.landmarks[9].y * 2) / 3 };
-      }
-      return hand.wrist || null;
-    }
-
-    function majorityVote(arr, fallback = '') {
-      const c = {};
-      for (const x of arr) if (x) c[x] = (c[x] || 0) + 1;
-      const best = Object.entries(c).sort((a, b) => b[1] - a[1])[0];
-      return best ? best[0] : fallback;
-    }
-
-    // 3c & 3f: Head pose angles (degrees): headPitch (抬頭+/低頭-), headYaw (轉向手語者自己的右+), headRoll (向右肩歪頭+)
-    function extractHeadPoseAngles(matrixData, mirroredFPts) {
-      if (matrixData && matrixData.length >= 16) {
-        // MediaPipe 4x4 column-major matrix: col0=[0..2], col1=[4..6], col2=[8..10]
-        const r01 = matrixData[4], r11 = matrixData[5];
-        const r02 = matrixData[8], r12 = matrixData[9], r22 = matrixData[10];
-        const rad2deg = 180 / Math.PI;
-        const headPitch = r3(Math.asin(clamp(r12, -1, 1)) * rad2deg);
-        const headYaw = r3(Math.atan2(-r02, r22) * rad2deg);
-        const headRoll = r3(Math.atan2(-r01, r11) * rad2deg);
-        return { headPitch, headYaw, headRoll };
-      }
-      if (mirroredFPts && mirroredFPts.length > 263) {
-        // Fallback approximation from mirrored face landmarks (+x = signer's own right, +y = down)
-        const nose = mirroredFPts[1];
-        const rEye = mirroredFPts[33];  // signer's right eye
-        const lEye = mirroredFPts[263]; // signer's left eye
-        const eyeMid = { x: (rEye.x + lEye.x) / 2, y: (rEye.y + lEye.y) / 2 };
-        const eyeDist = Math.max(0.02, Math.hypot(rEye.x - lEye.x, rEye.y - lEye.y));
-        const headPitch = r3(((eyeMid.y - nose.y) / eyeDist + 0.35) * 60);
-        const headYaw = r3(((nose.x - eyeMid.x) / eyeDist) * 75);
-        const headRoll = r3(Math.atan2(rEye.y - lEye.y, rEye.x - lEye.x) * (180 / Math.PI));
-        return { headPitch, headYaw, headRoll };
-      }
-      return { headPitch: 0, headYaw: 0, headRoll: 0 };
-    }
-
-    // 3c, 3e, 3f: Full non-manual facial features + all 52 blendshapes + 478 landmarks
-    function extractFaceFeatures(fRes, mirroredFPts) {
-      const cats = fRes?.faceBlendshapes?.[0]?.categories || [];
-      const bsMap = {};
-      for (const c of cats) bsMap[c.categoryName] = r4(c.score || 0);
-      const getBS = n => bsMap[n] || 0;
-
-      // Anatomical eye gaze (signer's own right = positive, own left = negative)
-      const gazeUp = r3((getBS('eyeLookUpLeft') + getBS('eyeLookUpRight')) / 2);
-      const gazeDown = r3((getBS('eyeLookDownLeft') + getBS('eyeLookDownRight')) / 2);
-      const lookRight = (getBS('eyeLookOutRight') + getBS('eyeLookInLeft')) / 2;
-      const lookLeft = (getBS('eyeLookOutLeft') + getBS('eyeLookInRight')) / 2;
-      const gazeSide = r3(lookRight - lookLeft);
-
-      const eyeBlink = r3((getBS('eyeBlinkLeft') + getBS('eyeBlinkRight')) / 2);
-      const eyeWide = r3((getBS('eyeWideLeft') + getBS('eyeWideRight')) / 2);
-      const eyeSquint = r3((getBS('eyeSquintLeft') + getBS('eyeSquintRight')) / 2);
-
-      const browInnerUp = r3(getBS('browInnerUp'));
-      const browDown = r3((getBS('browDownLeft') + getBS('browDownRight')) / 2);
-      const browOuterUp = r3((getBS('browOuterUpLeft') + getBS('browOuterUpRight')) / 2);
-
-      const jawOpen = r3(getBS('jawOpen'));
-      const mouthPucker = r3(getBS('mouthPucker'));
-      const mouthFunnel = r3(getBS('mouthFunnel'));
-      const mouthSmile = r3((getBS('mouthSmileLeft') + getBS('mouthSmileRight')) / 2);
-      const mouthPress = r3((getBS('mouthPressLeft') + getBS('mouthPressRight')) / 2);
-      const mouthRoll = r3((getBS('mouthRollLower') + getBS('mouthRollUpper')) / 2);
-      const cheekPuff = r3(getBS('cheekPuff'));
-      const tongueOut = r3(getBS('tongueOut'));
-
-      const matData = fRes?.facialTransformationMatrixes?.[0]?.data || null;
-      const { headPitch, headYaw, headRoll } = extractHeadPoseAngles(matData, mirroredFPts);
-
-      const face = {
-        browUp: browInnerUp,     // legacy alias
-        mouthOpen: jawOpen,      // legacy alias
-        gazeUp, gazeDown, gazeSide,
-        eyeBlink, eyeWide, eyeSquint,
-        browInnerUp, browDown, browOuterUp,
-        jawOpen, mouthPucker, mouthFunnel, mouthSmile, mouthPress, mouthRoll, cheekPuff, tongueOut,
-        headPitch, headYaw, headRoll
-      };
-      const faceLandmarks = (mirroredFPts || []).map(p => [r4(p.x), r4(p.y), r4(p.z || 0)]);
-      return { face, blendshapes: bsMap, faceLandmarks };
-    }
-
-    // 3d-C & 3f: Pose keypoints (elbows/wrists/hips/eyes/ears) + structured body metrics
-    function extractBodyAndPose(rawPoseLm) {
-      if (!rawPoseLm || rawPoseLm.length < 25) return { pose: null, body: null, pPts: null };
-      const pPts = rawPoseLm.map(p => ({ x: 1 - p.x, y: p.y, z: p.z || 0, v: p.visibility ?? 1 }));
-      const nose = pPts[0], lEar = pPts[7], rEar = pPts[8];
-      const lSh = pPts[11], rSh = pPts[12], lHip = pPts[23], rHip = pPts[24];
-      const shMid = { x: (lSh.x + rSh.x) / 2, y: (lSh.y + rSh.y) / 2, z: (lSh.z + rSh.z) / 2 };
-      const shWidth = Math.max(0.05, Math.hypot(lSh.x - rSh.x, lSh.y - rSh.y));
-
-      const keypoints = {};
-      for (const idx of POSE_KEEP_INDICES) {
-        const pt = pPts[idx];
-        if (pt) keypoints[idx] = { x: r4(pt.x), y: r4(pt.y), z: r4(pt.z), v: r3(pt.v) };
-      }
-
-      // 3f body features (all normalized by shWidth):
-      // shTilt: right shoulder higher => rSh.y < lSh.y => lSh.y - rSh.y > 0 (右肩高為+)
-      const shTilt = r3((lSh.y - rSh.y) / shWidth);
-      const shRotate = r3((lSh.z - rSh.z) / shWidth);
-      const shRaise = r3((((lSh.y - lEar.y) + (rSh.y - rEar.y)) / 2) / shWidth);
-      const hipsVisible = (lHip && rHip && (lHip.v ?? 0) >= 0.4 && (rHip.v ?? 0) >= 0.4);
-      const torsoLean = hipsVisible ? r3(shMid.z - ((lHip.z + rHip.z) / 2)) : null;
-      const noseToShY = r3((shMid.y - nose.y) / shWidth);
-      const noseToShX = r3((nose.x - shMid.x) / shWidth);
-
-      const pose = {
-        nose: { x: r4(nose.x), y: r4(nose.y), z: r4(nose.z) },
-        shMid: { x: r4(shMid.x), y: r4(shMid.y), z: r4(shMid.z) },
-        shWidth: r4(shWidth),
-        keypoints
-      };
-      const body = { shTilt, shRotate, shRaise, torsoLean, noseToShY, noseToShX };
-      return { pose, body, pPts };
-    }
-
-    let lumaCanvas = null;
-    function sampleFrameBrightness(vid) {
-      try {
-        if (!lumaCanvas) { lumaCanvas = document.createElement('canvas'); lumaCanvas.width = 32; lumaCanvas.height = 20; }
-        const lctx = lumaCanvas.getContext('2d', { willReadFrequently: true });
-        lctx.drawImage(vid, 0, 0, 32, 20);
-        const d = lctx.getImageData(0, 0, 32, 20).data;
-        let sum = 0, cnt = 0;
-        for (let i = 0; i < d.length; i += 4) {
-          sum += 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
-          cnt++;
-        }
-        return cnt ? sum / cnt : 0;
-      } catch (e) { return 0; }
-    }
-
-    // Infer actual effective FPS from frame timestamps (falls back to fpsHint or TARGET_FPS)
-    function inferEffectiveFps(frames, fpsHint = TARGET_FPS) {
-      const dts = [];
-      for (let i = 1; i < (frames || []).length; i++) {
-        const t0 = frames[i - 1]?.timestampMs, t1 = frames[i]?.timestampMs;
-        if (typeof t0 === 'number' && typeof t1 === 'number' && t1 > t0) {
-          const dt = t1 - t0;
-          if (dt >= 8 && dt <= 250) dts.push(dt);
-        }
-      }
-      if (dts.length >= 3) {
-        dts.sort((a, b) => a - b);
-        const medDt = dts[Math.floor(dts.length / 2)];
-        const inliers = dts.filter(d => d >= medDt * 0.5 && d <= medDt * 1.5);
-        const avgDt = inliers.length ? (inliers.reduce((a, b) => a + b, 0) / inliers.length) : medDt;
-        return clamp(1000 / avgDt, 5, 60);
-      }
-      return clamp(Number(fpsHint) || TARGET_FPS, 5, 60);
-    }
-
-    // 3c & 3g: Uniform time-interval packing with 7-element fc & FPS-aware fallback timestamps (strictly < 50k chars)
-    function packFramesForSheet(frames, maxFrames = 128, fpsHint = TARGET_FPS) {
-      if (!frames || !frames.length) return '[]';
-      const src = frames.filter(Boolean);
-      if (!src.length) return '[]';
-      const safeFps = inferEffectiveFps(src, fpsHint);
-      const stepMs = 1000 / Math.max(1, safeFps);
-      const getTs = (f, idx) => (typeof f.timestampMs === 'number' && !isNaN(f.timestampMs)) ? f.timestampMs : idx * stepMs;
-      const t0 = getTs(src[0], 0);
-      const t1 = getTs(src[src.length - 1], src.length - 1);
-      const span = Math.max(1, t1 - t0);
-
-      const encode = (limit) => {
-        const out = [];
-        const n = Math.min(limit, src.length);
-        let minJ = 0;
-        for (let i = 0; i < n; i++) {
-          let f;
-          if (n === src.length) {
-            f = src[i];
-          } else {
-            const targetMs = t0 + (i / Math.max(1, n - 1)) * span;
-            const maxJ = src.length - (n - i);
-            let bestJ = minJ, bestDiff = Infinity;
-            for (let j = minJ; j <= maxJ; j++) {
-              const diff = Math.abs(getTs(src[j], j) - targetMs);
-              if (diff < bestDiff) { bestDiff = diff; bestJ = j; }
-            }
-            minJ = bestJ + 1;
-            f = src[bestJ];
-          }
-          const packHand = (h) => h ? [
-            h.side === 'Left' ? 'L' : 'R',
-            h.handshape || 'Open O',
-            h.palm === 'up' ? 'u' : (h.palm === 'down' ? 'd' : 'i'),
-            (h.landmarks || []).slice(0, 21).flatMap(p => [r3(p.x), r3(p.y)])
-          ] : null;
-          const p = f.pose ? [r3(f.pose.nose?.x ?? 0.5), r3(f.pose.nose?.y ?? 0.28), r3(f.pose.shMid?.x ?? 0.5), r3(f.pose.shMid?.y ?? 0.56), r3(f.pose.shWidth ?? 0.30)] : null;
-          // 3c: 7-element fc = [browUp, mouthOpen, gazeUp, gazeDown, gazeSide, headPitch, headYaw]
-          const fc = f.face ? [
-            r3(f.face.browUp ?? f.face.browInnerUp ?? 0),
-            r3(f.face.mouthOpen ?? f.face.jawOpen ?? 0),
-            r3(f.face.gazeUp || 0),
-            r3(f.face.gazeDown || 0),
-            r3(f.face.gazeSide || 0),
-            r3(f.face.headPitch || 0),
-            r3(f.face.headYaw || 0)
-          ] : null;
-          out.push([i, Math.round(getTs(f, i)), packHand(f.dominant), packHand(f.nonDominant), p, fc]);
-        }
-        return JSON.stringify(out);
-      };
-      let str = encode(maxFrames);
-      if (str.length > 45000) str = encode(96);
-      if (str.length > 45000) str = encode(64);
-      if (str.length > 45000) str = encode(44);
-      if (str.length > 45000) str = encode(28);
-      return str;
-    }
-
-    // 3g: FPS-scaled PUT metrics (reference 15 FPS -> k = effectiveFps / 15)
-    function computePutMetrics(frames, clipType, fpsHint = TARGET_FPS) {
-      if (clipType !== 'sentence') {
-        return { observedDh: '', observedNdh: '', ndhHoldPct: 0, pathDy: 0, putStartMs: 0, putEndMs: 0, putStatus: '不適用（單詞/手形）', isPutVerified: false };
-      }
-      const rawValid = (frames || []).filter(f => f && f.dominant);
-      if (rawValid.length < 5) {
-        return { observedDh: '', observedNdh: '非主手未偵測到', ndhHoldPct: 0, pathDy: 0, putStartMs: 0, putEndMs: 0, putStatus: '非主手未偵測到', isPutVerified: false };
-      }
-      const FPS_REF = 15;
-      const effectiveFps = inferEffectiveFps(rawValid, fpsHint);
-      const k = clamp(effectiveFps / FPS_REF, 0.5, 4.0);
-      const stepMs = 1000 / Math.max(1, effectiveFps);
-      const getTs = (f, idx) => (typeof f.timestampMs === 'number' && !isNaN(f.timestampMs)) ? Math.round(f.timestampMs) : Math.round(idx * stepMs);
-
-      let lastNdh = null, lastNdhIdx = -999;
-      const occStart = Math.floor(rawValid.length * 0.30);
-      const occMaxFrames = Math.round(15 * k);
-      const valid = rawValid.map((f, i) => {
-        if (f.nonDominant && getPalmCenter(f.nonDominant)) {
-          lastNdh = f.nonDominant; lastNdhIdx = i;
-          return f;
-        }
-        if (i >= occStart && lastNdh && (i - lastNdhIdx) <= occMaxFrames) {
-          const dp = getPalmCenter(f.dominant), np = getPalmCenter(lastNdh);
-          if (dp && np && Math.hypot(dp.x - np.x, dp.y - np.y) < 0.30) {
-            return { ...f, nonDominant: lastNdh };
-          }
-        }
-        return f;
-      });
-
-      const ndhAll = valid.filter(f => f.nonDominant);
-      if (ndhAll.length < 2) {
-        let bestDrop = 0, dropStart = 0, dropEnd = valid.length - 1;
-        const dropSpan = Math.round(18 * k);
-        for (let i = 0; i < valid.length; i++) {
-          const y0 = getPalmCenter(valid[i].dominant)?.y ?? 0;
-          for (let j = i + 1; j < Math.min(valid.length, i + dropSpan); j++) {
-            const dy = (getPalmCenter(valid[j].dominant)?.y ?? 0) - y0;
-            if (dy > bestDrop) { bestDrop = dy; dropStart = i; dropEnd = j; }
-          }
-        }
-        const dropSlice = bestDrop >= 0.04 ? valid.slice(dropStart, dropEnd + 1) : [];
-        return {
-          observedDh: dropSlice.length ? majorityVote(dropSlice.map(f => f.dominant.handshape), '') : '',
-          observedNdh: '非主手未偵測到',
-          ndhHoldPct: 0, pathDy: r3(bestDrop), putStartMs: 0, putEndMs: 0,
-          putStatus: '非主手未偵測到',
-          isPutVerified: false
-        };
-      }
-
-      let bestIdx = valid.length - 1, bestScore = Infinity;
-      const searchStart = Math.floor(valid.length * 0.15);
-      for (let i = searchStart; i < valid.length; i++) {
-        if (!valid[i].nonDominant) continue;
-        const dp = getPalmCenter(valid[i].dominant), np = getPalmCenter(valid[i].nonDominant);
-        if (!dp || !np) continue;
-        const hx = Math.abs(dp.x - np.x), vy = np.y - dp.y;
-        const vp = vy < -0.08 ? Math.abs(vy + 0.08) * 2.5 : Math.abs(vy - 0.04);
-        const isTablePose = (valid[i].dominant.handshape === 'Open B' && valid[i].dominant.palm === 'down');
-        const palmPen = isTablePose ? 0.22 : (valid[i].dominant.palm === 'up' || valid[i].dominant.palm === 'in' ? 0 : 0.03);
-        const buoyBonus = valid[i].nonDominant.handshape === 'Open B' ? -0.05 : 0;
-        const sc = Math.hypot(hx, vp) + palmPen + buoyBonus;
-        if (sc < bestScore) { bestScore = sc; bestIdx = i; }
-      }
-
-      const contactTs = getTs(valid[bestIdx], bestIdx);
-      const backFrames = Math.round(24 * k);
-      let putStartIdx = Math.max(0, bestIdx - 1);
-      let minDhY = getPalmCenter(valid[bestIdx].dominant)?.y ?? 1;
-      for (let i = bestIdx; i >= Math.max(0, bestIdx - backFrames); i--) {
-        if (contactTs - getTs(valid[i], i) > 1200) break;
-        const py = getPalmCenter(valid[i].dominant)?.y;
-        if (py !== undefined && py <= minDhY) { minDhY = py; putStartIdx = i; }
-      }
-
-      const fwdMin = Math.max(1, Math.round(2 * k));
-      const fwdMax = Math.round(11 * k);
-      const stepMoveThresh = 0.038 / k;
-      let putEndIdx = Math.min(valid.length - 1, bestIdx + fwdMin);
-      for (let i = bestIdx + 1; i < Math.min(valid.length, bestIdx + fwdMax); i++) {
-        if (getTs(valid[i], i) - contactTs > 600) break;
-        const pPrev = getPalmCenter(valid[i - 1].dominant), pCur = getPalmCenter(valid[i].dominant);
-        if (pPrev && pCur && Math.hypot(pCur.x - pPrev.x, pCur.y - pPrev.y) < stepMoveThresh) {
-          putEndIdx = i;
-        } else if (i > bestIdx + fwdMin) {
-          break;
-        }
-      }
-      const putSegment = valid.slice(putStartIdx, putEndIdx + 1);
-      const putStartMs = getTs(valid[putStartIdx], putStartIdx);
-      const putEndMs = getTs(valid[putEndIdx], putEndIdx);
-      const observedDh = majorityVote(putSegment.map(f => f.dominant.handshape), valid[bestIdx].dominant.handshape || '');
-
-      const winHalf = Math.round(6 * k);
-      const win = valid.slice(Math.max(0, bestIdx - winHalf), Math.min(valid.length, bestIdx + winHalf));
-      const ndhWin = win.filter(f => f.nonDominant);
-      if (ndhWin.length < 2) {
-        return { observedDh, observedNdh: '非主手未偵測到', ndhHoldPct: 0, pathDy: 0, putStartMs, putEndMs, putStatus: '非主手未偵測到', isPutVerified: false };
-      }
-      const ndhShape = majorityVote(ndhWin.map(f => f.nonDominant.handshape), 'Open B');
-      const ndhPalm = majorityVote(ndhWin.map(f => f.nonDominant.palm), 'down');
-      const observedNdh = `${ndhShape}_${ndhPalm}`;
-
-      const steps = [];
-      for (let i = 1; i < ndhWin.length; i++) {
-        const p0 = getPalmCenter(ndhWin[i - 1].nonDominant), p1 = getPalmCenter(ndhWin[i].nonDominant);
-        if (p0 && p1) steps.push(Math.hypot(p1.x - p0.x, p1.y - p0.y));
-      }
-      steps.sort((a, b) => a - b);
-      const med = steps.length ? steps[Math.floor(steps.length * 0.5)] : 1;
-      const ndhHoldPct = Math.max(0, Math.min(100, Math.round((1 - med * 24 * k) * 100)));
-
-      const cDh = getPalmCenter(valid[bestIdx].dominant), cNdh = getPalmCenter(valid[bestIdx].nonDominant);
-      const pathDy = r3(Math.max(0, (cDh?.y || 0) - minDhY));
-      const nearNdh = Boolean(cDh && cNdh && Math.abs(cDh.x - cNdh.x) < 0.24 && (cNdh.y - cDh.y) >= -0.08 && (cNdh.y - cDh.y) <= 0.28);
-      const isPutVerified = (ndhHoldPct >= 50) && nearNdh && (pathDy >= 0.045 || (ndhPalm === 'up' && Math.abs(cDh.x - cNdh.x) < 0.18));
-      return {
-        observedDh, observedNdh, ndhHoldPct, pathDy, putStartMs, putEndMs,
-        putStatus: isPutVerified ? '已驗證為放' : '非放動作',
-        isPutVerified
-      };
-    }
-
-    // 3f: Non-manual per-clip summary (put window if detected, else whole clip)
-    function computeNonManualSummary(frames, putStartMs, putEndMs) {
-      const all = (frames || []).filter(Boolean);
-      const inPut = (putEndMs > putStartMs)
-        ? all.filter(f => typeof f.timestampMs === 'number' && f.timestampMs >= putStartMs && f.timestampMs <= putEndMs)
-        : [];
-      const usePut = inPut.length > 0;
-      const win = usePut ? inPut : all;
-      const meanOf = (list, getter) => {
-        const vals = list.map(getter).filter(v => typeof v === 'number' && !isNaN(v));
-        if (!vals.length) return '';
-        return r3(vals.reduce((a, b) => a + b, 0) / vals.length);
-      };
-      const maxOf = (list, getter) => {
-        const vals = list.map(getter).filter(v => typeof v === 'number' && !isNaN(v));
-        if (!vals.length) return 0;
-        return r3(Math.max(...vals));
-      };
-      return {
-        nm_window: usePut ? 'put' : 'whole',
-        gaze_up_put: meanOf(win, f => f.face?.gazeUp),
-        gaze_side_put: meanOf(win, f => f.face?.gazeSide),
-        head_pitch_put: meanOf(win, f => f.face?.headPitch),
-        head_yaw_put: meanOf(win, f => f.face?.headYaw),
-        brow_inner_max: maxOf(all, f => f.face?.browInnerUp ?? f.face?.browUp),
-        jaw_open_max: maxOf(all, f => f.face?.jawOpen ?? f.face?.mouthOpen),
-        mouth_pucker_max: maxOf(all, f => f.face?.mouthPucker),
-        sh_tilt_put: meanOf(win, f => f.body?.shTilt),
-        torso_lean_put: meanOf(win, f => f.body?.torsoLean),
-        nose_to_sh_y_put: meanOf(win, f => f.body?.noseToShY)
-      };
-    }
-
-    // Build Google Sheet payload (includes sections 3, 3c, 3d, 3e, 3f, 3g)
-    function buildIdenticalSheetRow(task, sampleId, frames, taskOrder = 1) {
-      const startMs = Math.round(frames[0]?.timestampMs || 0);
-      const endMs = Math.round(frames[frames.length - 1]?.timestampMs || 0);
-      const actualFps = app.actualFps || inferEffectiveFps(frames, TARGET_FPS);
-      const maxBrow = frames.reduce((m, f) => Math.max(m, f?.face?.browInnerUp ?? f?.face?.browUp ?? 0), 0);
-      const m = computePutMetrics(frames, task.clipType, actualFps);
-      const nm = computeNonManualSummary(frames, m.putStartMs, m.putEndMs);
-      const reviewStatus = (task.clipType === 'sentence' && m.putStatus !== '已驗證為放') ? '待人工確認' : '正常';
-      const ground = String(task.ground || 'table').trim() || 'table';
-      const relation = task.clipType === 'word_loc'
-        ? String(task.relation || '').trim()
-        : (String(task.relation || 'on').trim() || 'on');
-      const placementLabel = String(task.placementLabel || (relation ? `${ground}_${relation}` : `${ground}_word`)).trim();
-
-      const st = app.recTickStats || { total: 0, dh: 0, ndh: 0, face: 0, pose: 0, shWidths: [], lumaSamples: [] };
-      const denom = Math.max(1, st.total || frames.length);
-      const dhPct = st.total ? Math.round((st.dh / denom) * 100) : Math.round((frames.filter(f => f?.dominant).length / Math.max(1, frames.length)) * 100);
-      const ndhPct = st.total ? Math.round((st.ndh / denom) * 100) : Math.round((frames.filter(f => f?.nonDominant).length / Math.max(1, frames.length)) * 100);
-      const facePct = st.total ? Math.round((st.face / denom) * 100) : Math.round((frames.filter(f => f?.face).length / Math.max(1, frames.length)) * 100);
-      const posePct = st.total ? Math.round((st.pose / denom) * 100) : Math.round((frames.filter(f => f?.pose).length / Math.max(1, frames.length)) * 100);
-      const camDistProxy = st.shWidths.length
-        ? r3(st.shWidths.reduce((a, b) => a + b, 0) / st.shWidths.length)
-        : (frames.some(f => f?.pose?.shWidth) ? r3(frames.filter(f => f?.pose?.shWidth).reduce((a, f) => a + f.pose.shWidth, 0) / frames.filter(f => f?.pose?.shWidth).length) : '');
-      const brightnessMean = st.lumaSamples.length
-        ? r1(st.lumaSamples.reduce((a, b) => a + b, 0) / st.lumaSamples.length)
-        : '';
-      const tz = (Intl?.DateTimeFormat?.().resolvedOptions?.().timeZone) || '';
-      const nowStr = formatIsoTime(new Date());
-      const videoMode = app.skeletonOnly ? 'skeleton_only' : 'with_video';
-      const videoUploadStatus = app.skeletonOnly
-        ? 'skeleton_only'
-        : (app.endpoint ? 'queued' : 'practice_local_only');
-
-      return {
-        sample_id: sampleId,
-        signer_id: app.signerId,
-        data_source: 'real',
-        clip_type: task.clipType,
-        sentence_id: task.sentenceId || '',
-        label: task.label,
-        object_id: task.objectId,
-        ground,
-        relation,
-        placement_label: placementLabel,
-        take: 'T1',
-        task_group: task.taskGroup || '',
-        task_order: taskOrder,
-        ground_signed: '',
-        ndh_role: '',
-        object_feature: task.objectFeature || '',
-        classifier_tag: task.classifierTag || '',
-        rule_code: task.ruleCode,
-        expected_dh_shape: task.dhShape,
-        observed_dh_shape: m.observedDh,
-        observed_dh_shape_checked: '否',
-        dh_palm: task.dhPalm,
-        dh_aperture: '',
-        intended_size: '',
-        expected_ndh_mode: task.ndhMode,
-        observed_ndh_mode: m.observedNdh,
-        handedness: app.handedness,
-        fps: r3(actualFps),
-        frame_count: frames.length,
-        start_ms: startMs,
-        end_ms: endMs,
-        put_start_ms: m.putStartMs,
-        put_end_ms: m.putEndMs,
-        ndh_hold_pct: m.ndhHoldPct,
-        path_dy: m.pathDy,
-        brow_up_max: r3(maxBrow),
-        put_status: m.putStatus,
-        is_put_verified: m.isPutVerified,
-        actual_order: '',
-        order_type: '',
-        referent_mentioned_before: '',
-        review_status: reviewStatus,
-        use_for_training: '否',
-        consent_signed: '',
-        source_file: 'webcam_record.html',
-        source_note: '受試者錄製頁(record.html)',
-        created_at: nowStr,
-        video_url: '',
-        landmarks_file_url: '',
-        compact_landmarks: packFramesForSheet(frames, 128, actualFps),
-        // 3d-A. Signer background
-        signer_hearing: app.signerBg.signer_hearing || '',
-        signer_age_group: app.signerBg.signer_age_group || '',
-        signer_acq_age: app.signerBg.signer_acq_age || '',
-        signer_deaf_family: app.signerBg.signer_deaf_family || '',
-        signer_school: app.signerBg.signer_school || '',
-        signer_region: app.signerBg.signer_region || '',
-        signer_daily_use: app.signerBg.signer_daily_use || '',
-        rec_setting: app.signerBg.rec_setting || '',
-        // 3d-B. Per-clip auto metrics
-        retake_count: app.retakeCount || 0,
-        prompt_to_rec_ms: app.promptToRecMs || 0,
-        clip_duration_ms: app.clipDurationMs || Math.max(0, endMs - startMs),
-        video_width: app.videoWidth || 0,
-        video_height: app.videoHeight || 0,
-        actual_fps: r3(actualFps),
-        device_type: detectDeviceType(),
-        dh_detect_pct: dhPct,
-        ndh_detect_pct: ndhPct,
-        face_detect_pct: facePct,
-        pose_detect_pct: posePct,
-        cam_distance_proxy: camDistProxy,
-        brightness_mean: brightnessMean,
-        local_time: nowStr,
-        timezone: tz,
-        // 3e. Video mode, privacy, consent scope, versions
-        video_mode: videoMode,
-        privacy_mode: Boolean(app.skeletonOnly),
-        video_upload_status: videoUploadStatus,
-        consent_scope: app.consentScope || '',
-        app_version: APP_VERSION,
-        mediapipe_version: MEDIAPIPE_VERSION,
-        // 3f. Non-manual summary
-        ...nm
-      };
-    }
-
-    // =========================================================================
-    // 4. CLEAN HOLISTIC VIEWPORT RENDERER
-    // =========================================================================
-    const HAND_CONNS = [[0,1],[1,2],[2,3],[3,4],[0,5],[5,6],[6,7],[7,8],[5,9],[9,10],[10,11],[11,12],[9,13],[13,14],[14,15],[15,16],[13,17],[17,18],[18,19],[19,20],[0,17]];
-    const POSE_CONNS = [[11,12],[11,13],[13,15],[12,14],[14,16],[11,23],[12,24],[23,24]];
-
-    function drawHand(ctx, pts, W, H, col) {
-      if (!pts || pts.length < 21) return;
-      ctx.save(); ctx.strokeStyle = col; ctx.lineWidth = 2.4; ctx.lineCap = 'round';
-      for (const [a, b] of HAND_CONNS) { ctx.beginPath(); ctx.moveTo(pts[a].x * W, pts[a].y * H); ctx.lineTo(pts[b].x * W, pts[b].y * H); ctx.stroke(); }
-      for (let i = 0; i < pts.length; i++) {
-        ctx.beginPath(); ctx.fillStyle = (i === 0 || i % 4 === 0) ? '#fff' : col;
-        ctx.arc(pts[i].x * W, pts[i].y * H, i === 0 ? 4.5 : 2.8, 0, Math.PI * 2); ctx.fill();
-      }
-      ctx.restore();
-    }
-
-    function drawPose(ctx, pts, W, H) {
-      if (!pts) return;
-      ctx.save(); ctx.strokeStyle = '#3be0c2'; ctx.lineWidth = 2.4; ctx.lineCap = 'round';
-      for (const [a, b] of POSE_CONNS) {
-        const pa = pts[a], pb = pts[b];
-        if (!pa || !pb) continue;
-        ctx.beginPath(); ctx.moveTo(pa.x * W, pa.y * H); ctx.lineTo(pb.x * W, pb.y * H); ctx.stroke();
-      }
-      ctx.restore();
-    }
-
-    function drawFace(ctx, pts, W, H) {
-      const FL = window.realMediaPipe?.FaceLandmarker;
-      if (!pts || pts.length < 400 || !FL) return;
-      ctx.save();
-      if (FL.FACE_LANDMARKS_TESSELATION) {
-        ctx.strokeStyle = 'rgba(92,198,224,0.28)'; ctx.lineWidth = 0.65; ctx.beginPath();
-        for (const c of FL.FACE_LANDMARKS_TESSELATION) {
-          const a = pts[c.start], b = pts[c.end];
-          if (a && b) { ctx.moveTo(a.x * W, a.y * H); ctx.lineTo(b.x * W, b.y * H); }
-        }
-        ctx.stroke();
-      }
-      ctx.strokeStyle = '#e56852'; ctx.lineWidth = 1.4; ctx.beginPath();
-      [FL.FACE_LANDMARKS_FACE_OVAL, FL.FACE_LANDMARKS_LIPS, FL.FACE_LANDMARKS_LEFT_EYE, FL.FACE_LANDMARKS_RIGHT_EYE, FL.FACE_LANDMARKS_LEFT_EYEBROW, FL.FACE_LANDMARKS_RIGHT_EYEBROW]
-        .filter(Boolean).forEach(set => {
-          for (const c of set) {
-            const a = pts[c.start], b = pts[c.end];
-            if (a && b) { ctx.moveTo(a.x * W, a.y * H); ctx.lineTo(b.x * W, b.y * H); }
-          }
-        });
-      ctx.stroke(); ctx.restore();
-    }
-
-    function drawSkeletonReplayFrame(ctx, W, H, frame) {
-      ctx.fillStyle = '#0f1417';
-      ctx.fillRect(0, 0, W, H);
-      if (!frame) return;
-      if (frame.pose?.keypoints) drawPose(ctx, frame.pose.keypoints, W, H);
-      if (frame.faceLandmarks && frame.faceLandmarks.length >= 400) {
-        const fPts = frame.faceLandmarks.map(arr => ({ x: arr[0], y: arr[1], z: arr[2] || 0 }));
-        drawFace(ctx, fPts, W, H);
-      } else if (frame.pose?.nose) {
-        ctx.fillStyle = '#e56852';
-        ctx.beginPath();
-        ctx.arc(frame.pose.nose.x * W, frame.pose.nose.y * H, 5, 0, Math.PI * 2);
-        ctx.fill();
-      }
-      if (frame.nonDominant?.landmarks) drawHand(ctx, frame.nonDominant.landmarks, W, H, '#32a890');
-      if (frame.dominant?.landmarks) drawHand(ctx, frame.dominant.landmarks, W, H, '#f5b841');
-    }
+    // Geometry, non-manual features, PUT metrics, buildFrameFromResults, buildIdenticalSheetRow & drawing helpers live in shared_frame.js
 
     function runCameraLoop() {
       app.tick++;
@@ -1587,52 +895,19 @@
           const hRes = window.realMediaPipe.detector.detectForVideo(vid, ts);
           const fRes = window.realMediaPipe.faceDetector ? window.realMediaPipe.faceDetector.detectForVideo(vid, ts) : null;
           const pRes = window.realMediaPipe.poseDetector ? window.realMediaPipe.poseDetector.detectForVideo(vid, ts) : null;
-          let dh = null, ndh = null, poseSummary = null, bodySummary = null, faceSummary = null, faceBlendshapes = null, faceLandmarks = null;
-          if (pRes?.landmarks?.[0]) {
-            const bp = extractBodyAndPose(pRes.landmarks[0]);
-            poseSummary = bp.pose;
-            bodySummary = bp.body;
-            if (app.privacyBlackBg && bp.pPts) drawPose(ctx, bp.pPts, cv.width, cv.height);
-          }
-          if (fRes?.faceLandmarks?.[0]) {
-            const fPts = fRes.faceLandmarks[0].map(p => ({ x: 1 - p.x, y: p.y, z: p.z || 0 }));
-            if (app.privacyBlackBg) drawFace(ctx, fPts, cv.width, cv.height);
-            const ff = extractFaceFeatures(fRes, fPts);
-            faceSummary = ff.face;
-            faceBlendshapes = ff.blendshapes;
-            faceLandmarks = ff.faceLandmarks;
-          }
-          const dhTarget = app.handedness === 'right' ? 'Right' : 'Left';
-          (hRes.landmarks || []).forEach((lm, idx) => {
-            const rawLabel = hRes.handedness?.[idx]?.[0]?.categoryName || 'Right';
-            const pts = lm.map(p => ({ x: r4(1 - p.x), y: r4(p.y), z: r4(p.z || 0) }));
-            const hand = { side: rawLabel, handshape: classifyRealHandshape(lm), palm: detectPalmOrientation(lm, rawLabel), wrist: { x: pts[0].x, y: pts[0].y, z: pts[0].z }, landmarks: pts };
-            if (rawLabel === dhTarget) dh = hand; else ndh = hand;
-          });
-          if (ndh) {
-            app.lastKnownNdh = ndh;
-            app.lastKnownNdhTs = ts;
-          } else if (dh && app.lastKnownNdh && (ts - (app.lastKnownNdhTs || 0)) <= 1000) {
-            const dp = getPalmCenter(dh), np = getPalmCenter(app.lastKnownNdh);
-            if (dp && np && Math.hypot(dp.x - np.x, dp.y - np.y) < 0.30) {
-              ndh = { ...app.lastKnownNdh, occluded: true };
-            }
-          }
-          if (ndh) drawHand(ctx, ndh.landmarks, cv.width, cv.height, ndh.occluded ? 'rgba(50,168,144,0.6)' : '#32a890');
-          if (dh) drawHand(ctx, dh.landmarks, cv.width, cv.height, '#f5b841');
-          app.lastLiveFrame = {
+          const frame = buildFrameFromResults(hRes, fRes, pRes, ts, {
             frameIndex: app.tick,
-            timestampMs: Math.round(ts),
             phase: 'live',
             handedness: app.handedness,
-            dominant: dh,
-            nonDominant: ndh,
-            pose: poseSummary,
-            body: bodySummary,
-            face: faceSummary,
-            blendshapes: faceBlendshapes,
-            faceLandmarks
-          };
+            mirroredSource: false,
+            prevNdhState: app
+          });
+          drawSkeletonReplayFrame(ctx, cv.width, cv.height, frame, {
+            darkBg: false,
+            flipX: false,
+            drawBodyAndFace: app.privacyBlackBg
+          });
+          app.lastLiveFrame = frame;
         }
       }
       app.loopId = requestAnimationFrame(runCameraLoop);
@@ -1654,6 +929,12 @@
       app.privacyBlackBg = app.skeletonOnly;
       app.consentScope = readConsentScopeFromUI();
       app.signerBg = readSignerBackgroundFromUI();
+      if (!app.assistLockedFromUrl) {
+        app.assistMode = document.getElementById('welcomeAssistMode')?.value || '';
+        app.assistedBy = (app.assistMode === 'onsite_help' || app.assistMode === 'remote_help')
+          ? (document.getElementById('welcomeAssistedBy')?.value || '').trim()
+          : '';
+      }
       try { localStorage.setItem('TSL_SIGNER_BG', JSON.stringify(app.signerBg)); } catch (e) {}
 
       const btn = document.getElementById('btnBeginSession');
@@ -1672,6 +953,8 @@
                 handedness: app.handedness,
                 consent_scope: app.consentScope,
                 video_mode: app.skeletonOnly ? 'skeleton_only' : 'with_video',
+                assisted_by: app.assistedBy,
+                assist_mode: app.assistMode,
                 ...app.signerBg
               })
             });
@@ -1950,26 +1233,7 @@
       setMsg(`已清除剛剛的錄影（本題第 ${app.retakeCount} 次重錄），請重新錄製這一題！`);
     }
 
-    function blobToBase64(blob) {
-      return new Promise((resolve, reject) => {
-        const reader = new FileReader();
-        reader.onloadend = () => {
-          const s = String(reader.result || '');
-          const i = s.indexOf(',');
-          resolve(i >= 0 ? s.slice(i + 1) : s);
-        };
-        reader.onerror = reject;
-        reader.readAsDataURL(blob);
-      });
-    }
-
-    // 3h: Gzip compress JSON string using browser CompressionStream('gzip') -> base64
-    async function gzipStringToBase64(str) {
-      if (typeof CompressionStream === 'undefined') return null;
-      const stream = new Blob([str], { type: 'application/json' }).stream().pipeThrough(new CompressionStream('gzip'));
-      const gzBlob = await new Response(stream).blob();
-      return await blobToBase64(gzBlob);
-    }
+    // blobToBase64 & gzipStringToBase64 live in shared_frame.js
 
     // 3e: Compress oversized raw video (> 12 MB) before giving up
     async function compressVideoIfNeeded(blob) {

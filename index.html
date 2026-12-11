@@ -402,6 +402,7 @@
                 <input id="chkLinkWithVideo" type="checkbox" />
                 <span>連結預設錄真人影片</span>
               </label>
+              <button class="btn btn-sm" onclick="openPhoneUploadPage()" title="研究者專用：把手機錄的影片逐格跑 MediaPipe 補登進同一張試算表">📱 手機影片補登頁</button>
               <button class="btn btn-sm" style="border-color:var(--warn);color:var(--warn);" onclick="runSheetBackupAndMigrate()" title="自動先在雲端硬碟備份一份副本，再補齊 39 欄研究欄位、標記 demo/duplicate/待人工確認、匿名化代號與重算放驗證（絕不刪原始資料）">🛠️ 備份並清理試算表</button>
             </div>
           </div>
@@ -4260,6 +4261,13 @@
             videoUrl: String(r.video_url || ''),
             landmarksFileUrl: String(r.landmarks_file_url || ''),
             createdAt: String(r.created_at || ''),
+            captureMode: String(r.capture_mode || ''),
+            orientation: String(r.orientation || ''),
+            mirrored: String(r.mirrored || ''),
+            uploadedBy: String(r.uploaded_by || ''),
+            assistedBy: String(r.assisted_by || ''),
+            assistMode: String(r.assist_mode || ''),
+            clapMs: r.clap_ms !== undefined && r.clap_ms !== '' ? Number(r.clap_ms) : '',
             frames
           });
           state.samples = state.samples.filter(x => x.id !== smp.id);
@@ -4277,6 +4285,18 @@
         document.getElementById('gsSyncMessage').textContent = `✅ 已從 Google 試算表同步 ${merged} 筆語料與 ${(data.evaluations || []).length} 筆評估！`;
       } catch (err) {
         document.getElementById('gsSyncMessage').textContent = `下載同步失敗：${err.message}`;
+      }
+    }
+
+    function openPhoneUploadPage() {
+      const url = getGsEndpoint();
+      const base = window.location.href.split('?')[0];
+      const uploadPageUrl = new URL('upload.html', base).href;
+      if (url) {
+        const encoded = btoa(unescape(encodeURIComponent(url)));
+        window.open(`${uploadPageUrl}?k=${encodeURIComponent(encoded)}`, '_blank', 'noopener');
+      } else {
+        window.open(uploadPageUrl, '_blank', 'noopener');
       }
     }
 
