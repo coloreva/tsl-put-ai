@@ -105,6 +105,28 @@
       position: absolute; top: 12px; right: 12px; background: rgba(255,255,255,0.92); color: var(--fg);
       border: 1px solid var(--border); border-radius: 999px; padding: 4px 12px; font-size: 12px; font-family: monospace;
     }
+    .cam-live-corner {
+      position: fixed; bottom: 16px; right: 16px; z-index: 9999;
+      background: rgba(24, 18, 18, 0.92); color: #fff;
+      border: 1.5px solid #ef4444; border-radius: 999px;
+      padding: 6px 12px; font-size: 13px; font-weight: 700;
+      display: inline-flex; align-items: center; gap: 6px;
+      box-shadow: 0 6px 20px rgba(0,0,0,0.28);
+    }
+    .cam-live-dot {
+      color: #ef4444; font-size: 14px; line-height: 1;
+      animation: camPulse 1.2s ease-in-out infinite;
+    }
+    @keyframes camPulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.35; }
+    }
+    .cam-live-close {
+      margin-left: 4px; border: 1px solid rgba(255,255,255,0.35); background: rgba(239,68,68,0.22);
+      color: #fff; border-radius: 999px; padding: 2px 8px; font-size: 11px; font-weight: 600; cursor: pointer;
+    }
+    .cam-live-close:hover { background: #ef4444; border-color: #ef4444; }
+    .btn-cam-stop-active { border-color: #d15b42; color: #b83d25; background: #fff5f2; }
     .meter-track { height: 7px; border-radius: 999px; background: #dfd9ce; overflow: hidden; margin: 6px 0; }
     .meter-fill { height: 100%; border-radius: 999px; background: var(--primary); transition: width 0.15s; }
     .step-card { cursor: pointer; transition: all .15s; }
@@ -140,6 +162,12 @@
       </div>
     </header>
 
+    <div id="camLiveCornerBadge" class="cam-live-corner hidden" role="status" aria-live="polite">
+      <span class="cam-live-dot">●</span>
+      <span>鏡頭開啟中</span>
+      <button id="camLiveCloseBtn" type="button" class="cam-live-close" onclick="stopRealCamera()">關閉</button>
+    </div>
+
     <nav class="tabs">
       <button class="tab-btn" data-tab="record" data-active="true" onclick="switchTab('record')">1. 錄影與語料資料庫</button>
       <button class="tab-btn" data-tab="rules" data-active="false" onclick="switchTab('rules')">2. 教 AI 語言現象規則</button>
@@ -160,7 +188,8 @@
             <label style="font-size:12px;display:inline-flex;align-items:center;gap:4px;cursor:pointer;">
               <input id="chkHolisticOnly" type="checkbox" checked /> 純黑底骨架（保護隱私）
             </label>
-            <button id="srcCamBtn" class="btn btn-sm btn-primary" onclick="setRecordSource('camera')">真實鏡頭 (Holistic)</button>
+            <button id="srcCamBtn" class="btn btn-sm btn-primary" onclick="setRecordSource('camera')">📷 開啟鏡頭</button>
+            <button id="btnStopCam" class="btn btn-sm" onclick="stopRealCamera()" disabled>⏹ 關閉鏡頭</button>
             <button id="srcSimBtn" class="btn btn-sm hidden" onclick="setRecordSource('sim')">示範模擬串流</button>
           </div>
         </div>
@@ -170,15 +199,15 @@
           <canvas id="recCanvas" width="760" height="428"></canvas>
           <div class="stage-badge" style="background:rgba(15,20,23,0.85);color:#eef2f5;border-color:#2a343b;">
             <span id="recDot" style="width:8px;height:8px;border-radius:999px;background:#888;display:inline-block;"></span>
-            <span id="recStatusText">待命</span>
+            <span id="recStatusText">鏡頭未開啟</span>
           </div>
           <div id="recTimerBadge" class="stage-right-badge" style="background:rgba(15,20,23,0.85);color:#eef2f5;border-color:#2a343b;">00:00 · 0 frames</div>
         </div>
 
         <div id="liveTrackerReadout" class="subcard between" style="font-size:12px;">
-          <span id="liveDhReadout">主手：等待偵測...</span>
-          <span id="liveNdhReadout">非主手：等待偵測...</span>
-          <span id="liveHolisticReadout" style="color:var(--sage);font-weight:600;">臉部＋姿勢：待命</span>
+          <span id="liveDhReadout">主手：鏡頭未開啟</span>
+          <span id="liveNdhReadout">非主手：鏡頭未開啟</span>
+          <span id="liveHolisticReadout" style="color:var(--sage);font-weight:600;">臉部＋姿勢：鏡頭未開啟</span>
         </div>
 
         <div id="simPickerBar" class="subcard row hidden">
@@ -2919,10 +2948,58 @@
 
     // RECORDER LOOP WITH REAL MEDIAPIPE HOLISTIC (FACE 478 + POSE 33 + HANDS 42)
     let simTick = 0;
+    let camRequestSeq = 0;
+
+    function updateCameraUiState() {
+      const isOn = Boolean(state.recStream);
+      const openBtn = document.getElementById('srcCamBtn');
+      const stopBtn = document.getElementById('btnStopCam');
+      const cornerBadge = document.getElementById('camLiveCornerBadge');
+      const recDot = document.getElementById('recDot');
+      const statusEl = document.getElementById('recStatusText');
+
+      if (openBtn) {
+        openBtn.disabled = isOn;
+        openBtn.classList.toggle('btn-primary', !isOn && state.recSource === 'camera');
+      }
+      if (stopBtn) {
+        stopBtn.disabled = !isOn;
+        stopBtn.classList.toggle('btn-cam-stop-active', isOn);
+      }
+      if (cornerBadge) {
+        cornerBadge.classList.toggle('hidden', !isOn);
+      }
+      if (!state.isRecording) {
+        if (recDot) recDot.style.background = isOn ? '#ef4444' : '#888';
+        if (statusEl) {
+          if (isOn) {
+            statusEl.textContent = window.realMediaPipe?.ready ? 'Holistic 553點 即時偵測中' : '鏡頭已開啟';
+          } else if (ENABLE_SIM_STREAM && state.recSource === 'sim') {
+            statusEl.textContent = '待命（Holistic 示範串流）';
+          } else {
+            statusEl.textContent = '鏡頭未開啟';
+          }
+        }
+        if (!isOn && !(ENABLE_SIM_STREAM && state.recSource === 'sim')) {
+          const dhEl = document.getElementById('liveDhReadout');
+          const ndhEl = document.getElementById('liveNdhReadout');
+          const holEl = document.getElementById('liveHolisticReadout');
+          if (dhEl) dhEl.textContent = '主手：鏡頭未開啟';
+          if (ndhEl) ndhEl.textContent = '非主手：鏡頭未開啟';
+          if (holEl) holEl.textContent = '臉部＋姿勢：鏡頭未開啟';
+        }
+      }
+    }
+
+    function autoCloseCameraIfIdle() {
+      if (!state.isRecording && state.recStream) {
+        stopRealCamera();
+      }
+    }
+
     function setRecordSource(src) {
       if (!ENABLE_SIM_STREAM && src === 'sim') src = 'camera';
       state.recSource = src;
-      document.getElementById('srcCamBtn').classList.toggle('btn-primary', src === 'camera');
       const simBtn = document.getElementById('srcSimBtn');
       const simBar = document.getElementById('simPickerBar');
       if (simBtn) {
@@ -2934,36 +3011,82 @@
       }
       if (src === 'camera') return startRealCamera();
       stopRealCamera();
-      document.getElementById('recStatusText').textContent = '待命（Holistic 示範串流）';
+      updateCameraUiState();
       return Promise.resolve(true);
     }
 
     async function startRealCamera() {
-      if (state.recStream) return true;
+      if (state.recStream) {
+        updateCameraUiState();
+        return true;
+      }
+      const reqId = ++camRequestSeq;
       try {
         const stream = await navigator.mediaDevices.getUserMedia({ video: { width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 30 } }, audio: false });
+        if (reqId !== camRequestSeq || state.activeTab !== 'record') {
+          stream.getTracks().forEach(t => t.stop());
+          updateCameraUiState();
+          return false;
+        }
         state.recStream = stream;
+        state.recSource = 'camera';
+        stream.getTracks().forEach(t => {
+          t.onended = () => {
+            if (state.recStream === stream) stopRealCamera();
+          };
+        });
         const vid = document.getElementById('recVideo');
-        vid.srcObject = stream; await vid.play();
-        document.getElementById('recStatusText').textContent = window.realMediaPipe?.ready ? 'Holistic 553點 即時偵測中' : '鏡頭已啟動';
+        vid.srcObject = stream;
+        await vid.play();
+        if (reqId !== camRequestSeq || state.recStream !== stream) {
+          stopRealCamera();
+          return false;
+        }
+        updateCameraUiState();
         return true;
       } catch (e) {
         if (!ENABLE_SIM_STREAM) {
           document.getElementById('recMessage').textContent = '無法啟動攝影機，請確認瀏覽器已允許使用鏡頭';
-          document.getElementById('recStatusText').textContent = '攝影機未啟動';
           state.recSource = 'camera';
-          document.getElementById('srcCamBtn').classList.add('btn-primary');
+          updateCameraUiState();
+          document.getElementById('recStatusText').textContent = '攝影機未啟動';
           return false;
         }
         document.getElementById('recMessage').textContent = `無法啟動攝影機（${e.message}），切回示範模擬串流。`;
         state.recSource = 'sim';
-        document.getElementById('srcCamBtn').classList.remove('btn-primary');
-        document.getElementById('srcSimBtn').classList.add('btn-primary');
-        document.getElementById('simPickerBar').classList.remove('hidden');
+        document.getElementById('srcSimBtn')?.classList.add('btn-primary');
+        document.getElementById('simPickerBar')?.classList.remove('hidden');
+        updateCameraUiState();
         return false;
       }
     }
-    function stopRealCamera() { if (state.recStream) { state.recStream.getTracks().forEach(t => t.stop()); state.recStream = null; } }
+
+    function stopRealCamera() {
+      camRequestSeq++;
+      if (state.isRecording) stopRecording();
+      if (state.recStream) {
+        try { state.recStream.getTracks().forEach(t => t.stop()); } catch (e) {}
+        state.recStream = null;
+      }
+      const vid = document.getElementById('recVideo');
+      if (vid) {
+        try { vid.pause(); } catch (e) {}
+        vid.srcObject = null;
+      }
+      state.lastLiveFrame = null;
+      state.lastKnownNdh = null;
+      updateCameraUiState();
+    }
+
+    // 按「開始錄影」與開關鏡頭以外的任何功能按鈕時，若沒有在錄影，自動關閉鏡頭
+    document.addEventListener('click', (ev) => {
+      if (state.isRecording || !state.recStream) return;
+      const actionEl = ev.target && ev.target.closest ? ev.target.closest('button, label.btn, a.btn') : null;
+      if (!actionEl) return;
+      if (actionEl.id === 'srcCamBtn' || actionEl.id === 'btnStopCam' || actionEl.id === 'btnStartRec' || actionEl.id === 'camLiveCloseBtn') return;
+      stopRealCamera();
+    }, true);
+    window.addEventListener('beforeunload', () => stopRealCamera());
 
     const ADMIN_POSE_KEEP = [0, 2, 5, 7, 8, 11, 12, 13, 14, 15, 16, 23, 24];
     function extractAdminHeadPoseAngles(matrixData, mirroredFPts) {
@@ -3162,7 +3285,7 @@
           ctx.fillStyle = '#cbd5e1';
           ctx.font = 'bold 15px -apple-system, BlinkMacSystemFont, "Noto Sans TC", sans-serif';
           ctx.textAlign = 'center';
-          ctx.fillText('請允許瀏覽器使用攝影機，或點擊「真實鏡頭 (Holistic)」啟動鏡頭', canvas.width / 2, canvas.height / 2);
+          ctx.fillText('鏡頭未開啟 — 請點擊上方「📷 開啟鏡頭」或下方「● 開始錄影與擷取」', canvas.width / 2, canvas.height / 2);
           ctx.textAlign = 'left';
         }
       }
@@ -7111,6 +7234,7 @@
 
     function switchTab(t) {
       if (t === 'avatar' && !ENABLE_AVATAR) return;
+      if (t !== 'record') autoCloseCameraIfIdle();
       state.activeTab = t;
       ['record','rules','recognize','avatar','learn'].forEach(k => document.getElementById('tab-'+k).classList.toggle('hidden', k!==t || (k==='avatar' && !ENABLE_AVATAR)));
       document.querySelectorAll('.tab-btn').forEach(b => b.setAttribute('data-active', String(b.dataset.tab===t)));
@@ -7963,7 +8087,12 @@
 
       updateRecPlacementPreview();
       updateLearnPlacementPreview();
-      setRecordSource(ENABLE_SIM_STREAM ? 'sim' : 'camera');
+      if (ENABLE_SIM_STREAM) {
+        setRecordSource('sim');
+      } else {
+        state.recSource = 'camera';
+        updateCameraUiState();
+      }
       renderAll();
       runRecLoop();
       if (ENABLE_AVATAR) requestAnimationFrame(runAvatarLoop);

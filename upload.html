@@ -799,7 +799,7 @@
           const autoS = extractSignerFromFilename(c.fileName, setId);
           if (autoS) c.signerId = autoS;
         }
-        if (c.status === 'done') { c.status = 'pending'; c.row = null; }
+        if (c.status === 'done') { c.status = 'pending'; c.row = null; c.queued = false; c.uploaded = false; }
       }
       renderClipList();
     }
@@ -890,6 +890,7 @@
           status: 'pending', // pending | analyzing | done | error
           progressPct: 0,
           errorMsg: '',
+          queued: false,
           uploaded: false
         });
       }
@@ -900,8 +901,42 @@
       renderClipList();
     }
 
-    function clearAllClips() {
-      if (up.analyzing) return;
+    async function getUploadGuardState() {
+      const items = await uqGetAll();
+      const rel = up.endpoint ? items.filter(it => it.endpoint) : [];
+      const activeItems = rel.filter(it => it.status === 'pending' || it.status === 'uploading');
+      const queuedOrDoneIds = new Set(rel.filter(it => it.status !== 'failed').map(it => it.sample_id));
+      return {
+        uploadingCount: activeItems.length,
+        activeSampleIds: new Set(activeItems.map(it => it.sample_id)),
+        queuedOrDoneIds
+      };
+    }
+
+    function isClipAnalyzedUnsent(c, queuedOrDoneIds) {
+      if (!c || c.status !== 'done' || !c.row) return false;
+      if (c.uploaded || c.queued) return false;
+      if (queuedOrDoneIds && c.row.sample_id && queuedOrDoneIds.has(c.row.sample_id)) return false;
+      return true;
+    }
+
+    async function clearAllClips() {
+      if (up.analyzing || !up.clips.length) return;
+      const { uploadingCount, queuedOrDoneIds } = await getUploadGuardState();
+      const unsentCount = up.clips.filter(c => isClipAnalyzedUnsent(c, queuedOrDoneIds)).length;
+
+      if (unsentCount > 0 && uploadingCount > 0) {
+        const ok = confirm(
+          `還有 ${unsentCount} 支已分析但未送出，確定要清空嗎？\n\n` +
+          `還有 ${uploadingCount} 筆上傳中，清空清單不會中斷上傳，但請不要關閉視窗。`
+        );
+        if (!ok) return;
+      } else if (unsentCount > 0) {
+        if (!confirm(`還有 ${unsentCount} 支已分析但未送出，確定要清空嗎？`)) return;
+      } else if (uploadingCount > 0) {
+        if (!confirm(`還有 ${uploadingCount} 筆上傳中，清空清單不會中斷上傳，但請不要關閉視窗。\n\n確定要清空清單嗎？`)) return;
+      }
+
       for (const c of up.clips) {
         if (c.objectUrl && !up.clips.some(other => other !== c && other.objectUrl === c.objectUrl)) {
           URL.revokeObjectURL(c.objectUrl);
@@ -912,14 +947,35 @@
       renderClipList();
     }
 
-    function removeClip(uid) {
+    async function removeClip(uid) {
       if (up.analyzing) return;
       const idx = up.clips.findIndex(c => c.uid === uid);
       if (idx === -1) return;
       const c = up.clips[idx];
-      up.clips.splice(idx, 1);
-      if (c.objectUrl && !up.clips.some(other => other.objectUrl === c.objectUrl)) {
-        URL.revokeObjectURL(c.objectUrl);
+
+      const { uploadingCount, activeSampleIds, queuedOrDoneIds } = await getUploadGuardState();
+      const isUnsent = isClipAnalyzedUnsent(c, queuedOrDoneIds);
+      const isThisUploading = Boolean(c.row?.sample_id && activeSampleIds.has(c.row.sample_id));
+
+      if (isUnsent && uploadingCount > 0) {
+        const ok = confirm(
+          `還有 1 支已分析但未送出（${c.fileName}），確定要移除嗎？\n\n` +
+          `還有 ${uploadingCount} 筆上傳中，移除不會中斷上傳，但請不要關閉視窗。`
+        );
+        if (!ok) return;
+      } else if (isUnsent) {
+        if (!confirm(`還有 1 支已分析但未送出（${c.fileName}），確定要移除嗎？`)) return;
+      } else if (uploadingCount > 0) {
+        const note = isThisUploading ? '（含此支影片）' : '';
+        if (!confirm(`還有 ${uploadingCount} 筆上傳中${note}，移除不會中斷上傳，但請不要關閉視窗。\n\n確定要移除嗎？`)) return;
+      }
+
+      const curIdx = up.clips.findIndex(item => item.uid === uid);
+      if (curIdx === -1) return;
+      const removed = up.clips[curIdx];
+      up.clips.splice(curIdx, 1);
+      if (removed.objectUrl && !up.clips.some(other => other.objectUrl === removed.objectUrl)) {
+        URL.revokeObjectURL(removed.objectUrl);
       }
       if (up.previewUid === uid) closePreview();
       renderClipList();
@@ -1040,7 +1096,7 @@
       const c = up.clips.find(x => x.uid === uid);
       if (c) {
         c.signerId = String(val || '').trim();
-        if (c.status === 'done') { c.status = 'pending'; c.row = null; }
+        if (c.status === 'done') { c.status = 'pending'; c.row = null; c.queued = false; c.uploaded = false; }
       }
       renderClipList();
     }
@@ -1057,7 +1113,7 @@
       const c = up.clips.find(x => x.uid === uid);
       if (c) {
         c.taskId = val;
-        if (c.status === 'done') { c.status = 'pending'; c.row = null; }
+        if (c.status === 'done') { c.status = 'pending'; c.row = null; c.queued = false; c.uploaded = false; }
       }
       renderClipList();
     }
@@ -1089,7 +1145,7 @@
       }
       for (const c of checkedClips) {
         c.taskId = taskId;
-        if (c.status === 'done') { c.status = 'pending'; c.row = null; }
+        if (c.status === 'done') { c.status = 'pending'; c.row = null; c.queued = false; c.uploaded = false; }
       }
       const task = findTaskByIdAcrossSets(taskId, getActiveTaskSetId());
       if (hint) {
@@ -1105,7 +1161,7 @@
         c.cameraView = val === 'side' ? 'side' : 'front';
         if (c.cameraView === 'side' && (c.sideAngleDeg === '' || c.sideAngleDeg === undefined)) c.sideAngleDeg = 90;
         if (c.cameraView === 'front') c.sideAngleDeg = '';
-        if (c.status === 'done') { c.status = 'pending'; c.row = null; }
+        if (c.status === 'done') { c.status = 'pending'; c.row = null; c.queued = false; c.uploaded = false; }
       }
       renderClipList();
     }
@@ -1132,7 +1188,7 @@
       const c = up.clips.find(x => x.uid === uid);
       if (c) {
         c.mirrorOverride = val;
-        if (c.status === 'done') { c.status = 'pending'; c.row = null; }
+        if (c.status === 'done') { c.status = 'pending'; c.row = null; c.queued = false; c.uploaded = false; }
       }
       renderClipList();
     }
@@ -1202,6 +1258,7 @@
         status: 'pending',
         progressPct: 0,
         errorMsg: '',
+        queued: false,
         uploaded: false
       };
       const pIdx = up.clips.findIndex(x => x.uid === parentUid);
@@ -1273,7 +1330,9 @@
         else if (c.status === 'analyzing') stPill = `<span class="pill warn">🔬 分析中 ${c.progressPct}%</span>`;
         else if (c.status === 'done') stPill = `<span class="pill ok">✅ ${c.frames.length}f · ${c.row?.put_status || '完成'}${c.clapMs !== '' ? ' · clap ' + c.clapMs + 'ms' : ''}</span>`;
         else if (c.status === 'error') stPill = `<span class="pill err">❌ ${escapeHtml(c.errorMsg || '分析失敗')}</span>`;
-        const upPill = c.uploaded ? `<span class="pill ok">☁️ 已送出</span>` : '';
+        const upPill = c.uploaded
+          ? `<span class="pill ok">☁️ 已送出</span>`
+          : (c.queued ? `<span class="pill warn">☁️ 上傳中</span>` : '');
         const phoneName = (c.enabled && task) ? buildPhoneVideoFileName(c, task, dupIdx) : '';
         const showSyncInput = Boolean(pInfo.pairId || c.cameraView === 'side');
         const effOffsetDisplay = c.manualSyncOffsetMs !== '' ? c.manualSyncOffsetMs : (pInfo.autoOffset !== '' ? String(pInfo.autoOffset) : '');
@@ -1825,6 +1884,8 @@
       const badge = document.getElementById('bgUploadBadge');
       const items = await uqGetAll();
       const rel = up.endpoint ? items.filter(it => it.endpoint) : [];
+      const activeCount = rel.filter(it => it.status === 'pending' || it.status === 'uploading').length;
+      up.activeUploadCount = activeCount;
       if (!rel.length) { badge.classList.add('hidden'); return; }
       const total = rel.length;
       const done = rel.filter(it => it.status === 'done').length;
@@ -1842,6 +1903,13 @@
         badge.className = 'pill warn';
       }
     }
+
+    window.addEventListener('beforeunload', (e) => {
+      if (up.queueRunning || (up.activeUploadCount || 0) > 0) {
+        e.preventDefault();
+        e.returnValue = '';
+      }
+    });
 
     function showManualVideoAlert(fileName, reason) {
       if (!up.manualVideoList.some(x => x.fileName === fileName)) {
@@ -2010,12 +2078,16 @@
             await uqPut(next);
 
             const clipRef = up.clips.find(c => c.row?.sample_id === next.sample_id);
-            if (clipRef) { clipRef.uploaded = true; renderClipList(); }
+            if (clipRef) { clipRef.uploaded = true; clipRef.queued = false; renderClipList(); }
           } catch (err) {
             next.retries = (next.retries || 0) + 1;
             next.lastError = String(err?.message || err);
             next.status = next.retries >= 3 ? 'failed' : 'pending';
             await uqPut(next);
+            if (next.status === 'failed') {
+              const clipRef = up.clips.find(c => c.row?.sample_id === next.sample_id);
+              if (clipRef) { clipRef.queued = false; renderClipList(); }
+            }
             if (next.status === 'pending') await new Promise(r => setTimeout(r, 800 * next.retries));
           }
           await refreshUploadBadge();
@@ -2029,7 +2101,7 @@
     async function submitAllAnalyzed() {
       if (!validateBeforeAnalyzeOrSubmit()) return;
       syncPairMetadataIntoAnalyzedRows();
-      const readyClips = up.clips.filter(c => c.enabled && c.status === 'done' && c.row && !c.uploaded);
+      const readyClips = up.clips.filter(c => c.enabled && c.status === 'done' && c.row && !c.uploaded && !c.queued);
       if (!readyClips.length) {
         alert('目前沒有待送出的已分析影片。');
         return;
@@ -2082,8 +2154,10 @@
             stepDone: { row: false, landmarks: false, video: !uploadVideoChecked },
             createdAt: Date.now()
           });
+          c.queued = true;
         } else {
           c.uploaded = true;
+          c.queued = false;
         }
       }
 
