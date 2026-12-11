@@ -166,6 +166,68 @@
     }
     .consent-box input { width: 20px; height: 20px; margin-top: 2px; accent-color: var(--sage); flex-shrink: 0; }
 
+    .stage.edge-alert {
+      border: 5px solid #ef4444;
+      box-shadow: 0 0 0 4px rgba(239, 68, 68, 0.35);
+    }
+    .hand-out-alert {
+      position: absolute; left: 50%; bottom: 16px; transform: translateX(-50%);
+      background: rgba(220, 38, 38, 0.94); color: #fff;
+      border: 1.5px solid rgba(255,255,255,0.4);
+      padding: 8px 18px; border-radius: 999px;
+      font-size: 16px; font-weight: 800; letter-spacing: 0.02em;
+      box-shadow: 0 6px 20px rgba(0,0,0,0.4);
+      z-index: 12; white-space: nowrap; pointer-events: none;
+    }
+    .stage-guide-tip {
+      position: absolute; left: 12px; bottom: 12px;
+      background: rgba(15, 20, 23, 0.78); color: #e2e8f0;
+      border: 1px solid rgba(255,255,255,0.18);
+      padding: 4px 11px; border-radius: 999px;
+      font-size: 12px; font-weight: 700; pointer-events: none; z-index: 6;
+    }
+    .framing-examples-grid {
+      display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 8px;
+    }
+    @media (max-width: 680px) { .framing-examples-grid { grid-template-columns: 1fr; } }
+    .framing-ex-card {
+      border: 1.5px solid var(--border); border-radius: 12px; padding: 8px;
+      background: var(--surface); text-align: center; font-size: 12px; font-weight: 700;
+    }
+    .framing-ex-card.ok { border-color: var(--sage); background: #f2faf7; color: #1c6354; }
+    .framing-ex-card.bad { border-color: #e07a68; background: #fff6f4; color: #a93b27; }
+    .framing-ex-card svg { width: 100%; max-width: 150px; height: auto; display: block; margin: 0 auto 6px; border-radius: 8px; }
+
+    .range-test-grid {
+      display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px;
+    }
+    @media (max-width: 640px) { .range-test-grid { grid-template-columns: 1fr; } }
+    .rt-card {
+      border: 2px solid var(--border); border-radius: 14px; padding: 12px;
+      background: var(--surface-alt); text-align: center; transition: 0.2s;
+    }
+    .rt-card.holding { border-color: var(--warn); background: #fffbeb; }
+    .rt-card.passed { border-color: var(--sage); background: #e5f5f0; }
+    .rt-card-title { font-size: 15px; font-weight: 800; color: var(--fg); }
+    .rt-card-status { font-size: 13px; font-weight: 700; margin-top: 4px; color: var(--muted); }
+    .rt-card.holding .rt-card-status { color: var(--warn); }
+    .rt-card.passed .rt-card-status { color: var(--sage); }
+
+    .posture-banner {
+      border-radius: 12px; padding: 10px 14px; font-size: 14px; font-weight: 800;
+      text-align: center; border: 1.5px solid var(--border); background: var(--surface-alt); color: var(--fg);
+    }
+    .posture-banner.ok { border-color: var(--sage); background: #e5f5f0; color: #1a5c4e; }
+    .posture-banner.warn { border-color: #ef4444; background: #fff2f0; color: #b91c1c; }
+
+    .quality-banner {
+      border-radius: 12px; padding: 11px 14px; font-size: 14px; font-weight: 700;
+      text-align: center; border: 1.5px solid var(--border);
+    }
+    .quality-banner.ok { border-color: var(--sage); background: #edf7f4; color: #1b6052; }
+    .quality-banner.warn { border-color: var(--warn); background: #fff8eb; color: #9a5b08; }
+    .btn-retake-suggest { border-color: var(--warn); color: #9a5b08; background: #fff8eb; }
+
     .notice-list { margin: 8px 0 0; padding-left: 20px; font-size: 14px; color: var(--fg); }
     .notice-list li { margin-bottom: 6px; }
     .status-msg { font-size: 13px; font-weight: 600; color: var(--sage); text-align: center; min-height: 20px; }
@@ -197,12 +259,12 @@
       </div>
 
       <div class="subcard">
-        <div style="font-weight:700;font-size:14px;">📌 錄影小提醒</div>
+        <div style="font-weight:700;font-size:14px;">📌 錄影小提醒（請坐遠一點，頭到腰都在框內）</div>
         <ul class="notice-list">
-          <li><b>入鏡範圍</b>：請讓「<b>頭臉、肩膀、雙手與手臂</b>」都清楚落在畫面中，避免手指被畫面邊緣裁切。</li>
+          <li><b>入鏡範圍</b>：<b>請坐遠一點，頭到腰都在框內</b>（頭頂在上 15%、肩膀約 35–45%、腰在底部），避免舉手或左右伸展時被畫面邊緣裁切。</li>
+          <li><b>錄製前範圍測試</b>：開啟鏡頭後會先進行 3 個簡單動作（雙手舉到頭上、放到腰部、左右張開），確認雙手都抓得到且不碰邊緣後即可開始錄製。</li>
           <li><b>自然表達</b>：請依照您平時最自然的台灣手語語序與速度表達即可，不需要刻意放慢。</li>
-          <li><b>每題皆可重看重錄</b>：錄完後系統會立即重播給您確認；若不滿意可隨時重錄，確認無誤再勾選同意送出。</li>
-          <li><b>快速存檔</b>：按送出後資料會先安全存在您的瀏覽器本機並立即進入下一題，於背景自動上傳，不需久等。</li>
+          <li><b>每題皆可重看重錄</b>：錄完後系統會立即重播並顯示主手抓取率；若不滿意可隨時重錄，確認無誤再勾選同意送出。</li>
         </ul>
       </div>
 
@@ -385,15 +447,64 @@
       <!-- Progress Header -->
       <div class="space-y-sm">
         <div class="between">
-          <span id="taskCounterPill" class="pill" style="color:var(--primary);border-color:var(--primary);">第 1 題 ／ 共 29 題</span>
+          <div class="row" style="gap:8px;">
+            <span id="taskCounterPill" class="pill" style="color:var(--primary);border-color:var(--primary);">錄製前範圍測試</span>
+            <button id="btnRedoRangeTest" type="button" class="btn hidden" style="padding:4px 10px;font-size:12px;" onclick="enterRangeTest(true)">🎯 重測範圍</button>
+          </div>
           <span id="signerInfoBadge" class="muted">受試者：— · 右撇子</span>
         </div>
         <div class="progress-track"><div id="progressFill" class="progress-fill" style="width:0%;"></div></div>
         <div id="stepDots" class="step-dots"></div>
       </div>
 
+      <!-- Calibration / Range Test Header + Correct/Wrong Visual Examples -->
+      <div id="rangeTestHeaderBox" class="subcard space-y-sm" style="border-color:var(--sage);background:#f7fbf9;">
+        <div style="text-align:center;">
+          <div style="font-size:18px;font-weight:900;color:var(--fg);">🎯 錄製前範圍測試：請坐遠一點，頭到腰都在框內</div>
+          <div class="muted" style="font-size:13px;margin-top:2px;">對齊畫面人形框（頭在上 15%、肩膀約 35–45%、腰在底部），再做下方 3 個動作；全部抓到雙手且未碰邊緣即可開始錄製。</div>
+        </div>
+
+        <div class="framing-examples-grid" aria-label="入鏡距離正確與錯誤示範圖">
+          <div class="framing-ex-card ok">
+            <svg viewBox="0 0 160 100" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="正確示範：頭到腰都在框內">
+              <rect x="1" y="1" width="158" height="98" rx="6" fill="#0f1417" stroke="#2a8572" stroke-width="2"/>
+              <rect x="8" y="6" width="144" height="88" rx="3" fill="none" stroke="#3be0c2" stroke-width="1" stroke-dasharray="3 3" opacity="0.55"/>
+              <line x1="10" y1="15" x2="150" y2="15" stroke="#3be0c2" stroke-width="0.8" stroke-dasharray="2 2" opacity="0.6"/>
+              <line x1="10" y1="40" x2="150" y2="40" stroke="#3be0c2" stroke-width="0.8" stroke-dasharray="2 2" opacity="0.6"/>
+              <circle cx="80" cy="24" r="9" fill="#3be0c2"/>
+              <path d="M56 42 Q80 35 104 42 L98 92 L62 92 Z" fill="#2a8572"/>
+              <path d="M56 44 L36 30 M104 44 L124 30" stroke="#f5b841" stroke-width="4" stroke-linecap="round"/>
+              <circle cx="34" cy="28" r="4" fill="#f5b841"/><circle cx="126" cy="28" r="4" fill="#f5b841"/>
+            </svg>
+            ✅ 正確：頭到腰在框內<br/><span style="font-weight:500;">頭上留白 15%，舉手不切邊</span>
+          </div>
+          <div class="framing-ex-card bad">
+            <svg viewBox="0 0 160 100" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="錯誤示範：坐太近手超出鏡頭">
+              <rect x="1" y="1" width="158" height="98" rx="6" fill="#0f1417" stroke="#ef4444" stroke-width="2"/>
+              <circle cx="80" cy="36" r="18" fill="#94a3b8"/>
+              <path d="M30 72 Q80 56 130 72 L134 100 L26 100 Z" fill="#64748b"/>
+              <path d="M32 76 L2 52 M128 76 L158 52" stroke="#ef4444" stroke-width="5" stroke-linecap="round"/>
+              <line x1="12" y1="12" x2="148" y2="88" stroke="#ef4444" stroke-width="2" opacity="0.65"/>
+            </svg>
+            ❌ 錯誤：坐太近<br/><span style="font-weight:500;">看不到腰、舉手容易切邊</span>
+          </div>
+          <div class="framing-ex-card bad">
+            <svg viewBox="0 0 160 100" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="錯誤示範：鏡頭偏低頭頂切邊">
+              <rect x="1" y="1" width="158" height="98" rx="6" fill="#0f1417" stroke="#ef4444" stroke-width="2"/>
+              <circle cx="80" cy="4" r="11" fill="#94a3b8"/>
+              <path d="M52 24 Q80 18 108 24 L102 74 L58 74 Z" fill="#64748b"/>
+              <path d="M54 26 L36 4 M106 26 L124 4" stroke="#ef4444" stroke-width="4" stroke-linecap="round"/>
+              <line x1="12" y1="8" x2="148" y2="8" stroke="#ef4444" stroke-width="1.5" stroke-dasharray="3 2"/>
+            </svg>
+            ❌ 錯誤：頭頂貼邊／切頭<br/><span style="font-weight:500;">請往後坐或把鏡頭往上調</span>
+          </div>
+        </div>
+
+        <div id="rangePostureHint" class="posture-banner">⏳ 正在偵測您的坐姿與位置，請坐遠一點讓頭到腰都在框內...</div>
+      </div>
+
       <!-- Big Clear Prompt Card (Non-leading! No fixed word order!) -->
-      <div class="prompt-box">
+      <div id="taskPromptBox" class="prompt-box hidden">
         <div id="taskCategoryTag" class="muted" style="font-weight:700;">請用您平常最自然的台灣手語表達以下句意（不限語序或比法）</div>
         <div id="taskImageWrap" class="hidden" style="margin:10px auto 6px;">
           <img id="taskPromptImage" alt="題目提示照片" style="max-width:100%;max-height:240px;border-radius:12px;border:1px solid var(--border);object-fit:contain;" />
@@ -402,13 +513,15 @@
       </div>
 
       <!-- Stage: Live Camera OR Video Replay -->
-      <div class="stage">
+      <div id="stageBox" class="stage">
         <video id="liveCamVideo" class="hidden" playsinline muted></video>
         <canvas id="liveCanvas" width="760" height="475"></canvas>
         <video id="replayVideo" class="hidden" controls playsinline loop></video>
 
         <div id="stageBadge" class="stage-badge"><span id="stageDot" class="dot ready"></span><span id="stageBadgeText">鏡頭準備就緒</span></div>
         <div id="stageTimer" class="stage-timer">00:00 · 0f</div>
+        <div id="stageGuideTip" class="stage-guide-tip">請坐遠一點，頭到腰都在框內</div>
+        <div id="handOutAlert" class="hand-out-alert hidden" role="alert">⚠️ 手超出鏡頭</div>
 
         <div id="countdownOverlay" class="countdown-overlay hidden">
           <div style="font-size:18px;font-weight:700;margin-bottom:8px;">請準備好雙手位置</div>
@@ -416,8 +529,35 @@
         </div>
       </div>
 
+      <!-- Controls 0: Range Test Checklist & Gate -->
+      <div id="controlsRangeTest" class="space-y-sm">
+        <div class="range-test-grid">
+          <div id="rtCardUp" class="rt-card">
+            <div class="rt-card-title">1. 🙌 雙手舉到頭上</div>
+            <div id="rtStatusUp" class="rt-card-status">⏳ 待測試（雙手勿碰邊緣）</div>
+          </div>
+          <div id="rtCardDown" class="rt-card">
+            <div class="rt-card-title">2. 👇 雙手放到腰部</div>
+            <div id="rtStatusDown" class="rt-card-status">⏳ 待測試（雙手勿碰邊緣）</div>
+          </div>
+          <div id="rtCardWide" class="rt-card">
+            <div class="rt-card-title">3. 👐 雙手左右張開</div>
+            <div id="rtStatusWide" class="rt-card-status">⏳ 待測試（雙手勿碰邊緣）</div>
+          </div>
+        </div>
+        <div id="rangeMetricsReadout" class="muted" style="text-align:center;font-size:12px;">
+          肩膀位置：偵測中 · 手最高／最低點：待測試
+        </div>
+        <div class="row" style="justify-content:center;">
+          <button id="btnResetRangeTest" type="button" class="btn" onclick="resetRangeTest()">🔄 重新測試</button>
+          <button id="btnStartAfterRange" type="button" class="btn btn-primary btn-lg" onclick="finishRangeTestAndStart()" disabled>
+            🎬 開始錄製（請先完成以上 3 個動作）
+          </button>
+        </div>
+      </div>
+
       <!-- Controls A: Ready / Recording -->
-      <div id="controlsRecord" class="row" style="justify-content:center;">
+      <div id="controlsRecord" class="row hidden" style="justify-content:center;">
         <button id="btnRecAction" class="btn btn-primary btn-lg" onclick="handleRecButtonClick()">
           ● 開始錄影（3 秒倒數）
         </button>
@@ -428,6 +568,7 @@
         <div id="reviewNoticeText" class="subcard" style="text-align:center;font-size:14px;font-weight:700;">
           👀 上方正在重播您剛剛錄製的內容，請確認畫面與手語內容是否滿意：
         </div>
+        <div id="reviewQualityBox" class="quality-banner ok hidden"></div>
 
         <label class="consent-box">
           <input id="chkClipConsent" type="checkbox" onchange="updateSubmitBtnState()" />
@@ -570,11 +711,33 @@
       stream: null,
       loopId: null,
       tick: 0,
-      phase: 'idle', // idle | countdown | recording | review
+      phase: 'calibrate', // calibrate | idle | countdown | recording | review
       lastLiveFrame: null,
       frames: [],
       recTimer: null,
       recStartTime: 0,
+      recLastDhSeenAt: 0,
+      edgeAlertActive: false,
+      edgeAlertReason: '',
+      rangeTest: {
+        up: false,
+        down: false,
+        wide: false,
+        holdCounts: { up: 0, down: 0, wide: 0 },
+        shoulderYSamples: [],
+        shoulderWSamples: [],
+        headTopYSamples: [],
+        handTopY: null,
+        handBottomY: null,
+        postureOk: false,
+        returnTaskIdx: 0
+      },
+      rangeTestResult: {
+        passed: false,
+        shoulderY: '',
+        handTopY: '',
+        handBottomY: ''
+      },
       taskShownAt: 0,
       promptToRecMs: 0,
       clipDurationMs: 0,
@@ -871,6 +1034,420 @@
 
     // Geometry, non-manual features, PUT metrics, buildFrameFromResults, buildIdenticalSheetRow & drawing helpers live in shared_frame.js
 
+    // =========================================================================
+    // 4b. BODY ALIGNMENT GUIDE, RANGE TEST & EDGE / MISSING HAND ALERTS
+    // =========================================================================
+    const EDGE_SAFE_MARGIN = 0.05;
+    const RANGE_HOLD_FRAMES = 6;
+    const HAND_MISSING_ALERT_MS = 500;
+
+    function medianNum(arr) {
+      if (!arr || !arr.length) return null;
+      const sorted = arr.filter(v => typeof v === 'number' && !isNaN(v)).sort((a, b) => a - b);
+      if (!sorted.length) return null;
+      return sorted[Math.floor(sorted.length / 2)];
+    }
+
+    function checkHandEdge(hand, margin = EDGE_SAFE_MARGIN) {
+      if (!hand || hand.occluded || !Array.isArray(hand.landmarks) || !hand.landmarks.length) {
+        return { present: false, touchesEdge: false, minX: 1, maxX: 0, minY: 1, maxY: 0, centerX: 0.5, centerY: 0.5 };
+      }
+      let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity, sumX = 0, sumY = 0;
+      const pts = hand.landmarks;
+      for (let i = 0; i < pts.length; i++) {
+        const p = pts[i];
+        const x = Number(p.x), y = Number(p.y);
+        if (x < minX) minX = x;
+        if (x > maxX) maxX = x;
+        if (y < minY) minY = y;
+        if (y > maxY) maxY = y;
+        sumX += x;
+        sumY += y;
+      }
+      const touchesEdge = (minX < margin || maxX > (1 - margin) || minY < margin || maxY > (1 - margin));
+      return {
+        present: true,
+        touchesEdge,
+        minX, maxX, minY, maxY,
+        centerX: sumX / pts.length,
+        centerY: sumY / pts.length
+      };
+    }
+
+    function estimateHeadTopY(frame) {
+      if (frame?.faceLandmarks && frame.faceLandmarks.length > 10) {
+        let minY = Infinity;
+        for (let i = 0; i < frame.faceLandmarks.length; i++) {
+          const y = frame.faceLandmarks[i]?.[1];
+          if (typeof y === 'number' && y < minY) minY = y;
+        }
+        if (minY < Infinity) return Math.max(0, minY - 0.035);
+      }
+      if (frame?.pose?.nose && frame?.pose?.shWidth) {
+        return Math.max(0, frame.pose.nose.y - frame.pose.shWidth * 0.34);
+      }
+      return null;
+    }
+
+    function evaluatePostureAlignment(frame) {
+      const shY = frame?.pose?.shMid?.y;
+      const shW = frame?.pose?.shWidth;
+      const headTopY = estimateHeadTopY(frame);
+      if (!frame?.pose || typeof shY !== 'number' || isNaN(shY)) {
+        return {
+          ok: false,
+          status: 'waiting',
+          shY: null,
+          headTopY,
+          msg: '⏳ 請面對鏡頭坐好，讓頭到腰都落在人形框內...'
+        };
+      }
+      const headTooHigh = (headTopY !== null && headTopY < 0.07) || shY < 0.30;
+      const tooClose = (typeof shW === 'number' && shW > 0.48);
+      const shTooLow = shY > 0.48;
+      if (headTooHigh || tooClose || shTooLow) {
+        const reasons = [];
+        if (headTooHigh) reasons.push('頭頂留白不足（建議頭在上 15%）');
+        if (tooClose) reasons.push('距離鏡頭偏近');
+        if (shTooLow) reasons.push(`肩膀偏低（目前 ${Math.round(shY * 100)}%，建議 35–45%）`);
+        return {
+          ok: false,
+          status: 'warn',
+          shY,
+          headTopY,
+          msg: `⚠️ 請往後坐／鏡頭往上調（${reasons.join('、')}）`
+        };
+      }
+      return {
+        ok: true,
+        status: 'ok',
+        shY,
+        headTopY,
+        msg: `✅ 位置良好（肩膀約 ${Math.round(shY * 100)}%，頭到腰都在框內）！請依序完成下方 3 個動作`
+      };
+    }
+
+    function setHandOutAlert(active, reason = '') {
+      app.edgeAlertActive = Boolean(active);
+      app.edgeAlertReason = active ? (reason || '⚠️ 手超出鏡頭') : '';
+      const stageBox = document.getElementById('stageBox');
+      const alertEl = document.getElementById('handOutAlert');
+      if (stageBox) stageBox.classList.toggle('edge-alert', app.edgeAlertActive);
+      if (alertEl) {
+        alertEl.classList.toggle('hidden', !app.edgeAlertActive);
+        if (app.edgeAlertActive) alertEl.textContent = app.edgeAlertReason;
+      }
+    }
+
+    function drawBodyGuideOverlay(ctx, W, H, opts = {}) {
+      const mode = opts.mode || 'calibrate'; // calibrate | idle | recording
+      const postureOk = Boolean(opts.postureOk);
+      const edgeAlert = Boolean(opts.edgeAlert);
+      ctx.save();
+
+      // 5% edge safety frame during calibration or active edge alert
+      if (mode === 'calibrate' || edgeAlert) {
+        const mx = W * EDGE_SAFE_MARGIN;
+        const my = H * EDGE_SAFE_MARGIN;
+        ctx.strokeStyle = edgeAlert ? 'rgba(239, 68, 68, 0.92)' : 'rgba(248, 250, 252, 0.25)';
+        ctx.lineWidth = edgeAlert ? 3 : 1.2;
+        ctx.setLineDash(edgeAlert ? [10, 6] : [6, 6]);
+        ctx.strokeRect(mx, my, W - mx * 2, H - my * 2);
+      }
+
+      // Human silhouette guide: head top at 15%, shoulders 35-45%, waist near bottom (90-96%)
+      const alpha = mode === 'calibrate' ? 0.72 : (mode === 'recording' ? 0.22 : 0.42);
+      const strokeCol = edgeAlert
+        ? `rgba(239, 68, 68, ${Math.max(0.55, alpha)})`
+        : (mode === 'calibrate' && postureOk
+            ? `rgba(59, 224, 194, ${alpha})`
+            : `rgba(125, 211, 252, ${alpha})`);
+
+      ctx.strokeStyle = strokeCol;
+      ctx.lineWidth = mode === 'calibrate' ? 2.6 : 1.8;
+      ctx.setLineDash([8, 6]);
+
+      // Head oval: top at 0.15*H, bottom at 0.31*H
+      const headCx = W * 0.5;
+      const headCy = H * 0.23;
+      const headRx = W * 0.068;
+      const headRy = H * 0.08;
+      ctx.beginPath();
+      ctx.ellipse(headCx, headCy, headRx, headRy, 0, 0, Math.PI * 2);
+      ctx.stroke();
+
+      // Neck -> Shoulders (35-45%) -> Torso -> Waist at bottom (94%)
+      ctx.beginPath();
+      ctx.moveTo(W * 0.465, H * 0.31);
+      ctx.lineTo(W * 0.46, H * 0.355);
+      ctx.quadraticCurveTo(W * 0.36, H * 0.365, W * 0.33, H * 0.43);
+      ctx.lineTo(W * 0.37, H * 0.94);
+      ctx.lineTo(W * 0.63, H * 0.94);
+      ctx.lineTo(W * 0.67, H * 0.43);
+      ctx.quadraticCurveTo(W * 0.64, H * 0.365, W * 0.54, H * 0.355);
+      ctx.lineTo(W * 0.535, H * 0.31);
+      ctx.stroke();
+
+      // Horizontal reference lines & labels (head 15%, shoulders 35-45%, waist bottom)
+      if (mode !== 'recording') {
+        ctx.setLineDash([4, 5]);
+        ctx.lineWidth = 1.1;
+        ctx.strokeStyle = `rgba(255, 255, 255, ${mode === 'calibrate' ? 0.38 : 0.22})`;
+
+        // Head top 15%
+        ctx.beginPath(); ctx.moveTo(W * 0.34, H * 0.15); ctx.lineTo(W * 0.66, H * 0.15); ctx.stroke();
+        // Shoulder band 35% - 45%
+        ctx.fillStyle = `rgba(59, 224, 194, ${mode === 'calibrate' ? 0.10 : 0.05})`;
+        ctx.fillRect(W * 0.26, H * 0.35, W * 0.48, H * 0.10);
+        ctx.beginPath();
+        ctx.moveTo(W * 0.26, H * 0.35); ctx.lineTo(W * 0.74, H * 0.35);
+        ctx.moveTo(W * 0.26, H * 0.45); ctx.lineTo(W * 0.74, H * 0.45);
+        ctx.stroke();
+        // Waist line near bottom (92%)
+        ctx.beginPath(); ctx.moveTo(W * 0.32, H * 0.92); ctx.lineTo(W * 0.68, H * 0.92); ctx.stroke();
+
+        if (mode === 'calibrate') {
+          ctx.setLineDash([]);
+          ctx.font = '700 12px -apple-system, BlinkMacSystemFont, "Noto Sans TC", sans-serif';
+          ctx.fillStyle = 'rgba(248, 250, 252, 0.85)';
+          ctx.fillText('頭頂 15%', W * 0.675, H * 0.155);
+          ctx.fillText('肩膀 35–45%', W * 0.75, H * 0.405);
+          ctx.fillText('腰部', W * 0.695, H * 0.925);
+        }
+      }
+
+      // Bright red border when hand exceeds camera edge or disappears > 0.5s
+      if (edgeAlert) {
+        ctx.setLineDash([]);
+        ctx.strokeStyle = '#ef4444';
+        ctx.lineWidth = 10;
+        ctx.strokeRect(5, 5, W - 10, H - 10);
+      }
+
+      ctx.restore();
+    }
+
+    function updateRangeTestUI() {
+      const rt = app.rangeTest;
+      const specs = [
+        { key: 'up', cardId: 'rtCardUp', stId: 'rtStatusUp' },
+        { key: 'down', cardId: 'rtCardDown', stId: 'rtStatusDown' },
+        { key: 'wide', cardId: 'rtCardWide', stId: 'rtStatusWide' }
+      ];
+      for (const s of specs) {
+        const card = document.getElementById(s.cardId);
+        const stEl = document.getElementById(s.stId);
+        const passed = Boolean(rt[s.key]);
+        const cnt = rt.holdCounts[s.key] || 0;
+        if (card) {
+          card.classList.toggle('passed', passed);
+          card.classList.toggle('holding', !passed && cnt > 0);
+        }
+        if (stEl) {
+          if (passed) stEl.textContent = '✅ 已通過（雙手完整在框內）';
+          else if (cnt > 0) stEl.textContent = `🟡 保持一下 (${Math.min(100, Math.round((cnt / RANGE_HOLD_FRAMES) * 100))}%)`;
+          else stEl.textContent = '⏳ 待測試（雙手勿碰邊緣）';
+        }
+      }
+
+      const shMed = medianNum(rt.shoulderYSamples);
+      const readout = document.getElementById('rangeMetricsReadout');
+      if (readout) {
+        const shStr = shMed !== null ? `${Math.round(shMed * 100)}% (y=${r3(shMed)})` : '偵測中';
+        const topStr = rt.handTopY !== null ? `最高 y=${r3(rt.handTopY)}` : '最高 —';
+        const botStr = rt.handBottomY !== null ? `最低 y=${r3(rt.handBottomY)}` : '最低 —';
+        readout.textContent = `肩膀位置：${shStr} · 手範圍：${topStr} ／ ${botStr}`;
+      }
+
+      const allPassed = Boolean(rt.up && rt.down && rt.wide);
+      const startBtn = document.getElementById('btnStartAfterRange');
+      if (startBtn) {
+        startBtn.disabled = !allPassed;
+        startBtn.classList.toggle('btn-sage', allPassed);
+        startBtn.classList.toggle('btn-primary', !allPassed);
+        const targetLabel = rt.returnTaskIdx > 0 ? `繼續第 ${rt.returnTaskIdx + 1} 題` : '開始錄製（進入第 1 題）';
+        startBtn.textContent = allPassed
+          ? `✅ 範圍測試通過！${targetLabel}`
+          : '🎬 開始錄製（請先完成以上 3 個動作）';
+      }
+
+      if (allPassed) {
+        app.rangeTestResult = {
+          passed: true,
+          shoulderY: shMed !== null ? r3(shMed) : '',
+          handTopY: rt.handTopY !== null ? r3(rt.handTopY) : '',
+          handBottomY: rt.handBottomY !== null ? r3(rt.handBottomY) : ''
+        };
+      }
+    }
+
+    function resetRangeTest() {
+      const prevReturnIdx = app.rangeTest?.returnTaskIdx || 0;
+      app.rangeTest = {
+        up: false,
+        down: false,
+        wide: false,
+        holdCounts: { up: 0, down: 0, wide: 0 },
+        shoulderYSamples: [],
+        shoulderWSamples: [],
+        headTopYSamples: [],
+        handTopY: null,
+        handBottomY: null,
+        postureOk: false,
+        returnTaskIdx: prevReturnIdx
+      };
+      setHandOutAlert(false, '');
+      const hint = document.getElementById('rangePostureHint');
+      if (hint) {
+        hint.className = 'posture-banner';
+        hint.textContent = '⏳ 正在偵測您的坐姿與位置，請坐遠一點讓頭到腰都在框內...';
+      }
+      updateRangeTestUI();
+    }
+
+    function enterRangeTest(isRedo = false) {
+      if (app.phase === 'recording') stopCurrentRecording();
+      app.phase = 'calibrate';
+      const returnIdx = isRedo ? app.taskIdx : 0;
+      resetRangeTest();
+      app.rangeTest.returnTaskIdx = returnIdx;
+
+      document.getElementById('taskCounterPill').textContent = '錄製前範圍測試';
+      document.getElementById('btnRedoRangeTest')?.classList.add('hidden');
+      document.getElementById('rangeTestHeaderBox')?.classList.remove('hidden');
+      document.getElementById('taskPromptBox')?.classList.add('hidden');
+      document.getElementById('controlsRangeTest')?.classList.remove('hidden');
+      document.getElementById('controlsRecord')?.classList.add('hidden');
+      document.getElementById('controlsReview')?.classList.add('hidden');
+      document.getElementById('stageGuideTip')?.classList.remove('hidden');
+
+      const rv = document.getElementById('replayVideo');
+      if (rv) { rv.pause(); rv.classList.add('hidden'); rv.removeAttribute('src'); }
+      document.getElementById('liveCanvas')?.classList.remove('hidden');
+      document.getElementById('stageDot').className = 'dot ready';
+      document.getElementById('stageBadgeText').textContent = '範圍測試中 · 請對齊人形框並做 3 個動作';
+      document.getElementById('stageTimer').textContent = '範圍測試';
+      setMsg('請先完成 3 個手部範圍測試動作（雙手都入鏡且不碰邊緣），即可啟用「開始錄製」。');
+      updateRangeTestUI();
+    }
+
+    function finishRangeTestAndStart() {
+      const rt = app.rangeTest;
+      if (!(rt.up && rt.down && rt.wide)) return;
+      const shMed = medianNum(rt.shoulderYSamples);
+      app.rangeTestResult = {
+        passed: true,
+        shoulderY: shMed !== null ? r3(shMed) : '',
+        handTopY: rt.handTopY !== null ? r3(rt.handTopY) : '',
+        handBottomY: rt.handBottomY !== null ? r3(rt.handBottomY) : ''
+      };
+      setHandOutAlert(false, '');
+      document.getElementById('rangeTestHeaderBox')?.classList.add('hidden');
+      document.getElementById('controlsRangeTest')?.classList.add('hidden');
+      document.getElementById('taskPromptBox')?.classList.remove('hidden');
+      document.getElementById('btnRedoRangeTest')?.classList.remove('hidden');
+      loadTaskUI(rt.returnTaskIdx || 0, false);
+    }
+
+    function processRangeTestFrame(frame) {
+      if (app.phase !== 'calibrate' || !frame) return;
+      const rt = app.rangeTest;
+
+      const posture = evaluatePostureAlignment(frame);
+      rt.postureOk = posture.ok;
+      const hintEl = document.getElementById('rangePostureHint');
+      if (hintEl) {
+        hintEl.className = posture.status === 'ok'
+          ? 'posture-banner ok'
+          : (posture.status === 'warn' ? 'posture-banner warn' : 'posture-banner');
+        hintEl.textContent = posture.msg;
+      }
+
+      if (typeof posture.shY === 'number') {
+        rt.shoulderYSamples.push(posture.shY);
+        if (rt.shoulderYSamples.length > 90) rt.shoulderYSamples.shift();
+      }
+      if (typeof frame.pose?.shWidth === 'number') {
+        rt.shoulderWSamples.push(frame.pose.shWidth);
+        if (rt.shoulderWSamples.length > 90) rt.shoulderWSamples.shift();
+      }
+      if (typeof posture.headTopY === 'number') {
+        rt.headTopYSamples.push(posture.headTopY);
+        if (rt.headTopYSamples.length > 90) rt.headTopYSamples.shift();
+      }
+
+      const dhInfo = checkHandEdge(frame.dominant, EDGE_SAFE_MARGIN);
+      const ndhInfo = checkHandEdge(frame.nonDominant, EDGE_SAFE_MARGIN);
+      const anyEdge = (dhInfo.present && dhInfo.touchesEdge) || (ndhInfo.present && ndhInfo.touchesEdge);
+
+      if (anyEdge) {
+        setHandOutAlert(true, '⚠️ 手超出鏡頭（請往後坐，讓雙手不要碰到邊緣）');
+        rt.holdCounts.up = 0;
+        rt.holdCounts.down = 0;
+        rt.holdCounts.wide = 0;
+        updateRangeTestUI();
+        return;
+      }
+      setHandOutAlert(false, '');
+
+      if (dhInfo.present && ndhInfo.present) {
+        const curTop = Math.min(dhInfo.minY, ndhInfo.minY);
+        const curBot = Math.max(dhInfo.maxY, ndhInfo.maxY);
+        rt.handTopY = rt.handTopY === null ? curTop : Math.min(rt.handTopY, curTop);
+        rt.handBottomY = rt.handBottomY === null ? curBot : Math.max(rt.handBottomY, curBot);
+
+        const shY = typeof posture.shY === 'number' ? posture.shY : 0.40;
+        const shW = typeof frame.pose?.shWidth === 'number' ? frame.pose.shWidth : 0.28;
+        const noseY = typeof frame.pose?.nose?.y === 'number' ? frame.pose.nose.y : 0.26;
+
+        const upThresh = Math.min(shY - 0.10, noseY + 0.04);
+        const downThresh = shY + Math.max(0.16, shW * 0.62);
+        const wideThresh = Math.max(0.42, shW * 1.60);
+
+        const isUp = dhInfo.centerY < upThresh && ndhInfo.centerY < upThresh;
+        const isDown = dhInfo.centerY > downThresh && ndhInfo.centerY > downThresh;
+        const isWide = Math.abs(dhInfo.centerX - ndhInfo.centerX) >= wideThresh;
+
+        const checkPose = (key, matched) => {
+          if (rt[key]) return;
+          if (matched) {
+            rt.holdCounts[key] = (rt.holdCounts[key] || 0) + 1;
+            if (rt.holdCounts[key] >= RANGE_HOLD_FRAMES) rt[key] = true;
+          } else {
+            rt.holdCounts[key] = 0;
+          }
+        };
+        checkPose('up', isUp);
+        checkPose('down', isDown);
+        checkPose('wide', isWide);
+      } else {
+        rt.holdCounts.up = 0;
+        rt.holdCounts.down = 0;
+        rt.holdCounts.wide = 0;
+      }
+
+      updateRangeTestUI();
+    }
+
+    function evaluateRecordingHandAlert(frame, now) {
+      if (app.phase !== 'recording') return;
+      const dhInfo = checkHandEdge(frame?.dominant, EDGE_SAFE_MARGIN);
+      const ndhInfo = checkHandEdge(frame?.nonDominant, EDGE_SAFE_MARGIN);
+      if (dhInfo.present) app.recLastDhSeenAt = now;
+
+      const edgeTouch = (dhInfo.present && dhInfo.touchesEdge) || (ndhInfo.present && ndhInfo.touchesEdge);
+      const missingMs = now - (app.recLastDhSeenAt || app.recStartTime || now);
+      const missingTooLong = missingMs > HAND_MISSING_ALERT_MS;
+
+      if (edgeTouch) {
+        setHandOutAlert(true, '⚠️ 手超出鏡頭（手碰到畫面邊緣）');
+      } else if (missingTooLong) {
+        setHandOutAlert(true, '⚠️ 手超出鏡頭（手消失超過 0.5 秒）');
+      } else {
+        setHandOutAlert(false, '');
+      }
+    }
+
     function runCameraLoop() {
       app.tick++;
       const vid = document.getElementById('liveCamVideo');
@@ -890,25 +1467,42 @@
         } else {
           ctx.save(); ctx.scale(-1, 1); ctx.drawImage(vid, -cv.width, 0, cv.width, cv.height); ctx.restore();
         }
+        let liveFrame = null;
         if (window.realMediaPipe?.ready && window.realMediaPipe.detector) {
           const ts = performance.now();
           const hRes = window.realMediaPipe.detector.detectForVideo(vid, ts);
           const fRes = window.realMediaPipe.faceDetector ? window.realMediaPipe.faceDetector.detectForVideo(vid, ts) : null;
           const pRes = window.realMediaPipe.poseDetector ? window.realMediaPipe.poseDetector.detectForVideo(vid, ts) : null;
-          const frame = buildFrameFromResults(hRes, fRes, pRes, ts, {
+          liveFrame = buildFrameFromResults(hRes, fRes, pRes, ts, {
             frameIndex: app.tick,
             phase: 'live',
             handedness: app.handedness,
             mirroredSource: false,
             prevNdhState: app
           });
-          drawSkeletonReplayFrame(ctx, cv.width, cv.height, frame, {
+          drawSkeletonReplayFrame(ctx, cv.width, cv.height, liveFrame, {
             darkBg: false,
             flipX: false,
             drawBodyAndFace: app.privacyBlackBg
           });
-          app.lastLiveFrame = frame;
+          app.lastLiveFrame = liveFrame;
+          if (app.phase === 'calibrate') {
+            processRangeTestFrame(liveFrame);
+          } else if (app.phase === 'recording') {
+            evaluateRecordingHandAlert(liveFrame, ts);
+          }
+        } else if (app.phase === 'calibrate') {
+          const hintEl = document.getElementById('rangePostureHint');
+          if (hintEl) {
+            hintEl.className = 'posture-banner';
+            hintEl.textContent = '⏳ 正在載入手部追蹤模型，載入完成後即可進行範圍測試...';
+          }
         }
+        drawBodyGuideOverlay(ctx, cv.width, cv.height, {
+          mode: app.phase === 'calibrate' ? 'calibrate' : (app.phase === 'recording' ? 'recording' : 'idle'),
+          postureOk: app.rangeTest?.postureOk,
+          edgeAlert: app.edgeAlertActive
+        });
       }
       app.loopId = requestAnimationFrame(runCameraLoop);
     }
@@ -1011,7 +1605,7 @@
         document.getElementById('view-record').classList.remove('hidden');
         const modeTag = app.skeletonOnly ? '只錄骨架' : '同時錄真人影片';
         document.getElementById('signerInfoBadge').textContent = `您的編號：${app.signerId} · ${app.handedness === 'right' ? '右撇子' : '左撇子'} · ${modeTag}`;
-        loadTaskUI(0, false);
+        enterRangeTest(false);
         runCameraLoop();
       } catch (err) {
         alert('無法開啟攝影機，請允許瀏覽器使用相機權限後再試一次：' + err.message);
@@ -1024,6 +1618,7 @@
       app.phase = 'idle';
       app.frames = [];
       app.videoBlob = null;
+      setHandOutAlert(false, '');
       if (!isRetake) {
         app.retakeCount = 0;
         app.taskShownAt = performance.now();
@@ -1033,6 +1628,14 @@
 
       const task = app.tasks[idx];
       const total = app.tasks.length;
+      document.getElementById('rangeTestHeaderBox')?.classList.add('hidden');
+      document.getElementById('controlsRangeTest')?.classList.add('hidden');
+      document.getElementById('taskPromptBox')?.classList.remove('hidden');
+      document.getElementById('btnRedoRangeTest')?.classList.remove('hidden');
+      document.getElementById('stageGuideTip')?.classList.remove('hidden');
+      document.getElementById('reviewQualityBox')?.classList.add('hidden');
+      document.getElementById('btnRetake')?.classList.remove('btn-retake-suggest');
+
       document.getElementById('taskCounterPill').textContent = `第 ${idx + 1} 題 ／ 共 ${total} 題`;
       document.getElementById('progressFill').style.width = `${Math.round((app.completed.size / total) * 100)}%`;
       document.getElementById('stepDots').innerHTML = app.tasks.map((t, i) => {
@@ -1116,6 +1719,9 @@
       app.clipDurationMs = 0;
       app.recTickStats = { total: 0, dh: 0, ndh: 0, face: 0, pose: 0, shWidths: [], lumaSamples: [] };
       app.recStartTime = performance.now();
+      app.recLastDhSeenAt = app.recStartTime;
+      setHandOutAlert(false, '');
+      document.getElementById('stageGuideTip')?.classList.add('hidden');
 
       const btn = document.getElementById('btnRecAction');
       btn.disabled = false;
@@ -1156,7 +1762,8 @@
       let tickNo = 0;
       app.recTimer = setInterval(() => {
         tickNo++;
-        const elapsed = performance.now() - app.recStartTime;
+        const now = performance.now();
+        const elapsed = now - app.recStartTime;
         const lf = app.lastLiveFrame;
         app.recTickStats.total++;
         if (lf?.dominant) app.recTickStats.dh++;
@@ -1166,6 +1773,7 @@
           app.recTickStats.pose++;
           if (lf.pose.shWidth) app.recTickStats.shWidths.push(lf.pose.shWidth);
         }
+        evaluateRecordingHandAlert(lf, now);
         if (tickNo % 10 === 1 && vid && vid.readyState >= 2) {
           const luma = sampleFrameBrightness(vid);
           if (luma > 0) app.recTickStats.lumaSamples.push(luma);
@@ -1183,6 +1791,7 @@
     function stopCurrentRecording() {
       if (app.phase !== 'recording') return;
       clearInterval(app.recTimer);
+      setHandOutAlert(false, '');
       app.clipDurationMs = Math.max(1, Math.round(performance.now() - app.recStartTime));
       app.actualFps = app.frames.length > 0 ? r3(app.frames.length / (app.clipDurationMs / 1000)) : 0;
       document.getElementById('btnRecAction').disabled = true;
@@ -1198,6 +1807,9 @@
       app.phase = 'review';
       app.replayFrameIdx = 0;
       app.replayLastTick = 0;
+      setHandOutAlert(false, '');
+      document.getElementById('stageGuideTip')?.classList.add('hidden');
+
       const rv = document.getElementById('replayVideo');
       const cv = document.getElementById('liveCanvas');
       const revNotice = document.getElementById('reviewNoticeText');
@@ -1213,14 +1825,37 @@
         cv.classList.remove('hidden');
         if (revNotice) revNotice.textContent = '👀 上方正在重播您剛剛錄製的骨架動作（只錄骨架模式，不存真人影像），確認無誤後即可送出：';
       }
+
+      // Compute & display dominant-hand capture rate (suggest retake if < 80%, non-mandatory)
+      const st = app.recTickStats || { total: 0, dh: 0 };
+      const dhPct = st.total > 0
+        ? Math.round((st.dh / st.total) * 100)
+        : Math.round((app.frames.filter(f => f?.dominant).length / Math.max(1, app.frames.length)) * 100);
+      const lowDh = dhPct < 80;
+      const qBox = document.getElementById('reviewQualityBox');
+      const retakeBtn = document.getElementById('btnRetake');
+      if (qBox) {
+        qBox.classList.remove('hidden');
+        qBox.className = lowDh ? 'quality-banner warn' : 'quality-banner ok';
+        qBox.textContent = lowDh
+          ? `⚠️ 本題主手抓取率：${dhPct}%（低於 80%），建議重錄一次並確認雙手保持在框內（不強制，仍可勾選同意直接送出）。`
+          : `✅ 本題主手抓取率：${dhPct}%（良好，確認重播無誤後即可送出）`;
+      }
+      if (retakeBtn) retakeBtn.classList.toggle('btn-retake-suggest', lowDh);
+
       document.getElementById('stageDot').className = 'dot ready';
       const fpsLabel = app.actualFps ? ` · ${app.actualFps} fps` : '';
-      document.getElementById('stageBadgeText').textContent = `重播確認中（已擷取 ${app.frames.length} 影格${fpsLabel}）`;
+      document.getElementById('stageBadgeText').textContent = `重播確認中（已擷取 ${app.frames.length} 影格${fpsLabel} · 主手 ${dhPct}%）`;
       document.getElementById('controlsRecord').classList.add('hidden');
       document.getElementById('controlsReview').classList.remove('hidden');
       document.getElementById('chkClipConsent').checked = false;
       updateSubmitBtnState();
-      setMsg(app.frames.length < 5 ? '⚠️ 偵測到的手部畫面較少，建議重錄一次並確認雙手有完整入鏡。' : '請看重播確認；若滿意請勾選下方「同意」後送出！', app.frames.length < 5);
+      setMsg(
+        app.frames.length < 5
+          ? '⚠️ 偵測到的手部畫面較少，建議重錄一次並確認雙手有完整入鏡。'
+          : (lowDh ? `⚠️ 本題主手抓取率 ${dhPct}% 偏低，建議點「🔄 不滿意，重錄這一題」（不強制，確認無誤亦可直接勾選同意送出）。` : '請看重播確認；若滿意請勾選下方「同意」後送出！'),
+        app.frames.length < 5 || lowDh
+      );
     }
 
     function updateSubmitBtnState() {
@@ -1433,6 +2068,13 @@
       const sampleId = `rec_${app.signerId}_${task.sentenceId}_T1_${Date.now()}`;
       const row = buildIdenticalSheetRow(task, sampleId, app.frames, taskOrder);
 
+      // Attach range-test fields directly in record.html (without modifying shared_frame.js)
+      const rtRes = app.rangeTestResult || {};
+      row.range_test_passed = rtRes.passed ? '是' : '否';
+      row.range_shoulder_y = (typeof rtRes.shoulderY === 'number' && !isNaN(rtRes.shoulderY)) ? r3(rtRes.shoulderY) : '';
+      row.range_hand_top_y = (typeof rtRes.handTopY === 'number' && !isNaN(rtRes.handTopY)) ? r3(rtRes.handTopY) : '';
+      row.range_hand_bottom_y = (typeof rtRes.handBottomY === 'number' && !isNaN(rtRes.handBottomY)) ? r3(rtRes.handBottomY) : '';
+
       // 4 & 3e: Raw video filename adds _raw (when recording raw video)
       const prevCnt = Number(app.submitCounts[task.sentenceId] || 0);
       const curCnt = prevCnt + 1;
@@ -1454,6 +2096,12 @@
         video_mode: row.video_mode,
         privacy_mode: row.privacy_mode,
         consent_scope: row.consent_scope,
+        range_test: {
+          passed: row.range_test_passed,
+          shoulder_y: row.range_shoulder_y,
+          hand_top_y: row.range_hand_top_y,
+          hand_bottom_y: row.range_hand_bottom_y
+        },
         fps: row.actual_fps,
         video_width: row.video_width,
         video_height: row.video_height,
@@ -1540,6 +2188,7 @@
         samples = stored.map(x => x.data);
       }
       const signerComment = (document.getElementById('doneSignerComment')?.value || '').trim();
+      const rtRes = app.rangeTestResult || {};
       const blob = new Blob([JSON.stringify({
         signer_id: app.signerId,
         handedness: app.handedness,
@@ -1547,6 +2196,12 @@
         mediapipe_version: MEDIAPIPE_VERSION,
         consent_scope: app.consentScope,
         signer_bg: app.signerBg,
+        range_test: {
+          range_test_passed: rtRes.passed ? '是' : '否',
+          range_shoulder_y: rtRes.shoulderY ?? '',
+          range_hand_top_y: rtRes.handTopY ?? '',
+          range_hand_bottom_y: rtRes.handBottomY ?? ''
+        },
         signer_comment: signerComment,
         samples
       }, null, 2)], { type: 'application/json' });
