@@ -157,24 +157,46 @@
       <div id="endpointStatusMsg" class="muted"></div>
     </div>
 
-    <!-- 1. 受試者編號 & 協助資訊 -->
+    <!-- 1. 題目清單、批次與受試者預設設定 -->
     <section class="card space-y">
-      <h2>1. 受試者編號與協助資訊</h2>
+      <h2>1. 題目清單、批次與受試者預設設定</h2>
       <div class="grid-2">
         <div>
-          <label class="field-label">受試者匿名編號（不可填中文真實姓名）</label>
-          <div class="row" style="flex-wrap:nowrap;">
-            <input id="signerIdInput" type="text" placeholder="例如：P07 或 TEST01" oninput="refreshAllClipBadges()" />
-            <button id="btnGetNewSignerId" class="btn btn-sage" style="white-space:nowrap;" onclick="requestNewSignerId()">✨ 取得新編號</button>
-          </div>
-          <div id="signerIdHint" class="muted" style="margin-top:4px;">可按「取得新編號」（呼叫 next_signer_id 不撞號），或直接輸入已有編號（例如 TEST01）。</div>
+          <label class="field-label">題目清單切換（§10 / §11）</label>
+          <select id="taskSetSelect" onchange="onTaskSetChange()">
+            <option value="group2_r1">第二組_第1輪（29 題）</option>
+            <option value="group1_table">第一組_桌上（S01–S09，依物體名稱對應）</option>
+          </select>
+          <div id="taskSetHint" class="muted" style="margin-top:4px;">切換為「第一組_桌上」時，會依物體名稱對應 SENTENCE_MAP（不依資料夾 S 編號），並自動填批次 <code>第一組_桌上_手機影片</code>。</div>
         </div>
         <div>
-          <label class="field-label">慣用手（主手）</label>
-          <select id="handednessSelect">
-            <option value="right">右手（右撇子）</option>
-            <option value="left">左手（左撇子）</option>
-          </select>
+          <label class="field-label">批次名稱（batch）</label>
+          <input id="batchInput" type="text" value="第二組_第1輪_手機補登" placeholder="例如：第一組_桌上_手機影片" />
+          <div class="muted" style="margin-top:4px;">每一筆送出資料皆會寫入此 <code>batch</code> 欄位，方便後續篩選。</div>
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <div>
+          <label class="field-label">預設受試者匿名編號（不可填中文真名；每支影片下方亦可各自修改）</label>
+          <div class="row" style="flex-wrap:nowrap;">
+            <input id="signerIdInput" type="text" placeholder="例如：P07、TEST01（第一組檔名 S06_T05.MOV 會自動填 G1-T05）" oninput="refreshAllClipBadges()" />
+            <button id="btnGetNewSignerId" class="btn btn-sage" style="white-space:nowrap;" onclick="requestNewSignerId()">✨ 取得新編號</button>
+          </div>
+          <div id="signerIdHint" class="muted" style="margin-top:4px;">檔名若含 <code>_T05</code> 會自動填入該檔的 <code>G1-T05</code>；無編號的檔案則套用此預設編號。</div>
+        </div>
+        <div class="grid-2">
+          <div>
+            <label class="field-label">預設同一人代號（person_key，可空白）</label>
+            <input id="defaultPersonKeyInput" type="text" placeholder="跨組同一人代號（可空白）" oninput="refreshAllClipBadges()" />
+          </div>
+          <div>
+            <label class="field-label">慣用手（主手）</label>
+            <select id="handednessSelect">
+              <option value="right">右手（右撇子）</option>
+              <option value="left">左手（左撇子）</option>
+            </select>
+          </div>
         </div>
       </div>
 
@@ -366,22 +388,27 @@
       </div>
     </section>
 
-    <!-- 5. 選擇影片檔 & 對應題目 & 長影片切段（第 3.6、3.7、5 節） -->
+    <!-- 5. 選擇影片檔／整個資料夾 & 對應題目 & 正側面配對 & 長影片切段（第 3.6、3.7、5、10、11 節 & 側面 §1） -->
     <section class="card space-y">
       <div class="between">
-        <h2 style="margin:0;">5. 選擇手機影片並對應題目（支援一次多選／長影片切段）</h2>
+        <h2 style="margin:0;">5. 選擇手機影片或整個資料夾（每檔獨立編號・正/側面配對・支援切段）</h2>
         <div class="row">
           <span id="clipCountPill" class="pill">目前 0 支影片</span>
+          <button id="btnPickFolder" class="btn btn-sage btn-sm" onclick="document.getElementById('folderFileInput').click()">📂 選擇整個資料夾</button>
+          <button id="btnExportIdMap" class="btn btn-sm" onclick="exportLocalSignerMapCsv()" title="僅存在本機 CSV，不上傳任何真實姓名">📋 匯出編號對照表（本機）</button>
           <button class="btn btn-sm" onclick="clearAllClips()">清空清單</button>
         </div>
       </div>
 
       <div id="dropZone" class="dropzone" onclick="document.getElementById('videoFileInput').click()">
         <div style="font-size:28px;">🎬</div>
-        <div style="font-weight:700;font-size:15px;">點這裡選擇手機影片檔，或將多支影片拖曳到此處</div>
-        <div class="muted">支援 MP4 / MOV / WebM（可一次選 29 支；若檔名含題號或「物體_空間」會自動對應題目）</div>
+        <div style="font-weight:700;font-size:15px;">點這裡選擇手機影片檔，或按右上「📂 選擇整個資料夾」（支援第一組子資料夾）</div>
+        <div class="muted">支援 MP4 / MOV / WebM，整支完整解析（不限 6 秒）。檔名 <code>S06_T05.MOV</code> 自動填 <code>G1-T05</code>；<code>_A/_B</code> 自動配成正面／側面 <code>pair_id</code>（不算重複題）。</div>
         <input id="videoFileInput" type="file" accept="video/*" multiple class="hidden" onchange="handleFilesSelected(this.files)" />
+        <input id="folderFileInput" type="file" webkitdirectory directory multiple class="hidden" onchange="handleFilesSelected(this.files)" />
       </div>
+
+      <div id="autoSwitchBanner" class="alert-box alert-ok hidden"></div>
 
       <div id="portraitNoticeBanner" class="alert-box alert-warn hidden">
         📱 偵測到 <b>直拍影片（portrait）</b>：系統將照常進行 30 FPS 逐格 MediaPipe 分析，並於試算表記錄 <code>orientation = portrait</code>。
@@ -390,10 +417,13 @@
       <div id="clipListContainer" class="space-y-sm"></div>
     </section>
 
-    <!-- 6. 開始分析（第 3.8、4 節） -->
+    <!-- 6. 開始分析（第 3.8、4、10 節：整支完整解析，絕不產生假骨架） -->
     <section class="card space-y">
       <div class="between">
-        <h2 style="margin:0;">6. 逐格 MediaPipe 分析（固定 30 FPS）</h2>
+        <div>
+          <h2 style="margin:0;">6. 逐格 MediaPipe 分析（固定 30 FPS・完整長度）</h2>
+          <div class="muted">整支影片完整分析（不截斷 6 秒）；偵測失敗時顯示錯誤且絕不產生假骨架、不存檔。</div>
+        </div>
         <div class="row">
           <button id="btnStartAnalyze" class="btn btn-primary btn-lg" onclick="startBatchAnalysis()" disabled>🔬 開始分析全部影片</button>
           <button id="btnCancelAnalyze" class="btn btn-sm hidden" onclick="cancelBatchAnalysis()">⏹ 停止分析</button>
@@ -436,7 +466,7 @@
       <div class="between">
         <div>
           <h2 style="margin:0;">8. 送出至研究試算表</h2>
-          <div class="muted">送出後將與 record.html 存成完全相同的 103 欄格式（<code>capture_mode = phone_upload</code>），並壓縮上傳完整骨架 <code>.json.gz</code>。</div>
+          <div class="muted">送出後將存成統一 110 欄格式（含 <code>batch</code>、<code>source_folder</code>、<code>camera_view</code>、<code>side_angle_deg</code>、<code>pair_id</code>、<code>sync_offset_ms</code>、<code>person_key</code>），並壓縮上傳完整骨架 <code>.json.gz</code>。</div>
         </div>
         <div class="row">
           <button id="btnDownloadBackup" class="btn" onclick="downloadAllAnalyzedBackup()" disabled>💾 下載本機骨架備份 JSON</button>
@@ -737,18 +767,94 @@
       });
     }
 
+    function getActiveTaskSetId() {
+      return document.getElementById('taskSetSelect')?.value || 'group2_r1';
+    }
+
+    function getActiveTasks() {
+      return getTasksForSet(getActiveTaskSetId());
+    }
+
+    function onTaskSetChange() {
+      const setId = getActiveTaskSetId();
+      const setMeta = TASK_SETS[setId] || TASK_SETS.group2_r1;
+      const batchInp = document.getElementById('batchInput');
+      if (batchInp) batchInp.value = setMeta.defaultBatch;
+
+      const activeTasks = getActiveTasks();
+      const activeIds = new Set(activeTasks.map(t => t.sentenceId));
+      for (const c of up.clips) {
+        if (!c.taskId || !activeIds.has(c.taskId)) {
+          c.taskId = matchTaskForSet(c.fileName, c.sourceFolder, setId);
+        }
+        if (!c.signerId) {
+          const autoS = extractSignerFromFilename(c.fileName, setId);
+          if (autoS) c.signerId = autoS;
+        }
+        if (c.status === 'done') { c.status = 'pending'; c.row = null; }
+      }
+      renderClipList();
+    }
+
+    function extractSourceFolder(file) {
+      const rel = String(file?.webkitRelativePath || '').replace(/\\/g, '/');
+      if (!rel || !rel.includes('/')) return '';
+      const parts = rel.split('/').filter(Boolean);
+      return parts.length >= 2 ? parts[parts.length - 2] : '';
+    }
+
+    function getEffectiveSignerId(clip) {
+      return String(clip?.signerId || '').trim() || String(document.getElementById('signerIdInput')?.value || '').trim();
+    }
+
+    function getEffectivePersonKey(clip) {
+      const own = String(clip?.personKey ?? '').trim();
+      if (own) return own;
+      return String(document.getElementById('defaultPersonKeyInput')?.value || '').trim();
+    }
+
     async function handleFilesSelected(fileList) {
       const files = Array.from(fileList || []).filter(f => f && (f.type.startsWith('video/') || /\.(mp4|mov|webm|m4v|mkv)$/i.test(f.name)));
       if (!files.length) return;
-      files.sort((a, b) => (a.lastModified - b.lastModified) || a.name.localeCompare(b.name, 'zh-Hant'));
+      files.sort((a, b) => {
+        const fa = extractSourceFolder(a), fb = extractSourceFolder(b);
+        return fa.localeCompare(fb, 'zh-Hant') || (a.lastModified - b.lastModified) || a.name.localeCompare(b.name, 'zh-Hant');
+      });
+
+      // 若選取第一組子資料夾（如 S06衣服放在桌子上），自動切換至「第一組_桌上」並自動填批次！
+      let activeSetId = getActiveTaskSetId();
+      const looksLikeGroup1Folder = files.some(f => {
+        const sf = extractSourceFolder(f);
+        return /^S0[1-9].*(蘋果|西瓜|衣服|杯子|筆|書|鳳梨|報紙|雨傘)/.test(sf);
+      });
+      if (looksLikeGroup1Folder && activeSetId !== 'group1_table') {
+        activeSetId = 'group1_table';
+        const sel = document.getElementById('taskSetSelect');
+        if (sel) sel.value = 'group1_table';
+        const batchInp = document.getElementById('batchInput');
+        if (batchInp) batchInp.value = TASK_SETS.group1_table.defaultBatch;
+        const banner = document.getElementById('autoSwitchBanner');
+        if (banner) {
+          banner.innerHTML = `📂 偵測到第一組子資料夾，已自動切換題目表為 <b>第一組_桌上（S01–S09）</b>，批次設為 <code>${TASK_SETS.group1_table.defaultBatch}</code>（嚴格依資料夾「物體名稱」對應 SENTENCE_MAP，不依資料夾 S 編號）。`;
+          banner.classList.remove('hidden');
+        }
+      }
+
+      const defaultPersonKey = (document.getElementById('defaultPersonKeyInput')?.value || '').trim();
 
       for (const file of files) {
         const meta = await probeVideoFileMetadata(file);
-        const matchedTaskId = matchTaskFromFilename(file.name, RECORDING_TASKS);
+        const sourceFolder = extractSourceFolder(file);
+        const matchedTaskId = matchTaskForSet(file.name, sourceFolder, activeSetId);
+        const autoSigner = extractSignerFromFilename(file.name, activeSetId);
+        const camInfo = extractCameraViewFromFilename(file.name);
+        const take = extractTakeFromFilename(file.name, activeSetId);
         up.clips.push({
           uid: 'clip_' + (_uidCounter++),
+          enabled: true,
           file,
           fileName: file.name,
+          sourceFolder,
           fileSize: file.size || 0,
           lastModified: file.lastModified || 0,
           objectUrl: meta.objectUrl,
@@ -757,7 +863,14 @@
           orientation: meta.orientation,
           origDurationMs: meta.origDurationMs,
           origFps: meta.origFps,
+          signerId: autoSigner,
+          personKey: defaultPersonKey,
           taskId: matchedTaskId,
+          take,
+          cameraView: camInfo.view, // 'front' | 'side'
+          cameraViewExplicit: camInfo.explicit,
+          sideAngleDeg: camInfo.view === 'side' ? 90 : '',
+          manualSyncOffsetMs: '',
           mirrorOverride: 'global', // global | no | yes
           segStartMs: '',
           segEndMs: '',
@@ -772,7 +885,10 @@
           uploaded: false
         });
       }
-      document.getElementById('videoFileInput').value = '';
+      const vf = document.getElementById('videoFileInput');
+      if (vf) vf.value = '';
+      const ff = document.getElementById('folderFileInput');
+      if (ff) ff.value = '';
       renderClipList();
     }
 
@@ -801,39 +917,168 @@
       renderClipList();
     }
 
-    function computeDuplicateIndices() {
-      const counts = {};
-      const out = {};
+    // 只有「同一人＋同一題＋同一視角」才標 _r2；同一人＋同一題＋front/side 配對成同一 pair_id（不算重複題！）
+    function computePairingAndDuplicates() {
+      const dupCounts = {};
+      const dupMap = {};
+      const pairGroups = {};
+
       for (const c of up.clips) {
-        if (!c.taskId) { out[c.uid] = 1; continue; }
-        counts[c.taskId] = (counts[c.taskId] || 0) + 1;
-        out[c.uid] = counts[c.taskId];
+        if (!c.enabled) { dupMap[c.uid] = 1; continue; }
+        const signer = getEffectiveSignerId(c) || '__NOSIGNER__';
+        const view = c.cameraView || 'front';
+        if (!c.taskId) {
+          dupMap[c.uid] = 1;
+          continue;
+        }
+        const dupKey = `${signer}||${c.taskId}||${view}`;
+        dupCounts[dupKey] = (dupCounts[dupKey] || 0) + 1;
+        dupMap[c.uid] = dupCounts[dupKey];
+
+        const take = c.take || 'T1';
+        const pKey = `${signer}||${c.taskId}||${take}`;
+        if (!pairGroups[pKey]) pairGroups[pKey] = { signer, taskId: c.taskId, take, fronts: [], sides: [] };
+        if (view === 'side') pairGroups[pKey].sides.push(c);
+        else pairGroups[pKey].fronts.push(c);
       }
-      return out;
+
+      const pairMap = {};
+      for (const grp of Object.values(pairGroups)) {
+        const pairCount = Math.min(grp.fronts.length, grp.sides.length);
+        for (let i = 0; i < pairCount; i++) {
+          const fClip = grp.fronts[i];
+          const sClip = grp.sides[i];
+          const suffix = i > 0 ? `_r${i + 1}` : '';
+          const pairId = `${grp.signer}_${grp.taskId}_${grp.take}${suffix}`;
+
+          let autoOffset = '';
+          if (fClip.clapMs !== '' && sClip.clapMs !== '' && !isNaN(Number(fClip.clapMs)) && !isNaN(Number(sClip.clapMs))) {
+            autoOffset = Math.round(Number(sClip.clapMs) - Number(fClip.clapMs));
+          }
+          const manualStr = (sClip.manualSyncOffsetMs !== '' && sClip.manualSyncOffsetMs !== undefined)
+            ? String(sClip.manualSyncOffsetMs).trim()
+            : ((fClip.manualSyncOffsetMs !== '' && fClip.manualSyncOffsetMs !== undefined) ? String(fClip.manualSyncOffsetMs).trim() : '');
+          const syncOffsetMs = manualStr !== '' && !isNaN(Number(manualStr)) ? Math.round(Number(manualStr)) : autoOffset;
+
+          pairMap[fClip.uid] = { pairId, syncOffsetMs, autoOffset, pairedWithUid: sClip.uid, warn: '' };
+          pairMap[sClip.uid] = { pairId, syncOffsetMs, autoOffset, pairedWithUid: fClip.uid, warn: '' };
+        }
+        for (let i = pairCount; i < grp.sides.length; i++) {
+          const sClip = grp.sides[i];
+          const manualStr = String(sClip.manualSyncOffsetMs ?? '').trim();
+          pairMap[sClip.uid] = {
+            pairId: '',
+            syncOffsetMs: manualStr !== '' && !isNaN(Number(manualStr)) ? Math.round(Number(manualStr)) : '',
+            autoOffset: '',
+            pairedWithUid: '',
+            warn: '⚠️ 找不到配對的正面影片 (A)'
+          };
+        }
+        for (let i = pairCount; i < grp.fronts.length; i++) {
+          const fClip = grp.fronts[i];
+          pairMap[fClip.uid] = {
+            pairId: '',
+            syncOffsetMs: '',
+            autoOffset: '',
+            pairedWithUid: '',
+            warn: fClip.cameraViewExplicit ? '⚠️ 檔名標 _A 但找不到配對的側面影片 (B)' : ''
+          };
+        }
+      }
+
+      return { dupMap, pairMap };
+    }
+
+    function computeDuplicateIndices() {
+      return computePairingAndDuplicates().dupMap;
+    }
+
+    function syncPairMetadataIntoAnalyzedRows() {
+      const { pairMap } = computePairingAndDuplicates();
+      for (const c of up.clips) {
+        if (!c.row) continue;
+        const p = pairMap[c.uid] || {};
+        c.row.pair_id = p.pairId || '';
+        c.row.sync_offset_ms = (p.syncOffsetMs !== '' && p.syncOffsetMs !== undefined) ? p.syncOffsetMs : '';
+        c.row.person_key = getEffectivePersonKey(c);
+        c.row.side_angle_deg = c.cameraView === 'side' ? (c.sideAngleDeg || 90) : '';
+      }
     }
 
     function buildPhoneVideoFileName(clip, task, dupIndex) {
-      const signerId = (document.getElementById('signerIdInput').value || 'TEST01').trim().replace(/[^\w\-]/g, '') || 'TEST01';
+      const signerId = (getEffectiveSignerId(clip) || 'TEST01').replace(/[^\w\-]/g, '') || 'TEST01';
       const extMatch = (clip.fileName || '').match(/\.([a-zA-Z0-9]+)$/);
       const ext = extMatch ? extMatch[1].toLowerCase() : 'mp4';
       const objName = (task?.objectZh || task?.label || '未指定').replace(/[\\/:*?"<>|\s]/g, '');
       const spaceName = (task?.spaceZh || '單詞').replace(/[\\/:*?"<>|\s]/g, '');
+      const take = clip.take || 'T1';
+      const viewLetter = clip.cameraView === 'side' ? 'B' : 'A';
       const suffix = dupIndex > 1 ? `_r${dupIndex}` : '';
-      return `${signerId}_${objName}_${spaceName}_T1_A${suffix}_phone.${ext}`;
+      return `${signerId}_${objName}_${spaceName}_${take}_${viewLetter}${suffix}_phone.${ext}`;
     }
 
     function refreshAllClipBadges() {
+      syncPairMetadataIntoAnalyzedRows();
       renderClipList();
+    }
+
+    function onClipEnabledChange(uid, checked) {
+      const c = up.clips.find(x => x.uid === uid);
+      if (c) c.enabled = Boolean(checked);
+      renderClipList();
+    }
+
+    function onClipSignerChange(uid, val) {
+      const c = up.clips.find(x => x.uid === uid);
+      if (c) {
+        c.signerId = String(val || '').trim();
+        if (c.status === 'done') { c.status = 'pending'; c.row = null; }
+      }
+      renderClipList();
+    }
+
+    function onClipPersonKeyChange(uid, val) {
+      const c = up.clips.find(x => x.uid === uid);
+      if (c) {
+        c.personKey = String(val || '').trim();
+        if (c.row) c.row.person_key = getEffectivePersonKey(c);
+      }
     }
 
     function onClipTaskChange(uid, val) {
       const c = up.clips.find(x => x.uid === uid);
       if (c) {
         c.taskId = val;
-        if (c.status === 'done') {
-          c.status = 'pending';
-          c.row = null;
-        }
+        if (c.status === 'done') { c.status = 'pending'; c.row = null; }
+      }
+      renderClipList();
+    }
+
+    function onClipCameraViewChange(uid, val) {
+      const c = up.clips.find(x => x.uid === uid);
+      if (c) {
+        c.cameraView = val === 'side' ? 'side' : 'front';
+        if (c.cameraView === 'side' && (c.sideAngleDeg === '' || c.sideAngleDeg === undefined)) c.sideAngleDeg = 90;
+        if (c.cameraView === 'front') c.sideAngleDeg = '';
+        if (c.status === 'done') { c.status = 'pending'; c.row = null; }
+      }
+      renderClipList();
+    }
+
+    function onClipSideAngleChange(uid, val) {
+      const c = up.clips.find(x => x.uid === uid);
+      if (c) {
+        const n = Number(val);
+        c.sideAngleDeg = (val !== '' && !isNaN(n)) ? Math.max(45, Math.min(90, Math.round(n))) : '';
+        if (c.row) c.row.side_angle_deg = c.sideAngleDeg;
+      }
+    }
+
+    function onClipSyncOffsetChange(uid, val) {
+      const c = up.clips.find(x => x.uid === uid);
+      if (c) {
+        c.manualSyncOffsetMs = String(val ?? '').trim();
+        syncPairMetadataIntoAnalyzedRows();
       }
       renderClipList();
     }
@@ -842,12 +1087,37 @@
       const c = up.clips.find(x => x.uid === uid);
       if (c) {
         c.mirrorOverride = val;
-        if (c.status === 'done') {
-          c.status = 'pending';
-          c.row = null;
-        }
+        if (c.status === 'done') { c.status = 'pending'; c.row = null; }
       }
       renderClipList();
+    }
+
+    // §11：匯出受試者編號對照表（僅存本機 CSV，不上傳真名）
+    function exportLocalSignerMapCsv() {
+      if (!up.clips.length) { alert('目前清單沒有影片可匯出。'); return; }
+      const { dupMap, pairMap } = computePairingAndDuplicates();
+      const esc = v => {
+        const s = String(v ?? '');
+        return /[,"\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+      };
+      const headers = ['source_folder', 'file_name', 'enabled', 'signer_id', 'person_key', 'sentence_id', 'camera_view', 'side_angle_deg', 'pair_id', 'sync_offset_ms', 'dup_index'];
+      const lines = [headers.join(',')];
+      for (const c of up.clips) {
+        const pi = pairMap[c.uid] || {};
+        lines.push([
+          c.sourceFolder || '', c.fileName, c.enabled ? '是' : '否',
+          getEffectiveSignerId(c), getEffectivePersonKey(c),
+          c.taskId || '', c.cameraView || 'front', c.sideAngleDeg ?? '',
+          pi.pairId || '', pi.syncOffsetMs ?? '', dupMap[c.uid] || 1
+        ].map(esc).join(','));
+      }
+      const blob = new Blob(['\uFEFF' + lines.join('\n')], { type: 'text/csv;charset=utf-8' });
+      const u = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = u;
+      a.download = `TSL_signer_id_map_local_${Date.now()}.csv`;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(u), 1500);
     }
 
     // Section 5: Optional long-video segment drawer
@@ -899,8 +1169,11 @@
     }
 
     function buildTaskOptionsHtml(selectedId) {
-      let html = `<option value="">— 請選擇對應題目（29 題）—</option>`;
-      RECORDING_TASKS.forEach((t, i) => {
+      const setId = getActiveTaskSetId();
+      const tasks = getActiveTasks();
+      const setLabel = (TASK_SETS[setId] || TASK_SETS.group2_r1).label;
+      let html = `<option value="">— 請選擇對應題目（${escapeHtml(setLabel)}）—</option>`;
+      tasks.forEach((t, i) => {
         const tag = `${i + 1}. [${t.sentenceId}] ${t.objectZh}${t.spaceZh ? ' · ' + t.spaceZh : ''}（${t.label}）`;
         html += `<option value="${t.sentenceId}" ${t.sentenceId === selectedId ? 'selected' : ''}>${tag}</option>`;
       });
@@ -911,62 +1184,110 @@
       const container = document.getElementById('clipListContainer');
       const countPill = document.getElementById('clipCountPill');
       const portraitBanner = document.getElementById('portraitNoticeBanner');
-      countPill.textContent = `目前 ${up.clips.length} 支影片`;
-      const hasPortrait = up.clips.some(c => c.orientation === 'portrait');
+      const enabledCount = up.clips.filter(c => c.enabled).length;
+      countPill.textContent = `目前 ${up.clips.length} 支（勾選補登 ${enabledCount} 支）`;
+      const hasPortrait = up.clips.some(c => c.enabled && c.orientation === 'portrait');
       portraitBanner.classList.toggle('hidden', !hasPortrait);
 
-      const dupMap = computeDuplicateIndices();
-      const analyzedCount = up.clips.filter(c => c.status === 'done' && c.row).length;
-      document.getElementById('btnStartAnalyze').disabled = up.clips.length === 0 || up.analyzing;
+      const { dupMap, pairMap } = computePairingAndDuplicates();
+      const analyzedCount = up.clips.filter(c => c.enabled && c.status === 'done' && c.row).length;
+      document.getElementById('btnStartAnalyze').disabled = enabledCount === 0 || up.analyzing;
       document.getElementById('btnSubmitAll').disabled = analyzedCount === 0 || up.analyzing;
       document.getElementById('btnDownloadBackup').disabled = analyzedCount === 0 || up.analyzing;
 
       if (!up.clips.length) {
-        container.innerHTML = `<div class="muted" style="text-align:center;padding:8px;">尚未選擇影片。</div>`;
+        container.innerHTML = `<div class="muted" style="text-align:center;padding:8px;">尚未選擇影片。可點上方選擇多支影片，或按「📂 選擇整個資料夾」。</div>`;
         return;
       }
 
+      const activeSetId = getActiveTaskSetId();
+      const defaultSigner = (document.getElementById('signerIdInput')?.value || '').trim();
+
       container.innerHTML = up.clips.map((c, idx) => {
-        const task = RECORDING_TASKS.find(t => t.sentenceId === c.taskId) || null;
+        const task = findTaskByIdAcrossSets(c.taskId, activeSetId);
         const dupIdx = dupMap[c.uid] || 1;
+        const pInfo = pairMap[c.uid] || { pairId: '', syncOffsetMs: '', autoOffset: '', warn: '' };
         const sizeMb = (c.fileSize / (1024 * 1024)).toFixed(1);
         const durSec = c.origDurationMs ? (c.origDurationMs / 1000).toFixed(1) + 's' : '—';
+        const folderPill = c.sourceFolder ? `<span class="pill">📁 ${escapeHtml(c.sourceFolder)}</span>` : '';
         const orientPill = c.orientation === 'portrait'
-          ? `<span class="pill warn">📱 直拍 portrait (${c.origWidth}×${c.origHeight})</span>`
-          : (c.origWidth ? `<span class="pill">🖼️ 橫拍 landscape (${c.origWidth}×${c.origHeight})</span>` : '');
+          ? `<span class="pill warn">📱 直拍 (${c.origWidth}×${c.origHeight})</span>`
+          : (c.origWidth ? `<span class="pill">🖼️ 橫拍 (${c.origWidth}×${c.origHeight})</span>` : '');
+        const viewPill = c.cameraView === 'side'
+          ? `<span class="pill" style="color:#6b46c1;border-color:#b794f4;background:#faf5ff;">📐 側面 B (${c.sideAngleDeg || 90}°)</span>`
+          : `<span class="pill">🎥 正面 A</span>`;
+        const pairPill = pInfo.pairId
+          ? `<span class="pill ok">🔗 配對 ${escapeHtml(pInfo.pairId)}${pInfo.syncOffsetMs !== '' ? ` · Δ=${pInfo.syncOffsetMs}ms` : ' · 未對齊'}</span>`
+          : (pInfo.warn ? `<span class="pill warn">${escapeHtml(pInfo.warn)}</span>` : '');
         const dupPill = dupIdx > 1 ? `<span class="pill warn">重複題 _r${dupIdx}</span>` : '';
         const segPill = (c.segStartMs !== '' && c.segEndMs !== '')
           ? `<span class="pill ok">✂️ 切段 ${(c.segStartMs/1000).toFixed(2)}s–${(c.segEndMs/1000).toFixed(2)}s</span>` : '';
         let stPill = `<span class="pill">⏳ 待分析</span>`;
-        if (c.status === 'analyzing') stPill = `<span class="pill warn">🔬 分析中 ${c.progressPct}%</span>`;
+        if (!c.enabled) stPill = `<span class="pill">⏭️ 略過</span>`;
+        else if (c.status === 'analyzing') stPill = `<span class="pill warn">🔬 分析中 ${c.progressPct}%</span>`;
         else if (c.status === 'done') stPill = `<span class="pill ok">✅ ${c.frames.length}f · ${c.row?.put_status || '完成'}${c.clapMs !== '' ? ' · clap ' + c.clapMs + 'ms' : ''}</span>`;
-        else if (c.status === 'error') stPill = `<span class="pill err">❌ ${c.errorMsg || '分析失敗'}</span>`;
+        else if (c.status === 'error') stPill = `<span class="pill err">❌ ${escapeHtml(c.errorMsg || '分析失敗')}</span>`;
         const upPill = c.uploaded ? `<span class="pill ok">☁️ 已送出</span>` : '';
-        const phoneName = task ? buildPhoneVideoFileName(c, task, dupIdx) : '';
+        const phoneName = (c.enabled && task) ? buildPhoneVideoFileName(c, task, dupIdx) : '';
+        const showSyncInput = Boolean(pInfo.pairId || c.cameraView === 'side');
+        const effOffsetDisplay = c.manualSyncOffsetMs !== '' ? c.manualSyncOffsetMs : (pInfo.autoOffset !== '' ? String(pInfo.autoOffset) : '');
 
         return `
-          <div class="clip-card ${c.status === 'done' ? 'done' : (c.status === 'error' ? 'err' : '')}">
+          <div class="clip-card ${c.status === 'done' ? 'done' : (c.status === 'error' ? 'err' : '')}" style="${c.enabled ? '' : 'opacity:0.55;'}">
             <div class="clip-head">
               <div class="row" style="gap:6px;">
-                <b>#${idx + 1} ${escapeHtml(c.fileName)}</b>
+                <label class="row" style="gap:4px;cursor:pointer;font-size:12px;" title="勾選是否補登此支影片">
+                  <input type="checkbox" ${c.enabled ? 'checked' : ''} onchange="onClipEnabledChange('${c.uid}', this.checked)" ${up.analyzing ? 'disabled' : ''} />
+                  <b>#${idx + 1} ${escapeHtml(c.fileName)}</b>
+                </label>
+                ${folderPill}
                 <span class="muted">(${sizeMb} MB · ${durSec})</span>
-                ${orientPill} ${dupPill} ${segPill}
+                ${orientPill} ${viewPill} ${pairPill} ${dupPill} ${segPill}
               </div>
               <div class="row" style="gap:6px;">
                 ${stPill} ${upPill}
               </div>
             </div>
-            <div class="clip-grid">
-              <div>
-                <select onchange="onClipTaskChange('${c.uid}', this.value)" ${up.analyzing ? 'disabled' : ''}>
+
+            <div class="grid-4" style="gap:8px;align-items:end;">
+              <div style="grid-column: span 2;">
+                <label class="field-label">對應題目${activeSetId === 'group1_table' && !c.taskId ? '（⚠️ 請依物體選擇，勿看資料夾 S 編號）' : ''}</label>
+                <select class="clip-task-select" data-uid="${c.uid}" onchange="onClipTaskChange('${c.uid}', this.value)" ${up.analyzing ? 'disabled' : ''}>
                   ${buildTaskOptionsHtml(c.taskId)}
                 </select>
               </div>
               <div>
-                <select onchange="onClipMirrorChange('${c.uid}', this.value)" ${up.analyzing ? 'disabled' : ''} title="此影片鏡像設定">
+                <label class="field-label">受試者編號（signer_id）</label>
+                <input type="text" class="clip-signer-input" data-uid="${c.uid}" value="${escapeHtml(c.signerId)}" placeholder="${escapeHtml(defaultSigner || '例如 G1-T05')}" onchange="onClipSignerChange('${c.uid}', this.value)" ${up.analyzing ? 'disabled' : ''} />
+              </div>
+              <div>
+                <label class="field-label">同一人代號（person_key，可空白）</label>
+                <input type="text" class="clip-personkey-input" data-uid="${c.uid}" value="${escapeHtml(c.personKey)}" placeholder="跨組同一人（可空白）" onchange="onClipPersonKeyChange('${c.uid}', this.value)" ${up.analyzing ? 'disabled' : ''} />
+              </div>
+            </div>
+
+            <div class="row" style="justify-content:space-between;gap:8px;">
+              <div class="row" style="gap:6px;flex:1;">
+                <select class="clip-view-select" data-uid="${c.uid}" style="width:auto;font-size:12px;padding:6px 8px;" onchange="onClipCameraViewChange('${c.uid}', this.value)" ${up.analyzing ? 'disabled' : ''} title="鏡頭視角（_A 正面 / _B 側面）">
+                  <option value="front" ${c.cameraView !== 'side' ? 'selected' : ''}>視角：front（正面 A）</option>
+                  <option value="side" ${c.cameraView === 'side' ? 'selected' : ''}>視角：side（側面 B）</option>
+                </select>
+                ${c.cameraView === 'side' ? `
+                  <label class="row" style="gap:4px;font-size:12px;">
+                    側面角度(°)：
+                    <input type="text" class="clip-angle-input" data-uid="${c.uid}" value="${escapeHtml(c.sideAngleDeg ?? 90)}" style="width:54px;font-size:12px;padding:5px 7px;" onchange="onClipSideAngleChange('${c.uid}', this.value)" ${up.analyzing ? 'disabled' : ''} title="側面角度（45–90 度，預設 90）" />
+                  </label>
+                ` : ''}
+                ${showSyncInput ? `
+                  <label class="row" style="gap:4px;font-size:12px;" title="sync_offset_ms = clap_ms(B) - clap_ms(A)；無拍手可手動輸入毫秒或留空表示未對齊">
+                    對齊偏移(ms)：
+                    <input type="text" class="clip-offset-input" data-uid="${c.uid}" value="${escapeHtml(effOffsetDisplay)}" placeholder="未對齊" style="width:78px;font-size:12px;padding:5px 7px;" onchange="onClipSyncOffsetChange('${c.uid}', this.value)" ${up.analyzing ? 'disabled' : ''} />
+                  </label>
+                ` : ''}
+                <select style="width:auto;font-size:12px;padding:6px 8px;" onchange="onClipMirrorChange('${c.uid}', this.value)" ${up.analyzing ? 'disabled' : ''} title="此影片鏡像設定">
                   <option value="global" ${c.mirrorOverride === 'global' ? 'selected' : ''}>鏡像：跟隨全域</option>
-                  <option value="no" ${c.mirrorOverride === 'no' ? 'selected' : ''}>鏡像：否（未翻轉）</option>
-                  <option value="yes" ${c.mirrorOverride === 'yes' ? 'selected' : ''}>鏡像：是（已鏡像）</option>
+                  <option value="no" ${c.mirrorOverride === 'no' ? 'selected' : ''}>鏡像：否</option>
+                  <option value="yes" ${c.mirrorOverride === 'yes' ? 'selected' : ''}>鏡像：是</option>
                 </select>
               </div>
               <div class="row" style="gap:6px;justify-content:flex-end;">
@@ -975,6 +1296,7 @@
                 <button class="btn btn-sm" onclick="removeClip('${c.uid}')" ${up.analyzing ? 'disabled' : ''}>✕</button>
               </div>
             </div>
+
             ${phoneName ? `<div class="muted" style="font-size:12px;">歸檔命名：<code>${escapeHtml(phoneName)}</code>${c.status === 'done' ? ` · 鏡像=${c.effectiveMirrored ? '是' : '否'} · 主手偵測 ${c.row?.dh_detect_pct}%` : ''}</div>` : ''}
             <div id="segDrawer_${c.uid}" class="seg-drawer hidden space-y-sm">
               <div style="font-weight:700;font-size:13px;">✂️ 長影片切段工具（選用：一支影片錄多題時使用）</div>
@@ -1066,37 +1388,53 @@
     }
 
     function validateBeforeAnalyzeOrSubmit() {
-      const signerId = (document.getElementById('signerIdInput').value || '').trim();
-      if (!signerId) {
-        alert('請先輸入或取得受試者匿名編號（例如 P07 或 TEST01）。');
-        return null;
-      }
-      if (/[\u4e00-\u9fff]/.test(signerId)) {
-        alert('為保護隱私，受試者編號不可含中文姓名，請改用英文＋數字匿名代號（如 P07、TEST01）。');
-        return null;
-      }
       if (!document.getElementById('chkConsentObtained').checked) {
         alert('請先勾選「已取得受試者的書面或線上同意書」。');
-        return null;
+        return false;
       }
       if (!document.getElementById('consentScopeResearch').checked) {
         alert('請至少勾選「資料使用範圍」的第一項（本研究使用）。');
-        return null;
+        return false;
       }
-      const unmapped = up.clips.filter(c => !c.taskId);
+      const activeClips = up.clips.filter(c => c.enabled);
+      if (!activeClips.length) {
+        alert('目前沒有勾選要補登的影片。');
+        return false;
+      }
+      for (const c of activeClips) {
+        const sid = getEffectiveSignerId(c);
+        if (!sid) {
+          alert(`影片「${c.fileName}」尚未填寫受試者編號（signer_id），請於該列或上方預設欄填入匿名代號（如 G1-T05、P07）。`);
+          return false;
+        }
+        if (/[\u4e00-\u9fff]/.test(sid)) {
+          alert(`為保護隱私，影片「${c.fileName}」的受試者編號「${sid}」不可含中文姓名，請改用英文＋數字代號（如 G1-T05、P07）。`);
+          return false;
+        }
+        const pk = getEffectivePersonKey(c);
+        if (pk && /[\u4e00-\u9fff]/.test(pk)) {
+          alert(`為保護隱私，影片「${c.fileName}」的同一人代號（person_key）「${pk}」不可含中文姓名，請改用匿名代號。`);
+          return false;
+        }
+      }
+      const unmapped = activeClips.filter(c => !c.taskId);
       if (unmapped.length) {
-        alert(`尚有 ${unmapped.length} 支影片未選擇對應題目，請先為每支影片選好題目。`);
-        return null;
+        alert(`尚有 ${unmapped.length} 支勾選的影片未選擇對應題目，請先選好題目。`);
+        return false;
       }
-      return signerId;
+      return true;
     }
 
-    async function analyzeSingleClip(clip, clipIdx, totalClips, dupIdx, taskOrderVal) {
-      const task = RECORDING_TASKS.find(t => t.sentenceId === clip.taskId);
+    async function analyzeSingleClip(clip, clipIdx, totalClips, dupIdx, taskOrderVal, pairInfo) {
+      const task = findTaskByIdAcrossSets(clip.taskId, getActiveTaskSetId());
       if (!task) throw new Error('找不到對應題目');
+      if (!window.realMediaPipe?.ready || !window.realMediaPipe.detector) {
+        throw new Error('MediaPipe 模型尚未就緒（絕不產生假骨架，未存檔）');
+      }
       const vid = document.getElementById('hiddenDecodeVideo');
       await loadVideoIntoDecoder(vid, clip.objectUrl);
 
+      // §10 #3：整支影片完整分析，絕對不截斷前 6 秒！
       const durSec = (isFinite(vid.duration) && vid.duration > 0) ? vid.duration : (clip.origDurationMs / 1000);
       if (!durSec || durSec <= 0) throw new Error('影片長度為 0');
 
@@ -1138,12 +1476,9 @@
         const mpTs = Math.max(up.mpTimestampCursor + 1, mpBaseTs + relMs);
         up.mpTimestampCursor = mpTs;
 
-        let hRes = null, fRes = null, pRes = null;
-        if (window.realMediaPipe?.ready && window.realMediaPipe.detector) {
-          hRes = window.realMediaPipe.detector.detectForVideo(vid, mpTs);
-          fRes = window.realMediaPipe.faceDetector ? window.realMediaPipe.faceDetector.detectForVideo(vid, mpTs) : null;
-          pRes = window.realMediaPipe.poseDetector ? window.realMediaPipe.poseDetector.detectForVideo(vid, mpTs) : null;
-        }
+        const hRes = window.realMediaPipe.detector.detectForVideo(vid, mpTs);
+        const fRes = window.realMediaPipe.faceDetector ? window.realMediaPipe.faceDetector.detectForVideo(vid, mpTs) : null;
+        const pRes = window.realMediaPipe.poseDetector ? window.realMediaPipe.poseDetector.detectForVideo(vid, mpTs) : null;
 
         // Count raw MediaPipe hand labels for mirror auto-detection (Section 3 #5)
         (hRes?.handedness || []).forEach(arr => {
@@ -1180,9 +1515,15 @@
           document.getElementById('analyzeProgressText').textContent = `第 ${clipIdx + 1} / ${totalClips} 支，${pct}%（總進度 ${overallPct}%）`;
           document.getElementById('analyzeDetailText').textContent = `${clip.fileName} · ${i + 1}/${totalSteps} 格`;
           document.getElementById('analyzeProgressFill').style.width = `${overallPct}%`;
-          // Yield to UI so progress stays smooth
           await new Promise(r => setTimeout(r, 0));
         }
+      }
+
+      // §10 #4 & 側面 §0：偵測失敗（無有效手部影格）直接報錯，絕不產生假骨架、絕不存檔！
+      if (stats.dh < 4 && stats.ndh < 4) {
+        clip.frames = [];
+        clip.row = null;
+        throw new Error(`偵測失敗（有效手部僅 ${stats.dh + stats.ndh} 格，不足 4 格），不產生假骨架且不存檔`);
       }
 
       const clapMs = document.getElementById('chkDetectClap').checked ? detectClapMs(frames) : '';
@@ -1190,17 +1531,23 @@
       clip.clapMs = clapMs;
       clip.rawHandCounts = rawHandCounts;
 
-      const signerId = (document.getElementById('signerIdInput').value || 'TEST01').trim();
+      const signerId = getEffectiveSignerId(clip);
+      const personKey = getEffectivePersonKey(clip);
+      const take = clip.take || 'T1';
+      const viewTag = clip.cameraView === 'side' ? 'B' : 'A';
       const dupSuffix = dupIdx > 1 ? `_r${dupIdx}` : '';
-      const sampleId = `rec_${signerId}_${task.sentenceId}_T1${dupSuffix}_${Date.now()}_${clipIdx + 1}`;
+      const sampleId = `rec_${signerId}_${task.sentenceId}_${take}_${viewTag}${dupSuffix}_${Date.now()}_${clipIdx + 1}`;
       const uploadVideoChecked = document.getElementById('chkUploadVideo').checked;
       const videoUploadStatus = !uploadVideoChecked
         ? 'skeleton_only'
         : (up.endpoint ? 'queued' : 'practice_local_only');
+      const batchVal = (document.getElementById('batchInput')?.value || '').trim()
+        || (TASK_SETS[getActiveTaskSetId()]?.defaultBatch || '');
 
       clip.row = buildIdenticalSheetRow(task, sampleId, frames, taskOrderVal, {
         endpoint: up.endpoint,
         signerId,
+        take,
         handedness,
         skeletonOnly: !uploadVideoChecked,
         videoMode: uploadVideoChecked ? 'with_video' : 'skeleton_only',
@@ -1218,7 +1565,7 @@
         recTickStats: stats,
         appVersion: UPLOAD_APP_VERSION,
         sourceFile: clip.fileName,
-        sourceNote: '手機影片補登(upload.html)',
+        sourceNote: `手機影片補登(upload.html)${clip.sourceFolder ? ' · ' + clip.sourceFolder : ''}`,
         captureMode: 'phone_upload',
         origFps: clip.origFps,
         origWidth: clip.origWidth,
@@ -1231,7 +1578,14 @@
         sourceSegmentEndMs: clip.segEndMs !== '' ? Number(clip.segEndMs) : '',
         uploadedBy: (document.getElementById('uploadedByInput').value || 'eva').trim(),
         assistedBy: (document.getElementById('assistedByInput').value || '').trim(),
-        assistMode: document.getElementById('assistModeSelect').value || 'phone_by_researcher'
+        assistMode: document.getElementById('assistModeSelect').value || 'phone_by_researcher',
+        batch: batchVal,
+        sourceFolder: clip.sourceFolder || '',
+        cameraView: clip.cameraView || 'front',
+        sideAngleDeg: clip.cameraView === 'side' ? (clip.sideAngleDeg || 90) : '',
+        pairId: pairInfo?.pairId || '',
+        syncOffsetMs: (pairInfo && pairInfo.syncOffsetMs !== '' && pairInfo.syncOffsetMs !== undefined) ? pairInfo.syncOffsetMs : '',
+        personKey
       });
 
       clip.status = 'done';
@@ -1239,8 +1593,7 @@
     }
 
     async function startBatchAnalysis(onlyUid = null) {
-      const signerId = validateBeforeAnalyzeOrSubmit();
-      if (!signerId) return;
+      if (!validateBeforeAnalyzeOrSubmit()) return;
 
       up.analyzing = true;
       up.cancelRequested = false;
@@ -1250,9 +1603,11 @@
       document.getElementById('mirrorHintBanner').classList.add('hidden');
       renderClipList();
 
-      const dupMap = computeDuplicateIndices();
+      const { dupMap, pairMap } = computePairingAndDuplicates();
       const autoOrder = document.getElementById('chkAutoTaskOrder').checked;
-      const targets = onlyUid ? up.clips.filter(c => c.uid === onlyUid) : up.clips;
+      const targets = onlyUid
+        ? up.clips.filter(c => c.uid === onlyUid)
+        : up.clips.filter(c => c.enabled);
       targets.forEach(c => { c.status = 'pending'; c.progressPct = 0; c.errorMsg = ''; });
       renderClipList();
 
@@ -1262,17 +1617,23 @@
         const globalIdx = up.clips.indexOf(c);
         const taskOrderVal = autoOrder ? (globalIdx + 1) : '';
         try {
-          await analyzeSingleClip(c, i, targets.length, dupMap[c.uid] || 1, taskOrderVal);
+          await analyzeSingleClip(c, i, targets.length, dupMap[c.uid] || 1, taskOrderVal, pairMap[c.uid] || null);
         } catch (err) {
           c.status = 'error';
+          c.frames = [];
+          c.row = null;
           c.errorMsg = err?.message || String(err);
         }
         renderClipList();
       }
 
-      // Auto-mirror check on first analyzed clip (Section 3 #5)
+      // 全部拍手時間偵測完後，立刻回寫配對的 pair_id 與 sync_offset_ms = clap_ms(B) - clap_ms(A)！
+      syncPairMetadataIntoAnalyzedRows();
+
+      // Auto-mirror check on first analyzed front clip (Section 3 #5)
       if (!onlyUid && document.getElementById('mirrorModeSelect').value === 'auto') {
-        const firstDone = up.clips.find(c => c.status === 'done');
+        const firstDone = up.clips.find(c => c.enabled && c.status === 'done' && c.cameraView !== 'side')
+          || up.clips.find(c => c.enabled && c.status === 'done');
         if (firstDone) {
           const handedness = document.getElementById('handednessSelect').value || 'right';
           const rc = firstDone.rawHandCounts || { Right: 0, Left: 0 };
@@ -1290,9 +1651,11 @@
 
       up.analyzing = false;
       document.getElementById('btnCancelAnalyze').classList.add('hidden');
+      const okCnt = targets.filter(c => c.status === 'done').length;
+      const errCnt = targets.filter(c => c.status === 'error').length;
       document.getElementById('analyzeProgressText').textContent = up.cancelRequested
         ? '⏹ 已停止分析'
-        : `✅ 全部 ${targets.length} 支影片分析完成！可點「預覽疊骨架」檢查後再送出。`;
+        : `✅ 分析完成：成功 ${okCnt}/${targets.length} 支${errCnt ? `（失敗 ${errCnt} 支未存檔）` : ''}！可點「預覽疊骨架」檢查後再送出。`;
       document.getElementById('analyzeProgressFill').style.width = '100%';
       renderClipList();
     }
@@ -1319,9 +1682,12 @@
       sec.scrollIntoView({ behavior: 'smooth', block: 'center' });
 
       const v = document.getElementById('previewVideo');
-      const task = RECORDING_TASKS.find(t => t.sentenceId === c.taskId);
+      const task = findTaskByIdAcrossSets(c.taskId, getActiveTaskSetId());
       document.getElementById('previewMetaBar').innerHTML = `
+        <span class="pill ok">受試者：${escapeHtml(c.row?.signer_id || getEffectiveSignerId(c))}</span>
         <span class="pill ok">題目：${escapeHtml(task?.sentenceId || '')} ${escapeHtml(task?.label || '')}</span>
+        <span class="pill">視角：${c.cameraView === 'side' ? `side (${c.sideAngleDeg || 90}°)` : 'front'}</span>
+        ${c.row?.pair_id ? `<span class="pill ok">🔗 ${escapeHtml(c.row.pair_id)}${c.row.sync_offset_ms !== '' ? ` · Δ=${c.row.sync_offset_ms}ms` : ''}</span>` : ''}
         <span class="pill">影格：${c.frames.length}f（${c.row?.actual_fps || 30} FPS）</span>
         <span class="pill ${c.orientation === 'portrait' ? 'warn' : ''}">方向：${c.orientation || '—'} (${c.origWidth}×${c.origHeight})</span>
         <span class="pill">鏡像：${c.effectiveMirrored ? '是' : '否'}</span>
@@ -1615,24 +1981,32 @@
     }
 
     async function submitAllAnalyzed() {
-      const signerId = validateBeforeAnalyzeOrSubmit();
-      if (!signerId) return;
-      const readyClips = up.clips.filter(c => c.status === 'done' && c.row && !c.uploaded);
+      if (!validateBeforeAnalyzeOrSubmit()) return;
+      syncPairMetadataIntoAnalyzedRows();
+      const readyClips = up.clips.filter(c => c.enabled && c.status === 'done' && c.row && !c.uploaded);
       if (!readyClips.length) {
         alert('目前沒有待送出的已分析影片。');
         return;
       }
 
-      const dupMap = computeDuplicateIndices();
+      const { dupMap } = computePairingAndDuplicates();
+      const activeSetId = getActiveTaskSetId();
       const uploadVideoChecked = document.getElementById('chkUploadVideo').checked;
       const statusBox = document.getElementById('submitStatusBox');
 
       for (const c of readyClips) {
-        const task = RECORDING_TASKS.find(t => t.sentenceId === c.taskId);
+        const task = findTaskByIdAcrossSets(c.taskId, activeSetId);
         const videoFileName = buildPhoneVideoFileName(c, task, dupMap[c.uid] || 1);
         const fullLandmarksObj = {
           sample_id: c.row.sample_id,
           signer_id: c.row.signer_id,
+          person_key: c.row.person_key || '',
+          batch: c.row.batch || '',
+          source_folder: c.row.source_folder || '',
+          camera_view: c.row.camera_view || 'front',
+          side_angle_deg: c.row.side_angle_deg ?? '',
+          pair_id: c.row.pair_id || '',
+          sync_offset_ms: c.row.sync_offset_ms ?? '',
           sentence_id: task?.sentenceId || '',
           label: task?.label || '',
           capture_mode: 'phone_upload',
@@ -1673,19 +2047,20 @@
         await refreshUploadBadge();
         processUploadQueue(false);
       } else {
-        statusBox.textContent = `💾 目前為未連線練習模式，已標記 ${readyClips.length} 筆完成；可點「下載本機骨架備份 JSON」檢視完整 103 欄與 553 點骨架資料。`;
+        statusBox.textContent = `💾 目前為未連線練習模式，已標記 ${readyClips.length} 筆完成；可點「下載本機骨架備份 JSON」檢視完整 110 欄與 553 點骨架資料。`;
       }
       renderClipList();
     }
 
     function downloadAllAnalyzedBackup() {
-      const ready = up.clips.filter(c => c.status === 'done' && c.row);
+      syncPairMetadataIntoAnalyzedRows();
+      const ready = up.clips.filter(c => c.enabled && c.status === 'done' && c.row);
       if (!ready.length) return;
-      const signerId = (document.getElementById('signerIdInput').value || 'TEST01').trim();
+      const batchTag = ((document.getElementById('batchInput')?.value || '').trim() || (document.getElementById('signerIdInput').value || 'batch')).replace(/[\\/:*?"<>|\s]/g, '_');
       const payload = {
         exported_at: formatIsoTime(new Date()),
         app_version: UPLOAD_APP_VERSION,
-        signer_id: signerId,
+        batch: (document.getElementById('batchInput')?.value || '').trim(),
         count: ready.length,
         samples: ready.map(c => ({ row: c.row, frames: c.frames }))
       };
@@ -1693,7 +2068,7 @@
       const u = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = u;
-      a.download = `TSL_phone_upload_${signerId}_${Date.now()}.json`;
+      a.download = `TSL_phone_upload_${batchTag}_${Date.now()}.json`;
       a.click();
       setTimeout(() => URL.revokeObjectURL(u), 1500);
     }

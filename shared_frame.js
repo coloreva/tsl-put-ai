@@ -102,8 +102,51 @@ const RECORDING_TASKS = [
   { sentenceId: 'P2-W3', label: '冰箱', clipType: 'word_loc', objectId: '', objectZh: '冰箱', strategy: '', spaceZh: '單詞', ground: 'fridge', relation: '', placementLabel: 'fridge_word', taskGroup: '單詞', ruleCode: '', objectFeature: '', classifierTag: '', dhShape: '', dhPalm: '', ndhMode: '' }
 ];
 
+// 第一組_桌上（S01–S09）：對齊 index.html SENTENCE_MAP（§10 / §11：補登時以物體名稱為準，不可用雲端資料夾 S 編號）
+const RECORDING_TASKS_G1_TABLE = RECORDING_TASKS_V1_OLD.map(t => {
+  const objectZh = String(t.label || '').replace(/放在桌子上$/, '');
+  return {
+    ...t,
+    objectZh,
+    strategy: t.ruleCode || '',
+    spaceZh: '桌上',
+    ground: 'table',
+    relation: 'on',
+    placementLabel: 'table_on',
+    taskGroup: '第一組_桌上'
+  };
+});
+
+const TASK_SETS = {
+  group2_r1: {
+    id: 'group2_r1',
+    label: '第二組_第1輪（29 題）',
+    defaultBatch: '第二組_第1輪_手機補登',
+    tasks: RECORDING_TASKS
+  },
+  group1_table: {
+    id: 'group1_table',
+    label: '第一組_桌上（S01–S09）',
+    defaultBatch: '第一組_桌上_手機影片',
+    tasks: RECORDING_TASKS_G1_TABLE
+  }
+};
+
+function getTasksForSet(taskSetId = 'group2_r1') {
+  return (TASK_SETS[taskSetId] || TASK_SETS.group2_r1).tasks;
+}
+
+function findTaskByIdAcrossSets(sentenceId, preferredSetId = 'group2_r1') {
+  if (!sentenceId) return null;
+  const pref = getTasksForSet(preferredSetId).find(t => t.sentenceId === sentenceId);
+  if (pref) return pref;
+  return RECORDING_TASKS.find(t => t.sentenceId === sentenceId)
+    || RECORDING_TASKS_G1_TABLE.find(t => t.sentenceId === sentenceId)
+    || null;
+}
+
 const APP_VERSION = 'record-v2.2-1211';
-const UPLOAD_APP_VERSION = 'upload-v1.0-1211';
+const UPLOAD_APP_VERSION = 'upload-v1.1-1211';
 const MEDIAPIPE_VERSION = 'tasks-vision@0.10.14';
 const TARGET_FPS = 30;
 const POSE_KEEP_INDICES = [0, 2, 5, 7, 8, 11, 12, 13, 14, 15, 16, 23, 24];
@@ -211,6 +254,89 @@ function matchTaskFromFilename(filename, tasks = RECORDING_TASKS) {
   }
 
   return '';
+}
+
+// §11：第一組_桌上（S01–S09）嚴格依「物體名稱」對應 SENTENCE_MAP，絕不使用資料夾的 S 編號！
+function matchGroup1TaskByObjectName(fileName, folderName = '') {
+  const g1Aliases = [
+    { sid: 'S01', keys: ['蘋果', 'apple'] },
+    { sid: 'S02', keys: ['西瓜', 'watermelon'] },
+    { sid: 'S03', keys: ['衣服', 'clothes'] },
+    { sid: 'S04', keys: ['杯子', 'cup'] },
+    { sid: 'S07', keys: ['鳳梨', 'pineapple'] },
+    { sid: 'S08', keys: ['報紙', 'newspaper'] },
+    { sid: 'S09', keys: ['雨傘', 'umbrella'] },
+    { sid: 'S05', keys: ['筆', 'pen'] },
+    { sid: 'S06', keys: ['書本', '書', 'book'] }
+  ];
+  const scan = (str) => {
+    const raw = String(str || '').replace(/\.[^.]+$/, '');
+    if (!raw) return '';
+    const lower = raw.toLowerCase();
+    const withoutShelf = raw.replace(/書櫃/g, 'SHLF');
+    for (const item of g1Aliases) {
+      const target = item.sid === 'S06' ? withoutShelf : raw;
+      const targetLow = target.toLowerCase();
+      if (item.keys.some(k => {
+        const kl = k.toLowerCase();
+        if (/^[a-z]+$/.test(kl)) {
+          return new RegExp(`(?:^|[^a-z])${kl}(?:$|[^a-z])`, 'i').test(targetLow);
+        }
+        return targetLow.includes(kl);
+      })) {
+        return item.sid;
+      }
+    }
+    return '';
+  };
+  // 優先以資料夾名稱中的物體名稱（例如 S06衣服放在桌子上 → S03 衣服），再退回檔名
+  return scan(folderName) || scan(fileName) || '';
+}
+
+function matchTaskForSet(fileName, folderName = '', taskSetId = 'group2_r1') {
+  if (taskSetId === 'group1_table') {
+    return matchGroup1TaskByObjectName(fileName, folderName);
+  }
+  const byFile = matchTaskFromFilename(fileName, RECORDING_TASKS);
+  if (byFile) return byFile;
+  return folderName ? matchTaskFromFilename(`${folderName}_${fileName}`, RECORDING_TASKS) : '';
+}
+
+// 每個檔案自動擷取受試者編號：例如 S06_T05.MOV / S06_T05_A.MOV → G1-T05；P01_蘋果_桌上.mp4 → P01
+function extractSignerFromFilename(fileName, taskSetId = 'group2_r1') {
+  const raw = String(fileName || '').replace(/\.[^.]+$/, '');
+  if (!raw) return '';
+  // 1) Explicit G1-Txx / Pxx / Dxx / TESTxx
+  const explicit = raw.match(/(?:^|[_\-\s/])(G\d+-T\d{1,3}|P\d{2,3}|D\d{2,3}|TEST\d{1,3})(?=[_\-\s/\.]|$)/i);
+  if (explicit) return explicit[1].toUpperCase();
+  // 2) Two-digit Txx (e.g. S06_T05.MOV, S06_T05_A.MOV, T01_xxx.mov) -> G1-T05
+  const g1Two = raw.match(/(?:^|[_\-\s/])T(\d{2,3})(?=[_\-\s/\.]|$)/i);
+  if (g1Two) return `G1-T${g1Two[1].padStart(2, '0')}`;
+  // 3) In group1_table mode, even single-digit _T5 -> G1-T05
+  if (taskSetId === 'group1_table') {
+    const g1One = raw.match(/(?:^|[_\-\s/])T(\d{1,2})(?=[_\-\s/\.]|$)/i);
+    if (g1One) return `G1-T${g1One[1].padStart(2, '0')}`;
+  }
+  return '';
+}
+
+// 側面影片深度 §1：檔名含 _A → front，_B → side，無 A/B → front
+function extractCameraViewFromFilename(fileName) {
+  const raw = String(fileName || '').replace(/\.[^.]+$/, '');
+  const m = raw.match(/[_\-](A|B)(?:[_\-](?:r\d+|phone|raw|sync))?$/i);
+  if (m) {
+    const ch = m[1].toUpperCase();
+    return { view: ch === 'B' ? 'side' : 'front', explicit: true };
+  }
+  return { view: 'front', explicit: false };
+}
+
+function extractTakeFromFilename(fileName, taskSetId = 'group2_r1') {
+  const raw = String(fileName || '').replace(/\.[^.]+$/, '');
+  // Group 1 uses T01..T06 for signer ID, so take defaults to T1 unless explicit _take2 / _T1_A pattern after Pxx
+  if (taskSetId === 'group1_table') return 'T1';
+  const m = raw.match(/(?:^|[_\-\s])(T[1-9])(?=[_\-\s]|$)/i);
+  return m ? m[1].toUpperCase() : 'T1';
 }
 
 // ============================================================================
@@ -803,9 +929,10 @@ function detectClapMs(frames, maxLeadMs = 4000) {
 }
 
 /**
- * 統一 103 欄試算表列（record.html 與 upload.html 呼叫同一支函式）
+ * 統一 110 欄試算表列（record.html 與 upload.html 呼叫同一支函式）
  * - 前 90 欄與 Apps Script v2.4 完全一致
- * - 後 13 欄為第 3i / 6 / 6b 節新增欄位（capture_mode ～ assist_mode）
+ * - 第 91–103 欄為第 3i / 6 / 6b 節新增欄位（capture_mode ～ assist_mode）
+ * - 第 104–110 欄為 §10–§11 & 側面影片深度 §1 & person_key 新增欄位（batch ～ person_key）
  */
 function buildIdenticalSheetRow(task, sampleId, frames, taskOrder = 1, ctx = null) {
   const c = ctx || (typeof app !== 'undefined' ? app : {});
@@ -952,7 +1079,15 @@ function buildIdenticalSheetRow(task, sampleId, frames, taskOrder = 1, ctx = nul
     source_segment_end_ms: c.sourceSegmentEndMs !== undefined ? c.sourceSegmentEndMs : '',
     uploaded_by: c.uploadedBy || '',
     assisted_by: c.assistedBy || '',
-    assist_mode: c.assistMode || ''
+    assist_mode: c.assistMode || '',
+    // --- §10–§11 & 側面影片深度 §1 & person_key 新增欄位 (7 欄，共 110 欄) ---
+    batch: c.batch || '',
+    source_folder: c.sourceFolder || '',
+    camera_view: c.cameraView || 'front',
+    side_angle_deg: c.sideAngleDeg !== undefined ? c.sideAngleDeg : '',
+    pair_id: c.pairId || '',
+    sync_offset_ms: c.syncOffsetMs !== undefined ? c.syncOffsetMs : '',
+    person_key: c.personKey || ''
   };
 }
 

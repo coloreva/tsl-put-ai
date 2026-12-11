@@ -2142,13 +2142,14 @@
       };
     }
 
-    // 第 1 節：每人標準化（對每位受試者自己的所有句子特徵：減去中位數，除以標準差，標準差至少 0.05；絕不使用答案標籤！）
+    // 第 1 節：每人標準化（依 person_key 分組，空白時用 signer_id；對每人自己的句子特徵減去中位數除以標準差 ≥ 0.05，絕不用答案標籤）
     function applyPerSignerNormalization(items, featKeys = PLACEMENT_FEAT_KEYS) {
+      const getGroupKey = (it) => String(it.person_group || it.person_key || it.signer_id || 'UNKNOWN').trim() || 'UNKNOWN';
       const bySigner = {};
       for (const it of items) {
-        const sid = String(it.signer_id || 'UNKNOWN');
-        if (!bySigner[sid]) bySigner[sid] = [];
-        bySigner[sid].push(it);
+        const gid = getGroupKey(it);
+        if (!bySigner[gid]) bySigner[gid] = [];
+        bySigner[gid].push(it);
       }
       const statsBySigner = {};
       const medianOf = (arr) => {
@@ -2157,20 +2158,20 @@
         const mid = Math.floor(s.length / 2);
         return s.length % 2 ? s[mid] : (s[mid - 1] + s[mid]) / 2;
       };
-      for (const [sid, list] of Object.entries(bySigner)) {
-        statsBySigner[sid] = {};
+      for (const [gid, list] of Object.entries(bySigner)) {
+        statsBySigner[gid] = {};
         for (const k of featKeys) {
           const vals = list.map(x => Number(x.features?.[k]) || 0);
           const med = medianOf(vals);
           const meanV = vals.reduce((a, b) => a + b, 0) / Math.max(1, vals.length);
           const variance = vals.reduce((a, b) => a + (b - meanV) * (b - meanV), 0) / Math.max(1, vals.length);
           const sd = Math.max(0.05, Math.sqrt(variance));
-          statsBySigner[sid][k] = { med, sd };
+          statsBySigner[gid][k] = { med, sd };
         }
       }
       return items.map(it => {
-        const sid = String(it.signer_id || 'UNKNOWN');
-        const st = statsBySigner[sid] || {};
+        const gid = getGroupKey(it);
+        const st = statsBySigner[gid] || {};
         const normFeat = { ...(it.features || {}) };
         for (const k of featKeys) {
           const { med, sd } = st[k] || { med: 0, sd: 1 };
@@ -4096,10 +4097,10 @@
       const perClassStats = {};
       PLACEMENT_CLASSES_5.forEach(c => { perClassStats[c] = { total: 0, putOk: 0, fullOk: 0, putOnlyOk: 0 }; });
 
-      for (const testSigner of signers) {
-        const trainItemsFull = fullPool.filter(x => x.signer_id !== testSigner);
-        const trainItemsPut = putPool.filter(x => x.signer_id !== testSigner);
-        const testItems = prepared.filter(x => x.signer_id === testSigner);
+      for (const testPerson of signers) {
+        const trainItemsFull = fullPool.filter(x => x.person_group !== testPerson);
+        const trainItemsPut = putPool.filter(x => x.person_group !== testPerson);
+        const testItems = prepared.filter(x => x.person_group === testPerson);
         if (!trainItemsFull.length || !testItems.length) continue;
 
         const clfFull = buildPlacementClassifier(trainItemsFull, method, featureSetId);
@@ -4107,6 +4108,7 @@
         const majorityCls = clfFull.majorityClass;
 
         let sFullOk = 0, sPutOnlyOk = 0, sPutDet = 0, sFpsSum = 0;
+        const memberSignerIds = [...new Set(testItems.map(x => x.signer_id))].sort();
         for (const it of testItems) {
           const evalFullFeat = fullById.get(it.sample_id)?.features || it.featFull;
           const evalPutFeat = putById.get(it.sample_id)?.features || it.featPutOnly;
@@ -4141,6 +4143,10 @@
           rows.push({
             sample_id: it.sample_id,
             signer_id: it.signer_id,
+            person_key: it.person_key,
+            person_group: it.person_group,
+            camera_view: it.camera_view,
+            pair_id: it.pair_id,
             object_id: it.object_id,
             object_name: it.object_name,
             ground: it.sample.ground || '',
@@ -4164,12 +4170,13 @@
             eval_features: evalFullFeat
           });
         }
-        perSignerStats[testSigner] = {
+        perSignerStats[testPerson] = {
           total: testItems.length,
           putDet: sPutDet,
           fullOk: sFullOk,
           putOnlyOk: sPutOnlyOk,
-          avgFps: r1(sFpsSum / testItems.length)
+          avgFps: r1(sFpsSum / testItems.length),
+          signerIds: memberSignerIds
         };
       }
 
@@ -4193,9 +4200,10 @@
       const emptyEl = document.getElementById('qaEmptyHint');
       const wrapEl = document.getElementById('qaResultWrap');
 
-      // 只取真實句子語料（data_source=real、排除 duplicate、clip_type=sentence、屬於 5 類空間）
+      // 只取真實正面句子語料（data_source=real、排除 duplicate、排除 camera_view=side、clip_type=sentence、屬於 5 類空間）
       const eligible = state.samples.filter(s => {
         if (!s || s.dataSource === 'demo' || s.reviewStatus === 'duplicate') return false;
+        if ((s.cameraView || 'front') === 'side') return false;
         if ((s.clipType || 'sentence') !== 'sentence') return false;
         if (!s.frames || s.frames.length < 4) return false;
         if (!PLACEMENT_CLASSES_5.includes(s.placementLabel)) return false;
@@ -4203,7 +4211,9 @@
         return true;
       });
 
-      const signers = [...new Set(eligible.map(s => String(s.signerId || '').trim()))].sort();
+      // 留一人測試（LOSO）依 person_key 分組；person_key 空白時使用 signer_id！
+      const getPersonGroup = (s) => String(s.personKey || '').trim() || String(s.signerId || '').trim();
+      const signers = [...new Set(eligible.map(getPersonGroup))].sort();
       if (!eligible.length || signers.length < 2) {
         if (emptyEl) {
           emptyEl.classList.remove('hidden');
@@ -4232,10 +4242,16 @@
         if (!featFull || !featPutOnly) continue;
 
         const objInfo = state.objects.find(o => o.id === s.objectId);
+        const personKey = String(s.personKey || '').trim();
+        const signerIdClean = String(s.signerId || '').trim();
         prepared.push({
           sample: s,
           sample_id: s.id,
-          signer_id: String(s.signerId || '').trim(),
+          signer_id: signerIdClean,
+          person_key: personKey,
+          person_group: personKey || signerIdClean,
+          camera_view: String(s.cameraView || 'front').trim() || 'front',
+          pair_id: String(s.pairId || '').trim(),
           object_id: s.objectId || '',
           object_name: objInfo?.name || s.objectId || '',
           actual: s.placementLabel,
@@ -4263,9 +4279,10 @@
       const activeEval = signerNorm ? comparisonMatrix[featureSetId].norm : comparisonMatrix[featureSetId].raw;
       const altEval = signerNorm ? comparisonMatrix[featureSetId].raw : comparisonMatrix[featureSetId].norm;
 
-      // Step 3（第 3 節）：「不是放」測試 — 用地點單詞（clip_type = word_loc）測試誤報率！
+      // Step 3（第 3 節）：「不是放」測試 — 用地點單詞（clip_type = word_loc，排除 side 鏡頭）測試誤報率！
       const wordLocSamples = state.samples.filter(s => {
         if (!s || s.dataSource === 'demo' || s.reviewStatus === 'duplicate') return false;
+        if ((s.cameraView || 'front') === 'side') return false;
         if (s.clipType !== 'word_loc') return false;
         if (!s.frames || s.frames.length < 4) return false;
         if (onlyP && !/^P/i.test(String(s.signerId || '').trim())) return false;
@@ -4412,18 +4429,20 @@
           }).join('')}</tbody>
         </table>`;
 
-      // 6. 每位受試者正確率＋平均 FPS 表
+      // 6. 每位受試者正確率＋平均 FPS 表（依 person_key 分組，空白時用 signer_id）
       document.getElementById('qaPerSignerBox').innerHTML = `
         <table style="width:100%;font-size:12px;">
-          <thead><tr><th>受試者</th><th>句數</th><th>平均實際 FPS</th><th>放偵測</th><th>完整句子</th><th>只剩放片段</th></tr></thead>
-          <tbody>${signers.map(sid => {
-            const st = perSignerStats[sid];
+          <thead><tr><th>受試者（person_key / signer_id）</th><th>句數</th><th>平均實際 FPS</th><th>放偵測</th><th>完整句子</th><th>只剩放片段</th></tr></thead>
+          <tbody>${signers.map(gid => {
+            const st = perSignerStats[gid];
             if (!st) return '';
             const fPct = Math.round((st.fullOk / Math.max(1, st.total)) * 100);
             const poPct = Math.round((st.putOnlyOk / Math.max(1, st.total)) * 100);
             const pPct = Math.round((st.putDet / Math.max(1, st.total)) * 100);
+            const subIds = (st.signerIds && (st.signerIds.length > 1 || st.signerIds[0] !== gid))
+              ? ` <span class="muted" style="font-size:10.5px;">(${st.signerIds.join(', ')})</span>` : '';
             return `<tr>
-              <td><b>${sid}</b></td>
+              <td><b>${gid}</b>${subIds}</td>
               <td style="text-align:center;">${st.total}</td>
               <td style="text-align:center;font-family:monospace;">${st.avgFps} fps</td>
               <td style="text-align:center;">${st.putDet}/${st.total} (${pPct}%)</td>
@@ -4863,7 +4882,8 @@
         return /[,"\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
       };
       const headers = [
-        'sample_id', 'signer_id', 'object_id', 'object_name', 'ground', 'relation',
+        'sample_id', 'signer_id', 'person_key', 'person_group', 'camera_view', 'pair_id',
+        'object_id', 'object_name', 'ground', 'relation',
         'actual_placement', 'pred_full', 'pred_put_only', 'correct_full', 'correct_put_only',
         'put_score', 'is_put', 'put_status', 'put_start_ms', 'put_end_ms',
         'actual_fps', 'frame_count',
@@ -4877,7 +4897,8 @@
       for (const r of qa.rows) {
         const f = r.features || {};
         lines.push([
-          r.sample_id, r.signer_id, r.object_id, r.object_name, r.ground, r.relation,
+          r.sample_id, r.signer_id, r.person_key || '', r.person_group || r.signer_id, r.camera_view || 'front', r.pair_id || '',
+          r.object_id, r.object_name, r.ground, r.relation,
           r.actual_placement, r.pred_full, r.pred_put_only, r.correct_full, r.correct_put_only,
           r.put_score, r.is_put, r.put_status, r.put_start_ms, r.put_end_ms,
           r.actual_fps, r.frame_count,
@@ -5000,14 +5021,34 @@
         reviewStatus = '待人工確認';
       }
 
+      if (!window.realMediaPipe?.ready || !window.realMediaPipe.detector) {
+        statusEl.textContent = '❌ MediaPipe 模型尚未就緒，絕不產生假骨架且未存檔！建議改用「📱 手機影片補登頁 (upload.html)」進行 30 FPS 完整（手＋臉＋身體）解析。';
+        return;
+      }
+
       if (btn) { btn.disabled = true; btn.textContent = '⏳ 解析與檢查中...'; }
       statusEl.textContent = `正在逐幀解析語者 ${signerId} 影片「${file.name}」...`;
       try {
         const url = URL.createObjectURL(file);
         const vid = document.createElement('video');
         vid.src = url; vid.muted = true; vid.playsInline = true;
-        await new Promise((res, rej) => { vid.onloadedmetadata = res; vid.onerror = rej; });
-        const dur = Math.min(6.0, Math.max(1.2, vid.duration || 2.5)), fps = 30, total = Math.round(dur * fps);
+        await new Promise((res, rej) => { vid.onloadedmetadata = res; vid.onerror = () => rej(new Error('瀏覽器無法解碼此影片檔案')); });
+        if (!isFinite(vid.duration) || vid.duration <= 0) {
+          await new Promise((res) => {
+            const done = () => { vid.onseeked = null; vid.ontimeupdate = null; res(); };
+            vid.onseeked = done; vid.ontimeupdate = done;
+            try { vid.currentTime = 1e7; } catch { res(); }
+            setTimeout(res, 600);
+          });
+        }
+        // §10 #3：整支影片完整分析，不可截斷前 6 秒！
+        const dur = (isFinite(vid.duration) && vid.duration > 0) ? vid.duration : 0;
+        if (dur <= 0) {
+          URL.revokeObjectURL(url);
+          statusEl.textContent = '❌ 無法讀取影片長度，未存檔。建議改用「📱 手機影片補登頁 (upload.html)」。';
+          return;
+        }
+        const fps = 30, total = Math.max(1, Math.round(dur * fps));
 
         // Item 2: Duplicate video upload check (same source_file + same signer_id + similar duration!)
         const dup = state.samples.find(s =>
@@ -5019,7 +5060,6 @@
         if (dup) {
           URL.revokeObjectURL(url);
           statusEl.textContent = `⚠️ 已攔截重複上傳：語者 ${signerId} 的影片「${file.name}」（約 ${dur.toFixed(1)}s）已存在（ID: ${dup.id}），未重複寫入！`;
-          if (btn) { btn.disabled = false; btn.textContent = '✅ 2. 確認解析並上傳'; }
           return;
         }
 
@@ -5027,38 +5067,41 @@
         const dhTarget = state.handedness === 'right' ? 'Right' : 'Left';
         let mpTs = Math.round(performance.now()) + 5000;
 
-        if (window.realMediaPipe?.ready && window.realMediaPipe.detector) {
-          let vidLastNdh = null, vidLastNdhIdx = -999;
-          const occMaxVid = Math.round(15 * (fps / 15));
-          for (let i = 0; i < total; i++) {
-            vid.currentTime = Math.min(dur - 0.04, i / fps);
-            await new Promise(r => { vid.onseeked = r; setTimeout(r, 150); });
-            mpTs += Math.round(1000 / fps);
-            const res = window.realMediaPipe.detector.detectForVideo(vid, mpTs);
-            let dh = null, ndh = null;
-            (res.landmarks || []).forEach((lm, idx) => {
-              const rawLabel = res.handedness?.[idx]?.[0]?.categoryName || 'Right';
-              const pts = lm.map(p => ({ x: 1 - p.x, y: p.y, z: p.z || 0 }));
-              const hand = { side: rawLabel, handshape: classifyRealHandshape(lm), palm: detectPalmOrientation(lm, rawLabel), wrist: { x: pts[0].x, y: pts[0].y, z: pts[0].z }, landmarks: pts };
-              if (rawLabel === dhTarget) dh = hand; else ndh = hand;
-            });
-            if (ndh) {
-              vidLastNdh = ndh; vidLastNdhIdx = i;
-            } else if (dh && vidLastNdh && (i - vidLastNdhIdx) <= occMaxVid) {
-              const dp = getPalmCenter(dh), np = getPalmCenter(vidLastNdh);
-              if (dp && np && Math.hypot(dp.x - np.x, dp.y - np.y) < 0.30) {
-                ndh = { ...vidLastNdh, occluded: true };
-              }
+        let vidLastNdh = null, vidLastNdhIdx = -999;
+        const occMaxVid = Math.round(15 * (fps / 15));
+        for (let i = 0; i < total; i++) {
+          vid.currentTime = Math.min(dur - 0.04, i / fps);
+          await new Promise(r => { vid.onseeked = r; setTimeout(r, 150); });
+          mpTs += Math.round(1000 / fps);
+          const res = window.realMediaPipe.detector.detectForVideo(vid, mpTs);
+          let dh = null, ndh = null;
+          (res.landmarks || []).forEach((lm, idx) => {
+            const rawLabel = res.handedness?.[idx]?.[0]?.categoryName || 'Right';
+            const pts = lm.map(p => ({ x: 1 - p.x, y: p.y, z: p.z || 0 }));
+            const hand = { side: rawLabel, handshape: classifyRealHandshape(lm), palm: detectPalmOrientation(lm, rawLabel), wrist: { x: pts[0].x, y: pts[0].y, z: pts[0].z }, landmarks: pts };
+            if (rawLabel === dhTarget) dh = hand; else ndh = hand;
+          });
+          if (ndh) {
+            vidLastNdh = ndh; vidLastNdhIdx = i;
+          } else if (dh && vidLastNdh && (i - vidLastNdhIdx) <= occMaxVid) {
+            const dp = getPalmCenter(dh), np = getPalmCenter(vidLastNdh);
+            if (dp && np && Math.hypot(dp.x - np.x, dp.y - np.y) < 0.30) {
+              ndh = { ...vidLastNdh, occluded: true };
             }
-            if (dh) extracted.push({ frameIndex: i, timestampMs: Math.round((i / fps) * 1000), phase: 'video_mp', handedness: state.handedness, dominant: dh, nonDominant: ndh });
           }
+          if (dh) extracted.push({ frameIndex: i, timestampMs: Math.round((i / fps) * 1000), phase: 'video_mp', handedness: state.handedness, dominant: dh, nonDominant: ndh });
         }
         URL.revokeObjectURL(url);
 
-        const usedRealMp = extracted.length >= 6;
-        const frames = usedRealMp ? extracted : synthesizeSequence({ objectId: obj.id }, fps, dur);
+        // §10 #4：偵測失敗就顯示錯誤、不存，絕對不要產生假骨架！
+        if (extracted.length < 6) {
+          statusEl.textContent = `❌ MediaPipe 偵測失敗（僅偵測到 ${extracted.length} 格有效手部，不足 6 格），絕不產生假骨架且未存檔！請改用「📱 手機影片補登頁 (upload.html)」重新解析。`;
+          if (btn) { btn.disabled = false; btn.textContent = '✅ 2. 確認解析並上傳'; }
+          return;
+        }
+        const frames = extracted;
         const analysis = frames.length >= 5 ? analyzeLandmarkSequence(frames, obj.id) : null;
-        const dataSource = usedRealMp ? 'real' : 'demo';
+        const dataSource = 'real';
         const putStatus = clipType === 'sentence' ? (analysis?.putStatus || '非放動作') : '不適用（單詞/手形）';
         // Item 2: put_status !== '已驗證為放' CANNOT be auto-marked normal/trainable
         if (clipType === 'sentence' && dataSource === 'real' && putStatus !== '已驗證為放' && reviewStatus === '正常') {
@@ -5084,15 +5127,13 @@
           actualOrder: '', orderType: analysis?.detectedOrderType || '', referentMentionedBefore: '',
           reviewStatus, consentSigned, useForTraining,
           sourceFile: file.name,
-          sourceNote: usedRealMp ? `MediaPipe 影片解析 (${file.name})` : `未偵測到真實手部改用範例 (${file.name})`,
+          sourceNote: `MediaPipe 影片解析 (${file.name})`,
           createdAt: formatIsoTime(new Date()),
           handedness: state.handedness, fps, frameCount: frames.length, frames
         };
         state.samples.unshift(smp); await idbPut('samples', smp);
         renderSampleList(); refreshRecognizerSelects(); refreshAvatarLmSelect();
-        statusEl.textContent = usedRealMp
-          ? `✅ MediaPipe 成功抽取語者 ${signerId} 共 ${frames.length} 幀真實骨架（實際主手：${formatHandshapeTag(smp.observedDhShape)}，狀態：${smp.putStatus}）！`
-          : `⚠️ 影片未偵測到足夠真實手部，已標記為 demo 範例（不納入正式訓練）。`;
+        statusEl.textContent = `✅ MediaPipe 成功抽取語者 ${signerId} 共 ${frames.length} 幀真實骨架（實際主手：${formatHandshapeTag(smp.observedDhShape)}，狀態：${smp.putStatus}）！`;
         await appendLearningLog(`🎬 影片上傳：語者 ${signerId}「${file.name}」→「${label}」(${dataSource}, ${frames.length} 幀, 訓練:${useForTraining})`);
         await trainSelfLearningModel();
         let finalHtml = `✅ 全部完成！「${label}」（代號 ${signerId}，${frames.length} 幀，狀態：${reviewStatus}）。`;
@@ -5111,7 +5152,7 @@
         cancelLearnVideoSelection();
         statusEl.innerHTML = finalHtml;
       } catch (err) {
-        statusEl.textContent = '解析失敗：' + err.message;
+        statusEl.textContent = '解析失敗：' + (err?.message || String(err));
       } finally {
         if (btn) { btn.disabled = false; btn.textContent = '✅ 2. 確認解析並上傳'; }
       }
@@ -5504,7 +5545,14 @@
         created_at: /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/.test(String(s.createdAt || '')) ? s.createdAt : '',
         video_url: s.videoUrl || '',
         landmarks_file_url: s.landmarksFileUrl || '',
-        compact_landmarks: packFramesForSheet(s.frames, 128, s.fps || 30)
+        compact_landmarks: packFramesForSheet(s.frames, 128, s.fps || 30),
+        batch: s.batch || '',
+        source_folder: s.sourceFolder || '',
+        camera_view: s.cameraView || 'front',
+        side_angle_deg: s.sideAngleDeg !== undefined ? s.sideAngleDeg : '',
+        pair_id: s.pairId || '',
+        sync_offset_ms: s.syncOffsetMs !== undefined ? s.syncOffsetMs : '',
+        person_key: s.personKey || ''
       };
     }
 
@@ -5822,6 +5870,13 @@
             origWidth: Number(r.orig_width || r.video_width || 0),
             origHeight: Number(r.orig_height || r.video_height || 0),
             clapMs: r.clap_ms !== undefined && r.clap_ms !== '' ? Number(r.clap_ms) : '',
+            batch: String(r.batch || ''),
+            sourceFolder: String(r.source_folder || ''),
+            cameraView: String(r.camera_view || 'front').trim() || 'front',
+            sideAngleDeg: r.side_angle_deg !== undefined && r.side_angle_deg !== '' ? Number(r.side_angle_deg) : '',
+            pairId: String(r.pair_id || '').trim(),
+            syncOffsetMs: r.sync_offset_ms !== undefined && r.sync_offset_ms !== '' ? Number(r.sync_offset_ms) : '',
+            personKey: String(r.person_key || '').trim(),
             frames
           });
           state.samples = state.samples.filter(x => x.id !== smp.id);
