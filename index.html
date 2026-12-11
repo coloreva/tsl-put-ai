@@ -557,6 +557,23 @@
           <div id="qaStage1PerSentenceBox" style="overflow-x:auto;max-height:380px;overflow-y:auto;"></div>
         </div>
 
+        <!-- 放偵測 vs 人工標記驗證（命中率、誤報率含 word_loc，分代形詞放／詞彙放，不自動改門檻） -->
+        <div id="qaManualEvalSection" class="subcard hidden space-y" style="background:#fff;border-color:#805ad5;">
+          <div class="between">
+            <div>
+              <div style="font-weight:800;font-size:14px;">🎯 放偵測 vs 人工標記驗證（命中率・誤報率含地點單詞 <code>word_loc</code>）</div>
+              <div class="muted" style="font-size:11.5px;">以人工標記（<code>put_type_manual</code>：代形詞放／詞彙放／操弄／不是放）與地點單詞（<code>clip_type = word_loc</code>）為對照，驗證現行自動「放」偵測（門檻 <code>putScore ≥ 0.50</code>，不自動修改門檻）。</div>
+            </div>
+            <div class="row" style="gap:6px;">
+              <span id="qaManualEvalBadge" class="pill">—</span>
+              <button class="btn btn-sm" id="btnExportManualEvalCsv" onclick="exportManualEvalCsv()">📥 匯出對照 CSV</button>
+            </div>
+          </div>
+          <div id="qaManualEvalNotice"></div>
+          <div id="qaManualEvalSummaryBox" style="overflow-x:auto;"></div>
+          <div id="qaManualEvalTableBox" style="overflow-x:auto;max-height:380px;overflow-y:auto;"></div>
+        </div>
+
         <!-- 側面深度分析（第 2–3 節：正面 A ＋ 側面 B 配對，「容納：裡面」前後深度比較） -->
         <div id="qaSideDepthSection" class="subcard hidden space-y" style="background:#fff;border-color:var(--sage);">
           <div class="between">
@@ -704,7 +721,7 @@
         <div class="between" style="gap:8px;flex-wrap:wrap;">
           <div class="row" style="flex-wrap:wrap;">
             <span class="muted">真實語料樣本：</span>
-            <select id="recogDbSelect" style="width:auto;min-width:220px;"></select>
+            <select id="recogDbSelect" style="width:auto;min-width:220px;" onchange="onRecogDbSelectChange()"></select>
             <button class="btn btn-primary btn-sm" onclick="runDbSampleRecognition(false)">開始分析（完整句子）</button>
             <button class="btn btn-sm" onclick="runDbSampleRecognition(true)" title="切掉前面名詞與處所詞，只分析 putStartMs～putEndMs 驗證 AI 不是靠名詞猜答案">✂️ 只看放的片段</button>
           </div>
@@ -719,6 +736,53 @@
               </select>
             </label>
             <button class="btn btn-sm" onclick="replayCurrentRecognition()">↻ 重新播放</button>
+          </div>
+        </div>
+
+        <!-- 骨架重播進度條（支援暫停、拖曳、逐格微調以便精準標記放起迄時間） -->
+        <div class="subcard between" style="padding:8px 12px;gap:8px;flex-wrap:wrap;">
+          <div class="row" style="gap:4px;">
+            <button id="btnRecogPlayPause" class="btn btn-sm" onclick="toggleRecogPlayPause()">⏸ 暫停</button>
+            <button class="btn btn-sm" onclick="stepRecogFrame(-1)" title="上一幀">◀</button>
+            <button class="btn btn-sm" onclick="stepRecogFrame(1)" title="下一幀">▶</button>
+          </div>
+          <input id="recogScrubber" type="range" min="0" max="0" value="0" style="flex:1;min-width:160px;" oninput="scrubRecogFrame(this.value)" />
+          <span id="recogTimeReadout" style="font-family:monospace;font-size:12px;font-weight:700;min-width:118px;text-align:right;">0 ms (0/0)</span>
+        </div>
+
+        <!-- 人工標記「放」控制面板（寫入 put_start_ms_manual / put_end_ms_manual / put_type_manual 並同步回試算表） -->
+        <div id="manualPutMarkBox" class="subcard space-y-sm" style="background:rgba(128,90,213,0.05);border-color:#805ad5;">
+          <div class="between" style="gap:8px;flex-wrap:wrap;">
+            <div style="font-weight:800;font-size:13px;color:#553c9a;">🏷️ 人工標記「放」（對照驗證用）</div>
+            <div class="row" style="gap:6px;">
+              <button class="btn btn-sm" onclick="stepRecogSample(-1)">◀ 上一句</button>
+              <button class="btn btn-sm" onclick="stepRecogSample(1)">下一句 ▶</button>
+              <span id="manualMarkStatusPill" class="pill">尚未標記</span>
+            </div>
+          </div>
+          <div class="row" style="gap:8px;flex-wrap:wrap;align-items:center;">
+            <button id="btnMarkPutStart" class="btn btn-sm" style="border-color:#247a68;color:#247a68;font-weight:700;" onclick="markManualPutTime('start')">▶ 放開始</button>
+            <input id="manualPutStartInput" type="number" min="0" step="1" placeholder="put_start_ms_manual" style="width:118px;font-family:monospace;font-size:12px;" />
+            <span class="muted" style="font-size:12px;">ms ～</span>
+            <button id="btnMarkPutEnd" class="btn btn-sm" style="border-color:#c95238;color:#c95238;font-weight:700;" onclick="markManualPutTime('end')">⏹ 放結束</button>
+            <input id="manualPutEndInput" type="number" min="0" step="1" placeholder="put_end_ms_manual" style="width:118px;font-family:monospace;font-size:12px;" />
+            <span class="muted" style="font-size:12px;">ms</span>
+            <button class="btn btn-sm" onclick="clearManualPutTimes()" title="清除起迄時間">✕ 清時間</button>
+          </div>
+          <div class="between" style="gap:8px;flex-wrap:wrap;">
+            <div class="row" style="gap:8px;flex-wrap:wrap;align-items:center;">
+              <label style="font-size:12px;font-weight:700;">put_type_manual：</label>
+              <select id="manualPutTypeSelect" style="width:auto;min-width:150px;font-size:12.5px;">
+                <option value="">— 未標記 —</option>
+                <option value="代形詞放">代形詞放</option>
+                <option value="詞彙放">詞彙放</option>
+                <option value="操弄">操弄</option>
+                <option value="不是放">不是放</option>
+              </select>
+              <button id="btnSaveManualPutMark" class="btn btn-primary btn-sm" onclick="saveManualPutMark()">💾 儲存並同步試算表</button>
+              <button id="btnSyncAllManualMarks" class="btn btn-sm" onclick="syncAllManualPutMarksToGs()" title="把本機所有已標記的樣本一次同步到 Google 試算表">☁️ 同步全部標記</button>
+            </div>
+            <span id="manualMarkSyncMsg" class="muted" style="font-size:11.5px;">播放或拖曳時間軸後按「放開始」「放結束」，選好類型按儲存即可。</span>
           </div>
         </div>
       </div>
@@ -3718,24 +3782,290 @@
       }
       const aspSel = document.getElementById('recogAspectSelect');
       if (aspSel) aspSel.value = getSavedAspectMode();
+      const sel = document.getElementById('recogDbSelect');
+      const prevVal = sel ? sel.value : '';
       const realSamples = state.samples.filter(s => s.dataSource !== 'demo' && s.reviewStatus !== 'duplicate' && s.frames?.length);
       const list = realSamples.length ? realSamples : state.samples;
-      document.getElementById('recogDbSelect').innerHTML = list.map(s => {
-        const plZh = PLACEMENT_CLASS_META[s.placementLabel]?.zh || formatPlacementZh(s.ground, s.relation);
-        return `<option value="${s.id}">[${s.signerId || 'D01'}] ${s.label} · ${plZh} (${s.frameCount || s.frames?.length || 0}f)</option>`;
-      }).join('');
+      if (sel) {
+        sel.innerHTML = list.map(s => {
+          const plZh = PLACEMENT_CLASS_META[s.placementLabel]?.zh || formatPlacementZh(s.ground, s.relation);
+          const markTag = s.putTypeManual ? `🏷️[${s.putTypeManual}] ` : '';
+          return `<option value="${s.id}">${markTag}[${s.signerId || 'D01'}] ${s.label} · ${plZh} (${s.frameCount || s.frames?.length || 0}f)</option>`;
+        }).join('');
+        if (prevVal && list.some(s => s.id === prevVal)) sel.value = prevVal;
+      }
+      const cur = getActiveRecogSample();
+      loadManualPutMarkUI(cur);
     }
+
+    function getActiveRecogSample() {
+      const metaId = state.recogMeta?.sampleId || state.recogMeta?.sample?.id || '';
+      if (metaId) {
+        const hit = state.samples.find(x => x.id === metaId);
+        if (hit) return hit;
+      }
+      const selId = document.getElementById('recogDbSelect')?.value || '';
+      return state.samples.find(x => x.id === selId) || null;
+    }
+
+    function onRecogDbSelectChange() {
+      const s = state.samples.find(x => x.id === document.getElementById('recogDbSelect')?.value);
+      loadManualPutMarkUI(s);
+    }
+
+    function stepRecogSample(delta) {
+      const sel = document.getElementById('recogDbSelect');
+      if (!sel || !sel.options.length) return;
+      const nextIdx = Math.max(0, Math.min(sel.options.length - 1, sel.selectedIndex + delta));
+      sel.selectedIndex = nextIdx;
+      runDbSampleRecognition(false);
+    }
+
+    function getRecogFrameTimestampMs(frames, idx, fpsHint = 30) {
+      const f = frames?.[idx];
+      if (f && typeof f.timestampMs === 'number' && !isNaN(f.timestampMs)) return Math.round(f.timestampMs);
+      return Math.round(idx * (1000 / Math.max(5, Number(fpsHint) || 30)));
+    }
+
+    function renderRecogAtIndex(idx) {
+      const frames = state.recogFrames || [];
+      const meta = state.recogMeta;
+      if (!frames.length || !meta) return;
+      const safeIdx = Math.max(0, Math.min(idx, frames.length - 1));
+      state.recogFrameIdx = safeIdx;
+      const canvas = document.getElementById('recogCanvas');
+      const curMode = document.getElementById('recogAspectSelect')?.value || getSavedAspectMode();
+      const curAr = resolveSampleAspectRatio(meta.sample || meta, curMode);
+      const tMs = getRecogFrameTimestampMs(frames, safeIdx, meta.fps);
+      renderLandmarkFrame(canvas, frames[safeIdx], `${meta.title} · ${safeIdx + 1}/${frames.length} (${tMs}ms)`, {
+        aspectRatio: curAr.ratio, aspectLabel: curAr.label
+      });
+      const p = safeIdx / Math.max(1, frames.length - 1);
+      document.getElementById('recogPhaseBanner').textContent = `${meta.title}（${Math.round(p * 100)}% · ${tMs} ms）`;
+      const scr = document.getElementById('recogScrubber');
+      if (scr) { scr.max = Math.max(0, frames.length - 1); scr.value = safeIdx; }
+      const ro = document.getElementById('recogTimeReadout');
+      if (ro) ro.textContent = `${tMs} ms (${safeIdx + 1}/${frames.length})`;
+    }
+
+    function toggleRecogPlayPause() {
+      if (!state.recogFrames?.length) {
+        runDbSampleRecognition(false);
+        return;
+      }
+      if (state.recogPaused) {
+        state.recogPaused = false;
+        if (state.recogFrameIdx >= state.recogFrames.length - 1) state.recogFrameIdx = 0;
+        const btn = document.getElementById('btnRecogPlayPause');
+        if (btn) btn.textContent = '⏸ 暫停';
+        resumeRecognitionLoop();
+      } else {
+        state.recogPaused = true;
+        if (state.recogAnimId) { cancelAnimationFrame(state.recogAnimId); state.recogAnimId = null; }
+        const btn = document.getElementById('btnRecogPlayPause');
+        if (btn) btn.textContent = '▶ 繼續播放';
+      }
+    }
+
+    function scrubRecogFrame(val) {
+      if (!state.recogFrames?.length) return;
+      state.recogPaused = true;
+      if (state.recogAnimId) { cancelAnimationFrame(state.recogAnimId); state.recogAnimId = null; }
+      const btn = document.getElementById('btnRecogPlayPause');
+      if (btn) btn.textContent = '▶ 繼續播放';
+      renderRecogAtIndex(parseInt(val, 10) || 0);
+    }
+
+    function stepRecogFrame(delta) {
+      if (!state.recogFrames?.length) return;
+      state.recogPaused = true;
+      if (state.recogAnimId) { cancelAnimationFrame(state.recogAnimId); state.recogAnimId = null; }
+      const btn = document.getElementById('btnRecogPlayPause');
+      if (btn) btn.textContent = '▶ 繼續播放';
+      renderRecogAtIndex((state.recogFrameIdx || 0) + delta);
+    }
+
+    function loadManualPutMarkUI(sample) {
+      const startInp = document.getElementById('manualPutStartInput');
+      const endInp = document.getElementById('manualPutEndInput');
+      const typeSel = document.getElementById('manualPutTypeSelect');
+      const pill = document.getElementById('manualMarkStatusPill');
+      const msg = document.getElementById('manualMarkSyncMsg');
+      if (!startInp || !endInp || !typeSel) return;
+      if (!sample) {
+        startInp.value = '';
+        endInp.value = '';
+        typeSel.value = '';
+        if (pill) { pill.textContent = '尚未選擇樣本'; pill.style.color = ''; }
+        return;
+      }
+      const sMs = sample.putStartMsManual;
+      const eMs = sample.putEndMsManual;
+      const typ = String(sample.putTypeManual || '').trim();
+      startInp.value = (sMs !== '' && sMs !== null && sMs !== undefined && !isNaN(Number(sMs))) ? Math.round(Number(sMs)) : '';
+      endInp.value = (eMs !== '' && eMs !== null && eMs !== undefined && !isNaN(Number(eMs))) ? Math.round(Number(eMs)) : '';
+      typeSel.value = typ;
+      if (pill) {
+        if (typ) {
+          const rangeStr = (startInp.value !== '' && endInp.value !== '') ? ` (${startInp.value}–${endInp.value}ms)` : '';
+          pill.textContent = `🏷️ ${typ}${rangeStr}`;
+          pill.style.color = typ === '不是放' ? '#c95238' : '#247a68';
+        } else {
+          pill.textContent = '尚未標記';
+          pill.style.color = '';
+        }
+      }
+      if (msg) msg.textContent = `目前樣本：[${sample.signerId || 'D01'}] ${sample.label || sample.id}`;
+    }
+
+    function markManualPutTime(which) {
+      if (!state.recogFrames?.length) {
+        runDbSampleRecognition(false);
+      }
+      const frames = state.recogFrames || [];
+      if (!frames.length) {
+        alert('請先選擇樣本並播放骨架重播畫面。');
+        return;
+      }
+      const idx = Math.max(0, Math.min(state.recogFrameIdx || 0, frames.length - 1));
+      const tMs = getRecogFrameTimestampMs(frames, idx, state.recogMeta?.fps);
+      const inp = document.getElementById(which === 'start' ? 'manualPutStartInput' : 'manualPutEndInput');
+      if (inp) inp.value = String(tMs);
+      const msg = document.getElementById('manualMarkSyncMsg');
+      if (msg) {
+        msg.textContent = which === 'start'
+          ? `已標記「放開始」＝ ${tMs} ms（第 ${idx + 1} 格）；請按「放結束」並選好類型後按儲存。`
+          : `已標記「放結束」＝ ${tMs} ms（第 ${idx + 1} 格）；請選好 put_type_manual 後按「儲存並同步試算表」。`;
+      }
+    }
+
+    function clearManualPutTimes() {
+      const sInp = document.getElementById('manualPutStartInput');
+      const eInp = document.getElementById('manualPutEndInput');
+      if (sInp) sInp.value = '';
+      if (eInp) eInp.value = '';
+    }
+
+    async function syncManualPutMarkToGs(sample) {
+      const ep = getGsEndpoint();
+      if (!ep) return { ok: false, noEndpoint: true, error: '尚未綁定 Google Apps Script 網址' };
+      try {
+        const res = await fetch(ep, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({
+            action: 'update_manual_mark',
+            sample_id: sample.id,
+            put_start_ms_manual: sample.putStartMsManual === '' ? '' : sample.putStartMsManual,
+            put_end_ms_manual: sample.putEndMsManual === '' ? '' : sample.putEndMsManual,
+            put_type_manual: sample.putTypeManual || ''
+          })
+        });
+        const data = await res.json();
+        return data;
+      } catch (err) {
+        return { ok: false, error: err?.message || String(err) };
+      }
+    }
+
+    async function saveManualPutMark() {
+      const smp = getActiveRecogSample();
+      if (!smp) {
+        alert('請先選擇要標記的真實語料樣本。');
+        return;
+      }
+      const rawStart = String(document.getElementById('manualPutStartInput')?.value ?? '').trim();
+      const rawEnd = String(document.getElementById('manualPutEndInput')?.value ?? '').trim();
+      const putType = String(document.getElementById('manualPutTypeSelect')?.value ?? '').trim();
+
+      const startVal = rawStart !== '' ? Math.round(Number(rawStart)) : '';
+      const endVal = rawEnd !== '' ? Math.round(Number(rawEnd)) : '';
+      if (startVal !== '' && endVal !== '' && endVal < startVal) {
+        alert(`「放結束 (${endVal} ms)」不可小於「放開始 (${startVal} ms)」，請重新確認。`);
+        return;
+      }
+
+      smp.putStartMsManual = startVal;
+      smp.putEndMsManual = endVal;
+      smp.putTypeManual = putType;
+      await idbPut('samples', smp);
+      refreshRecognizerSelects();
+      loadManualPutMarkUI(smp);
+
+      const msg = document.getElementById('manualMarkSyncMsg');
+      const btn = document.getElementById('btnSaveManualPutMark');
+      if (btn) { btn.disabled = true; btn.textContent = '⏳ 同步中...'; }
+      if (msg) msg.textContent = '✅ 已存於本機，正在同步回 Google 試算表...';
+      try {
+        const res = await syncManualPutMarkToGs(smp);
+        if (res?.ok) {
+          if (msg) msg.textContent = `✅ 已儲存並同步至 Google 試算表！（${putType || '已清除類型'}${startVal !== '' ? ` · ${startVal}–${endVal}ms` : ''}）`;
+        } else if (res?.noEndpoint) {
+          if (msg) msg.textContent = '✅ 已存於本機（尚未綁定試算表網址；綁定後可點「☁️ 同步全部標記」）。';
+        } else if (String(res?.error || '').includes('Unknown action')) {
+          if (msg) msg.textContent = '⚠️ 已存於本機，但 Apps Script 尚未升級至 v2.7（請更新並以「管理部署作業→建立新版本」重新部署後再按「☁️ 同步全部標記」）。';
+        } else {
+          if (msg) msg.textContent = `⚠️ 本機已存，試算表同步失敗：${res?.error || '未知錯誤'}`;
+        }
+      } finally {
+        if (btn) { btn.disabled = false; btn.textContent = '💾 儲存並同步試算表'; }
+      }
+    }
+
+    async function syncAllManualPutMarksToGs() {
+      const ep = getGsEndpoint();
+      const msg = document.getElementById('manualMarkSyncMsg');
+      if (!ep) {
+        alert('請先在第 1 分頁綁定 Google Apps Script 網址。');
+        return;
+      }
+      const marked = state.samples.filter(s =>
+        s && s.dataSource !== 'demo' && (
+          String(s.putTypeManual || '').trim() !== '' ||
+          (s.putStartMsManual !== '' && s.putStartMsManual !== undefined && s.putStartMsManual !== null) ||
+          (s.putEndMsManual !== '' && s.putEndMsManual !== undefined && s.putEndMsManual !== null)
+        )
+      );
+      if (!marked.length) {
+        alert('本機目前沒有任何已填寫的人工標記。');
+        return;
+      }
+      const btn = document.getElementById('btnSyncAllManualMarks');
+      if (btn) { btn.disabled = true; btn.textContent = '⏳ 同步中...'; }
+      if (msg) msg.textContent = `正在批次同步 ${marked.length} 筆人工標記至 Google 試算表...`;
+      try {
+        const res = await fetch(ep, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({
+            action: 'bulk_update_manual_marks',
+            marks: marked.map(s => ({
+              sample_id: s.id,
+              put_start_ms_manual: s.putStartMsManual === '' || s.putStartMsManual === undefined ? '' : s.putStartMsManual,
+              put_end_ms_manual: s.putEndMsManual === '' || s.putEndMsManual === undefined ? '' : s.putEndMsManual,
+              put_type_manual: s.putTypeManual || ''
+            }))
+          })
+        });
+        const data = await res.json();
+        if (data?.ok) {
+          if (msg) msg.textContent = `✅ 已批次同步 ${data.updated ?? marked.length} 筆人工標記回 Google 試算表！${data.not_found ? `（${data.not_found} 筆尚未存在於試算表）` : ''}`;
+        } else {
+          if (msg) msg.textContent = `⚠️ 批次同步失敗：${data?.error || '請確認 Apps Script 已升級至 v2.7'}`;
+        }
+      } catch (err) {
+        if (msg) msg.textContent = `⚠️ 批次同步失敗：${err?.message || String(err)}`;
+      } finally {
+        if (btn) { btn.disabled = false; btn.textContent = '☁️ 同步全部標記'; }
+      }
+    }
+
     function onRecogAspectChange() {
       const sel = document.getElementById('recogAspectSelect');
       const mode = sel?.value || 'auto';
       try { localStorage.setItem(PLAYBACK_ASPECT_KEY, mode); } catch (e) {}
       if (state.recogFrames?.length && state.recogMeta) {
-        const canvas = document.getElementById('recogCanvas');
-        const idx = Math.max(0, Math.min(state.recogFrameIdx - 1, state.recogFrames.length - 1));
-        const arInfo = resolveSampleAspectRatio(state.recogMeta.sample || state.recogMeta, mode);
-        renderLandmarkFrame(canvas, state.recogFrames[idx], `${state.recogMeta.title} · ${idx + 1}/${state.recogFrames.length}`, {
-          aspectRatio: arInfo.ratio, aspectLabel: arInfo.label
-        });
+        renderRecogAtIndex(Math.max(0, Math.min(state.recogFrameIdx || 0, state.recogFrames.length - 1)));
       }
     }
     function runScenarioRecognition(id, neg=false, negType=null) {
@@ -3745,6 +4075,7 @@
     function runDbSampleRecognition(putOnly = false) {
       const s = state.samples.find(x => x.id === document.getElementById('recogDbSelect').value);
       if (!s) return;
+      loadManualPutMarkUI(s);
       const arInfo = resolveSampleAspectRatio(s, document.getElementById('recogAspectSelect')?.value || getSavedAspectMode());
       let framesToPlay = s.frames;
       let titleSuffix = '';
@@ -3775,40 +4106,30 @@
       });
     }
     function replayCurrentRecognition() { if (state.recogFrames.length) startRecognitionPlayback(state.recogFrames, state.recogMeta); }
-    function startRecognitionPlayback(frames, meta) {
-      if (state.recogAnimId) cancelAnimationFrame(state.recogAnimId);
-      state.recogFrames = frames; state.recogMeta = meta; state.recogFrameIdx = 0;
-      const mode = document.getElementById('recogAspectSelect')?.value || getSavedAspectMode();
-      const arInfo = resolveSampleAspectRatio(meta.sample || meta, mode);
-      const res = analyzeLandmarkSequence(frames, meta.objectId, meta.fps, {
-        excludeSampleId: meta.sampleId || null,
-        handedness: meta.handedness || 'right',
-        aspectRatio: arInfo.ratio,
-        sample: meta.sample || meta,
-        placementMethod: document.getElementById('qaMethodSelect')?.value || 'prototype',
-        featureSet: document.getElementById('qaFeatureSetSelect')?.value || 'all'
-      });
-      const canvas = document.getElementById('recogCanvas');
-      document.getElementById('recogVerdictOverlay').classList.add('hidden');
+    function resumeRecognitionLoop() {
+      const frames = state.recogFrames || [];
+      const meta = state.recogMeta;
+      const res = state.recogLastResult;
+      if (!frames.length || !meta || !res) return;
       let last = 0;
       function step(ts) {
+        if (state.recogPaused) return;
         if (!last) last = ts;
         if (ts - last >= 55) {
-          last = ts; const idx = Math.min(state.recogFrameIdx, frames.length - 1), p = idx / Math.max(1, frames.length - 1);
-          const curMode = document.getElementById('recogAspectSelect')?.value || getSavedAspectMode();
-          const curAr = resolveSampleAspectRatio(meta.sample || meta, curMode);
-          renderLandmarkFrame(canvas, frames[idx], `${meta.title} · ${idx+1}/${frames.length}`, {
-            aspectRatio: curAr.ratio, aspectLabel: curAr.label
-          });
-          document.getElementById('recogPhaseBanner').textContent = `${meta.title}（${Math.round(p*100)}%）`;
+          last = ts;
+          const idx = Math.min(state.recogFrameIdx, frames.length - 1);
+          const p = idx / Math.max(1, frames.length - 1);
+          renderRecogAtIndex(idx);
           [['m1', res.ndhHoldScore, res.ndhSummary], ['m2', res.shapeScore, res.dhSummary], ['m3', res.trajScore, res.trajSummary], ['m4', res.ruleScore, res.ruleSummary]].forEach(([k, v, sub]) => {
             const val = Math.round((v || 0) * Math.min(1, p * 1.4));
             document.getElementById(k+'Val').textContent = `${val}%`;
             document.getElementById(k+'Bar').style.width = `${val}%`;
             document.getElementById(k+'Sub').textContent = sub;
           });
-          state.recogFrameIdx++;
-          if (state.recogFrameIdx >= frames.length) {
+          if (idx >= frames.length - 1) {
+            state.recogPaused = true;
+            const btn = document.getElementById('btnRecogPlayPause');
+            if (btn) btn.textContent = '▶ 重播';
             document.getElementById('recogBadge').textContent = res.isPut ? `✅ 確認為「放」(${res.putScore.toFixed(2)})` : `⚠️ 非「放」(${res.putScore.toFixed(2)})`;
             document.getElementById('recogVerdictOverlay').classList.remove('hidden');
             document.getElementById('recogFinalSentence').textContent = res.sentence;
@@ -3829,10 +4150,31 @@
             document.getElementById('reasoningTrace').innerHTML = res.trace.map(l => `<div>${l}</div>`).join('');
             return;
           }
+          state.recogFrameIdx = idx + 1;
         }
         state.recogAnimId = requestAnimationFrame(step);
       }
       state.recogAnimId = requestAnimationFrame(step);
+    }
+    function startRecognitionPlayback(frames, meta) {
+      if (state.recogAnimId) cancelAnimationFrame(state.recogAnimId);
+      state.recogFrames = frames; state.recogMeta = meta; state.recogFrameIdx = 0; state.recogPaused = false;
+      const btn = document.getElementById('btnRecogPlayPause');
+      if (btn) btn.textContent = '⏸ 暫停';
+      const mode = document.getElementById('recogAspectSelect')?.value || getSavedAspectMode();
+      const arInfo = resolveSampleAspectRatio(meta.sample || meta, mode);
+      const res = analyzeLandmarkSequence(frames, meta.objectId, meta.fps, {
+        excludeSampleId: meta.sampleId || null,
+        handedness: meta.handedness || 'right',
+        aspectRatio: arInfo.ratio,
+        sample: meta.sample || meta,
+        placementMethod: document.getElementById('qaMethodSelect')?.value || 'prototype',
+        featureSet: document.getElementById('qaFeatureSetSelect')?.value || 'all'
+      });
+      state.recogLastResult = res;
+      document.getElementById('recogVerdictOverlay').classList.add('hidden');
+      loadManualPutMarkUI(meta.sample || getActiveRecogSample());
+      resumeRecognitionLoop();
     }
 
     // AVATAR TAB
@@ -4438,14 +4780,17 @@
       const emptyEl = document.getElementById('qaEmptyHint');
       const wrapEl = document.getElementById('qaResultWrap');
 
-      // 只取真實正面句子語料（data_source=real、排除 duplicate、排除 camera_view=side、clip_type=sentence、屬於 5 類空間）
+      const isPilotEva = (s) => /^PILOT[-_]?EVA$/i.test(String(s?.signerId || '').trim());
+
+      // 只取真實正面句子語料（data_source=real、排除 duplicate、排除 PILOT-EVA、排除 camera_view=side、clip_type=sentence、屬於 5 類空間）
       const eligible = state.samples.filter(s => {
         if (!s || s.dataSource === 'demo' || s.reviewStatus === 'duplicate') return false;
+        if (isPilotEva(s)) return false;
         if ((s.cameraView || 'front') === 'side') return false;
         if ((s.clipType || 'sentence') !== 'sentence') return false;
         if (!s.frames || s.frames.length < 4) return false;
         if (!PLACEMENT_CLASSES_5.includes(s.placementLabel)) return false;
-        if (onlyP && !/^P/i.test(String(s.signerId || '').trim())) return false;
+        if (onlyP && !/^P\d+/i.test(String(s.signerId || '').trim())) return false;
         return true;
       });
 
@@ -4456,6 +4801,9 @@
         const s1Res = computeStage1Analysis();
         state.lastStage1Analysis = s1Res;
         renderStage1Section(s1Res);
+        const manualRes = computeManualPutEval();
+        state.lastManualPutEval = manualRes;
+        renderManualEvalSection(manualRes);
         const sideRes = computeSideDepthAnalysis(method, featureSetId, signerNorm);
         state.lastSideDepthAnalysis = sideRes;
         renderSideDepthSection(sideRes);
@@ -4463,6 +4811,7 @@
           emptyEl.classList.remove('hidden');
           const extras = [];
           if (s1Res.rows.length) extras.push(`階段一（G1）<b>${s1Res.rows.length}</b> 句`);
+          if (manualRes.allRows.length) extras.push(`人工標記對照 <b>${manualRes.allRows.length}</b> 筆`);
           if (sideRes.pairs.length) extras.push(`側面深度配對 <b>${sideRes.pairs.length}</b> 對`);
           emptyEl.innerHTML = `<b style="color:var(--warn);">⚠️ 一般正面 5 類 LOSO 語料不足</b>（目前找到 <b>${eligible.length}</b> 句、<b>${signers.length}</b> 位受試者：${signers.join('、') || '無'}，需至少 2 位受試者）。` +
             (extras.length ? `下方已顯示：${extras.join('、')}。` : '請先按上方「⬇️ 同步下載」從 Google 試算表載入第 1 批真實語料！');
@@ -4527,13 +4876,14 @@
       const activeEval = signerNorm ? comparisonMatrix[featureSetId].norm : comparisonMatrix[featureSetId].raw;
       const altEval = signerNorm ? comparisonMatrix[featureSetId].raw : comparisonMatrix[featureSetId].norm;
 
-      // Step 3（第 3 節）：「不是放」測試 — 用地點單詞（clip_type = word_loc，排除 side 鏡頭）測試誤報率！
+      // Step 3（第 3 節）：「不是放」測試 — 用地點單詞（clip_type = word_loc，排除 PILOT-EVA 與 side 鏡頭）測試誤報率！
       const wordLocSamples = state.samples.filter(s => {
         if (!s || s.dataSource === 'demo' || s.reviewStatus === 'duplicate') return false;
+        if (isPilotEva(s)) return false;
         if ((s.cameraView || 'front') === 'side') return false;
         if (s.clipType !== 'word_loc') return false;
         if (!s.frames || s.frames.length < 4) return false;
-        if (onlyP && !/^P/i.test(String(s.signerId || '').trim())) return false;
+        if (onlyP && !/^P\d+/i.test(String(s.signerId || '').trim())) return false;
         return true;
       }).sort((a, b) => String(a.signerId || '').localeCompare(String(b.signerId || '')) || String(a.label || '').localeCompare(String(b.label || '')));
 
@@ -4737,11 +5087,17 @@
           </table>` : '';
       }
 
-      // 8. 階段一分析（signer_id 開頭為 G1：桌上放偵測、停住位置、代形詞放 vs 詞彙放）
+      // 8. 階段一分析（signer_id 開頭為 G1，不看 batch：桌上放偵測、停住位置、代形詞放 vs 詞彙放）
       const s1Res = computeStage1Analysis();
       state.lastStage1Analysis = s1Res;
       if (state.lastQuickAnalysis) state.lastQuickAnalysis.stage1 = s1Res;
       renderStage1Section(s1Res);
+
+      // 8b. 放偵測 vs 人工標記（命中率、誤報率含 word_loc，分代形詞放與詞彙放；不自動改門檻）
+      const manualRes = computeManualPutEval();
+      state.lastManualPutEval = manualRes;
+      if (state.lastQuickAnalysis) state.lastQuickAnalysis.manualPutEval = manualRes;
+      renderManualEvalSection(manualRes);
 
       // 9. 側面影片深度比較（§2–§3：只用有配對 A/B 的真實句子，不影響上方純正面分析）
       const sideRes = computeSideDepthAnalysis(method, featureSetId, signerNorm);
@@ -5172,6 +5528,288 @@
         ].map(esc).join(','));
       }
       triggerDownload(new Blob(['\uFEFF' + lines.join('\n')], { type: 'text/csv;charset=utf-8' }), 'tsl_stage1_G1_analysis.csv');
+    }
+
+    // 放偵測 vs 人工標記對照（列出命中率、誤報率含地點單詞 word_loc，分代形詞放與詞彙放；絕不自動改門檻！）
+    function computeManualPutEval() {
+      const POSITIVE_TYPES = new Set(['代形詞放', '詞彙放', '操弄']);
+      const candidates = state.samples.filter(s => {
+        if (!s || s.dataSource === 'demo' || s.reviewStatus === 'duplicate') return false;
+        if ((s.cameraView || 'front') === 'side') return false;
+        if (!s.frames || s.frames.length < 4) return false;
+        const mType = String(s.putTypeManual || '').trim();
+        return mType !== '' || s.clipType === 'word_loc';
+      });
+
+      const allRows = [];
+      for (const s of candidates) {
+        const mType = String(s.putTypeManual || '').trim();
+        const isWordLoc = s.clipType === 'word_loc';
+        const isManualPositive = POSITIVE_TYPES.has(mType);
+        const isManualNotPut = mType === '不是放';
+        const gtIsPut = isManualPositive;
+        const sourceTag = isManualPositive
+          ? mType
+          : (isManualNotPut && isWordLoc ? '不是放＋word_loc' : (isManualNotPut ? '人工標記：不是放' : '地點單詞 (word_loc)'));
+
+        const arInfo = resolveSampleAspectRatio(s, 'auto');
+        const pr = analyzeLandmarkSequence(s.frames, null, s.fps, {
+          forceBlind: true, skipPlacement: true, skipWordMatch: true,
+          handedness: s.handedness || 'right', aspectRatio: arInfo.ratio, sample: s
+        });
+        const autoIsPut = Boolean(pr.isPut);
+        const mStart = (s.putStartMsManual !== '' && s.putStartMsManual !== null && s.putStartMsManual !== undefined && !isNaN(Number(s.putStartMsManual)))
+          ? Math.round(Number(s.putStartMsManual)) : null;
+        const mEnd = (s.putEndMsManual !== '' && s.putEndMsManual !== null && s.putEndMsManual !== undefined && !isNaN(Number(s.putEndMsManual)))
+          ? Math.round(Number(s.putEndMsManual)) : null;
+        const aStart = Math.round(pr.putStartMs || 0);
+        const aEnd = Math.round(pr.putEndMs || 0);
+
+        let startErrMs = null, endErrMs = null, hasOverlap = null;
+        if (mStart !== null && mEnd !== null && autoIsPut && aEnd > aStart) {
+          startErrMs = Math.abs(aStart - mStart);
+          endErrMs = Math.abs(aEnd - mEnd);
+          hasOverlap = Math.max(aStart, mStart) <= Math.min(aEnd, mEnd);
+        }
+
+        const verdict = gtIsPut
+          ? (autoIsPut ? 'TP' : 'FN')
+          : (autoIsPut ? 'FP' : 'TN');
+
+        allRows.push({
+          sample_id: s.id,
+          signer_id: String(s.signerId || '').trim(),
+          clip_type: s.clipType || 'sentence',
+          label: s.label || s.ground || '',
+          put_type_manual: mType,
+          is_word_loc: isWordLoc,
+          source_tag: sourceTag,
+          gt_is_put: gtIsPut,
+          put_start_ms_manual: mStart,
+          put_end_ms_manual: mEnd,
+          auto_is_put: autoIsPut,
+          auto_put_score: r3(pr.putScore || 0),
+          auto_put_status: pr.putStatus || '',
+          auto_put_start_ms: aStart,
+          auto_put_end_ms: aEnd,
+          start_err_ms: startErrMs,
+          end_err_ms: endErrMs,
+          has_overlap: hasOverlap,
+          verdict
+        });
+      }
+
+      allRows.sort((a, b) => (a.gt_is_put === b.gt_is_put ? 0 : (a.gt_is_put ? -1 : 1))
+        || a.source_tag.localeCompare(b.source_tag)
+        || a.signer_id.localeCompare(b.signer_id));
+
+      const summarizePos = (list) => {
+        const total = list.length;
+        const hits = list.filter(x => x.auto_is_put).length;
+        const hitRate = total ? Math.round((hits / total) * 1000) / 10 : null;
+        const meanScore = total ? r3(list.reduce((a, x) => a + x.auto_put_score, 0) / total) : null;
+        const timed = list.filter(x => x.start_err_ms !== null && x.end_err_ms !== null);
+        const meanStartErr = timed.length ? Math.round(timed.reduce((a, x) => a + x.start_err_ms, 0) / timed.length) : null;
+        const meanEndErr = timed.length ? Math.round(timed.reduce((a, x) => a + x.end_err_ms, 0) / timed.length) : null;
+        const overlapCount = timed.filter(x => x.has_overlap).length;
+        return { total, hits, misses: total - hits, hitRate, meanScore, timedCount: timed.length, meanStartErr, meanEndErr, overlapCount };
+      };
+
+      const summarizeNeg = (list) => {
+        const total = list.length;
+        const fp = list.filter(x => x.auto_is_put).length;
+        const fpRate = total ? Math.round((fp / total) * 1000) / 10 : null;
+        const meanScore = total ? r3(list.reduce((a, x) => a + x.auto_put_score, 0) / total) : null;
+        return { total, fp, tn: total - fp, fpRate, meanScore };
+      };
+
+      const posRows = allRows.filter(r => r.gt_is_put);
+      const negRows = allRows.filter(r => !r.gt_is_put);
+
+      return {
+        allRows,
+        manualMarkedCount: allRows.filter(r => r.put_type_manual !== '').length,
+        posAll: summarizePos(posRows),
+        posClassifier: summarizePos(posRows.filter(r => r.put_type_manual === '代形詞放')),
+        posLexical: summarizePos(posRows.filter(r => r.put_type_manual === '詞彙放')),
+        posManip: summarizePos(posRows.filter(r => r.put_type_manual === '操弄')),
+        negAll: summarizeNeg(negRows),
+        negManual: summarizeNeg(negRows.filter(r => r.put_type_manual === '不是放')),
+        negWordLoc: summarizeNeg(negRows.filter(r => r.is_word_loc))
+      };
+    }
+
+    function renderManualEvalSection(mRes) {
+      const sec = document.getElementById('qaManualEvalSection');
+      if (!sec) return;
+      const badge = document.getElementById('qaManualEvalBadge');
+      const notice = document.getElementById('qaManualEvalNotice');
+      const sumBox = document.getElementById('qaManualEvalSummaryBox');
+      const tblBox = document.getElementById('qaManualEvalTableBox');
+      const btnCsv = document.getElementById('btnExportManualEvalCsv');
+
+      sec.classList.remove('hidden');
+      if (!mRes || !mRes.allRows.length) {
+        if (badge) badge.textContent = '尚無人工標記或 word_loc';
+        if (btnCsv) btnCsv.classList.add('hidden');
+        if (notice) notice.innerHTML = `<div class="muted" style="font-size:12px;">請先到第 3 分頁「骨架重播畫面」使用「🏷️ 人工標記放」標出放開始／放結束與類型，或同步含 <code>word_loc</code> 的語料。</div>`;
+        if (sumBox) sumBox.innerHTML = '';
+        if (tblBox) tblBox.innerHTML = '';
+        return;
+      }
+
+      if (btnCsv) btnCsv.classList.remove('hidden');
+      const hitStr = mRes.posAll.total ? `命中 ${mRes.posAll.hits}/${mRes.posAll.total} (${mRes.posAll.hitRate}%)` : '尚無人工標記「是放」';
+      const fpStr = mRes.negAll.total ? `誤報 ${mRes.negAll.fp}/${mRes.negAll.total} (${mRes.negAll.fpRate}%)` : '無不是放樣本';
+      if (badge) badge.textContent = `人工標記 ${mRes.manualMarkedCount} 筆｜${hitStr}｜${fpStr}`;
+
+      if (notice) {
+        notice.innerHTML = `<div style="background:rgba(128,90,213,0.06);border:1px solid #d6bcfa;border-radius:10px;padding:8px 12px;font-size:12px;">
+          <b>※ 依規範不自動修改現行門檻（<code>putScore ≥ 0.50</code>）</b>，以下先完整列出「放偵測 vs 人工標記」的命中率與誤報率（含地點單詞 <code>word_loc</code>），並拆分為「代形詞放」與「詞彙放」兩類對照。
+          ${mRes.manualMarkedCount === 0 ? '<br><span style="color:var(--warn);">目前尚未有人工標記（<code>put_type_manual</code>）資料，僅顯示地點單詞 <code>word_loc</code> 誤報率；到第 3 分頁標記並儲存後即會更新命中率。</span>' : ''}
+        </div>`;
+      }
+
+      const fmtHit = (st) => st.total ? `${st.hits}/${st.total} (<b>${st.hitRate}%</b>)` : '—（尚無標記）';
+      const fmtFp = (st) => st.total ? `${st.fp}/${st.total} (<b>${st.fpRate}%</b>)` : '—（無樣本）';
+      const fmtSc = (st) => (st.total && typeof st.meanScore === 'number') ? st.meanScore.toFixed(3) : '—';
+      const fmtTiming = (st) => st.timedCount
+        ? `起 ±${st.meanStartErr}ms / 迄 ±${st.meanEndErr}ms（重疊 ${st.overlapCount}/${st.timedCount}）`
+        : '—';
+
+      if (sumBox) {
+        sumBox.innerHTML = `
+          <table style="width:100%;font-size:12px;">
+            <thead>
+              <tr>
+                <th>人工標記類別 / 對照組</th>
+                <th>樣本數</th>
+                <th>命中率 / 誤報率（現行門檻 0.50）</th>
+                <th>平均 putScore</th>
+                <th>區間對齊誤差（已標時間者）</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr style="background:rgba(42,107,94,0.07);">
+                <td><b>🎯 代形詞放（命中率）</b></td>
+                <td style="text-align:center;">${mRes.posClassifier.total}</td>
+                <td style="text-align:center;color:var(--sage);">${fmtHit(mRes.posClassifier)}</td>
+                <td style="text-align:center;font-family:monospace;">${fmtSc(mRes.posClassifier)}</td>
+                <td style="text-align:center;font-family:monospace;font-size:11px;">${fmtTiming(mRes.posClassifier)}</td>
+              </tr>
+              <tr style="background:rgba(201,82,56,0.06);">
+                <td><b>📘 詞彙放（命中率）</b></td>
+                <td style="text-align:center;">${mRes.posLexical.total}</td>
+                <td style="text-align:center;color:#c95238;">${fmtHit(mRes.posLexical)}</td>
+                <td style="text-align:center;font-family:monospace;">${fmtSc(mRes.posLexical)}</td>
+                <td style="text-align:center;font-family:monospace;font-size:11px;">${fmtTiming(mRes.posLexical)}</td>
+              </tr>
+              ${mRes.posManip.total ? `<tr>
+                <td><b>✋ 操弄（命中率）</b></td>
+                <td style="text-align:center;">${mRes.posManip.total}</td>
+                <td style="text-align:center;">${fmtHit(mRes.posManip)}</td>
+                <td style="text-align:center;font-family:monospace;">${fmtSc(mRes.posManip)}</td>
+                <td style="text-align:center;font-family:monospace;font-size:11px;">${fmtTiming(mRes.posManip)}</td>
+              </tr>` : ''}
+              <tr style="background:rgba(42,107,94,0.03);border-top:2px solid var(--border);">
+                <td><b>✅ 全部人工標記「是放」合計（命中率）</b></td>
+                <td style="text-align:center;"><b>${mRes.posAll.total}</b></td>
+                <td style="text-align:center;color:var(--sage);"><b>${fmtHit(mRes.posAll)}</b></td>
+                <td style="text-align:center;font-family:monospace;">${fmtSc(mRes.posAll)}</td>
+                <td style="text-align:center;font-family:monospace;font-size:11px;">${fmtTiming(mRes.posAll)}</td>
+              </tr>
+              <tr style="border-top:2px solid var(--border);">
+                <td>🚫 人工標記「不是放」（誤報率）</td>
+                <td style="text-align:center;">${mRes.negManual.total}</td>
+                <td style="text-align:center;color:#c95238;">${fmtFp(mRes.negManual)}</td>
+                <td style="text-align:center;font-family:monospace;">${fmtSc(mRes.negManual)}</td>
+                <td style="text-align:center;" class="muted">—</td>
+              </tr>
+              <tr>
+                <td>📍 地點單詞 <code>word_loc</code>（誤報率）</td>
+                <td style="text-align:center;">${mRes.negWordLoc.total}</td>
+                <td style="text-align:center;color:#c95238;">${fmtFp(mRes.negWordLoc)}</td>
+                <td style="text-align:center;font-family:monospace;">${fmtSc(mRes.negWordLoc)}</td>
+                <td style="text-align:center;" class="muted">—</td>
+              </tr>
+              <tr style="background:#fdecea;">
+                <td><b>⚠️ 全部「不是放」合計（含 <code>word_loc</code>，誤報率）</b></td>
+                <td style="text-align:center;"><b>${mRes.negAll.total}</b></td>
+                <td style="text-align:center;color:#9b2c2c;"><b>${fmtFp(mRes.negAll)}</b></td>
+                <td style="text-align:center;font-family:monospace;">${fmtSc(mRes.negAll)}</td>
+                <td style="text-align:center;" class="muted">—</td>
+              </tr>
+            </tbody>
+          </table>`;
+      }
+
+      if (tblBox) {
+        const verdictBadge = (v) => {
+          if (v === 'TP') return '<span style="color:var(--sage);font-weight:700;">✅ 命中 (TP)</span>';
+          if (v === 'FN') return '<span style="color:#c95238;font-weight:700;">❌ 漏抓 (FN)</span>';
+          if (v === 'FP') return '<span style="color:#c95238;font-weight:700;">❌ 誤報 (FP)</span>';
+          return '<span style="color:var(--sage);font-weight:700;">✅ 正確排除 (TN)</span>';
+        };
+        tblBox.innerHTML = `
+          <div style="font-weight:700;font-size:12.5px;margin-bottom:6px;">📋 逐筆對照明細（共 ${mRes.allRows.length} 筆）</div>
+          <table style="width:100%;font-size:11.5px;">
+            <thead>
+              <tr>
+                <th>受試者</th>
+                <th>句子／單詞</th>
+                <th>人工標記 / 來源</th>
+                <th>人工區間 (ms)</th>
+                <th>系統區間 (ms)</th>
+                <th>putScore</th>
+                <th>對照結果</th>
+              </tr>
+            </thead>
+            <tbody>${mRes.allRows.map(r => {
+              const mRng = (r.put_start_ms_manual !== null && r.put_end_ms_manual !== null)
+                ? `${r.put_start_ms_manual}–${r.put_end_ms_manual}` : '—';
+              const aRng = (r.auto_put_end_ms > r.auto_put_start_ms)
+                ? `${r.auto_put_start_ms}–${r.auto_put_end_ms}` : '—';
+              return `<tr>
+                <td><b>${r.signer_id}</b></td>
+                <td>${r.label}</td>
+                <td><b>${r.source_tag}</b></td>
+                <td style="text-align:center;font-family:monospace;">${mRng}</td>
+                <td style="text-align:center;font-family:monospace;">${aRng}</td>
+                <td style="text-align:center;font-family:monospace;font-weight:700;">${r.auto_put_score.toFixed(3)}</td>
+                <td style="text-align:center;">${verdictBadge(r.verdict)}</td>
+              </tr>`;
+            }).join('')}</tbody>
+          </table>`;
+      }
+    }
+
+    function exportManualEvalCsv() {
+      const m = state.lastManualPutEval;
+      if (!m || !m.allRows?.length) return;
+      const esc = v => {
+        const s = String(v ?? '');
+        return /[,"\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+      };
+      const headers = [
+        'sample_id', 'signer_id', 'clip_type', 'label',
+        'put_type_manual', 'source_tag', 'gt_is_put',
+        'put_start_ms_manual', 'put_end_ms_manual',
+        'auto_is_put', 'auto_put_score', 'auto_put_status',
+        'auto_put_start_ms', 'auto_put_end_ms',
+        'start_err_ms', 'end_err_ms', 'has_overlap', 'verdict'
+      ];
+      const lines = [headers.join(',')];
+      for (const r of m.allRows) {
+        lines.push([
+          r.sample_id, r.signer_id, r.clip_type, r.label,
+          r.put_type_manual, r.source_tag, r.gt_is_put ? 'TRUE' : 'FALSE',
+          r.put_start_ms_manual ?? '', r.put_end_ms_manual ?? '',
+          r.auto_is_put ? 'TRUE' : 'FALSE', r.auto_put_score, r.auto_put_status,
+          r.auto_put_start_ms, r.auto_put_end_ms,
+          r.start_err_ms ?? '', r.end_err_ms ?? '', r.has_overlap === null ? '' : (r.has_overlap ? 'TRUE' : 'FALSE'), r.verdict
+        ].map(esc).join(','));
+      }
+      triggerDownload(new Blob(['\uFEFF' + lines.join('\n')], { type: 'text/csv;charset=utf-8' }), 'tsl_put_auto_vs_manual_eval.csv');
     }
 
     // 側面影片深度 §3：配對 A/B 句子，計算「只用正面 A」vs「正面 A ＋ 側面深度 B」比較與 dh_forward 統計
@@ -6713,7 +7351,10 @@
         side_angle_deg: s.sideAngleDeg !== undefined ? s.sideAngleDeg : '',
         pair_id: s.pairId || '',
         sync_offset_ms: s.syncOffsetMs !== undefined ? s.syncOffsetMs : '',
-        person_key: s.personKey || ''
+        person_key: s.personKey || '',
+        put_start_ms_manual: s.putStartMsManual !== undefined ? s.putStartMsManual : '',
+        put_end_ms_manual: s.putEndMsManual !== undefined ? s.putEndMsManual : '',
+        put_type_manual: s.putTypeManual || ''
       };
     }
 
@@ -7038,6 +7679,9 @@
             pairId: String(r.pair_id || '').trim(),
             syncOffsetMs: r.sync_offset_ms !== undefined && r.sync_offset_ms !== '' ? Number(r.sync_offset_ms) : '',
             personKey: String(r.person_key || '').trim(),
+            putStartMsManual: r.put_start_ms_manual !== undefined && r.put_start_ms_manual !== '' ? Number(r.put_start_ms_manual) : '',
+            putEndMsManual: r.put_end_ms_manual !== undefined && r.put_end_ms_manual !== '' ? Number(r.put_end_ms_manual) : '',
+            putTypeManual: String(r.put_type_manual || '').trim(),
             frames
           });
           state.samples = state.samples.filter(x => x.id !== smp.id);
