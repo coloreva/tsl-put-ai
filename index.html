@@ -734,10 +734,31 @@
           <div id="recogScenarioChips" class="row"></div>
         </div>
 
-        <div class="stage" style="background:#0f1417;">
-          <canvas id="recogCanvas" width="760" height="428"></canvas>
-          <div id="recogPhaseBanner" class="stage-badge" style="background:rgba(15,20,23,0.85);color:#eef2f5;border-color:#2a343b;">請選擇下方真實資料庫樣本</div>
-          <div id="recogVerdictOverlay" class="hidden" style="position:absolute;bottom:12px;left:12px;right:12px;background:rgba(255,255,255,0.96);border:1px solid var(--border);border-radius:12px;padding:10px 14px;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;">
+        <!-- 完整骨架與真人影片疊圖工具列（重播畫面上方） -->
+        <div class="subcard between" style="padding:8px 12px;gap:8px;flex-wrap:wrap;background:#f7fbf9;border-color:var(--sage);">
+          <div class="row" style="gap:8px;flex-wrap:wrap;align-items:center;">
+            <button id="btnLoadFullSkeleton" class="btn btn-sm hidden" style="border-color:var(--sage);color:var(--sage);font-weight:700;" onclick="loadFullSkeletonForCurrentSample()" title="透過 Apps Script get_file 讀取雲端 .json.gz（存本機 IndexedDB 快取），重播完整 478 點臉部與全身骨架">📦 載入完整骨架（含臉部）</button>
+            <span id="fullSkeletonBadge" class="pill hidden" style="color:var(--sage);border-color:var(--sage);background:#edf7f4;"></span>
+          </div>
+          <div class="row" style="gap:8px;flex-wrap:wrap;align-items:center;">
+            <label id="chkShowOverlayVideoWrap" class="hidden" style="font-size:12.5px;font-weight:700;display:inline-flex;align-items:center;gap:5px;cursor:pointer;color:var(--primary);">
+              <input id="chkShowOverlayVideo" type="checkbox" onchange="onToggleOverlayVideo(this.checked)" />
+              <span>🎬 顯示真人影片</span>
+            </label>
+            <label class="btn btn-sm" style="cursor:pointer;" title="當雲端影片過大（>40MB）或無雲端影片時，可直接選本機影片疊合骨架">
+              📂 選擇本機影片
+              <input id="localOverlayVideoInput" type="file" accept="video/*" class="hidden" onchange="onPickLocalOverlayVideo(event)" />
+            </label>
+          </div>
+        </div>
+        <div id="fullSkeletonStatusMsg" class="muted hidden" style="font-size:12px;"></div>
+        <div id="videoOverlayStatusMsg" class="muted hidden" style="font-size:12px;"></div>
+
+        <div id="recogStageBox" class="stage" style="background:#06090c;">
+          <video id="recogOverlayVideo" class="hidden" playsinline muted style="position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#06090c;pointer-events:none;z-index:1;"></video>
+          <canvas id="recogCanvas" width="768" height="432" style="position:relative;z-index:2;background:transparent;"></canvas>
+          <div id="recogPhaseBanner" class="stage-badge" style="z-index:4;max-width:62%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;background:rgba(15,20,23,0.85);color:#eef2f5;border-color:#2a343b;">請選擇下方真實資料庫樣本</div>
+          <div id="recogVerdictOverlay" class="hidden" style="position:absolute;z-index:5;bottom:12px;left:12px;right:12px;background:rgba(255,255,255,0.96);border:1px solid var(--border);border-radius:12px;padding:10px 14px;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;">
             <div>
               <div class="muted">AI 兩步辨識結果</div>
               <div id="recogFinalSentence" style="font-size:17px;font-weight:800;">—</div>
@@ -747,13 +768,37 @@
           </div>
         </div>
 
+        <!-- 影片＋骨架疊圖微調列（透明度、左右翻轉、時間偏移 ms） -->
+        <div id="videoOverlayControls" class="subcard between hidden" style="padding:8px 12px;gap:10px;flex-wrap:wrap;border-color:var(--primary);background:#fff9f5;">
+          <div class="row" style="gap:12px;flex-wrap:wrap;align-items:center;font-size:12px;">
+            <span style="font-weight:800;color:var(--primary);">🎬 影片＋骨架疊圖</span>
+            <label style="display:inline-flex;align-items:center;gap:6px;font-weight:600;">
+              骨架透明度：
+              <input id="overlayOpacityRange" type="range" min="0" max="100" value="85" style="width:92px;" oninput="onOverlayTuningChange()" />
+              <span id="overlayOpacityVal" style="font-family:monospace;min-width:34px;">85%</span>
+            </label>
+            <label style="display:inline-flex;align-items:center;gap:4px;font-weight:600;cursor:pointer;" title="record.html 存的骨架 x 已做 1-x 鏡像，raw 影片未鏡像，因此預設勾選「左右翻轉骨架」即可手對手、臉對臉對齊">
+              <input id="chkOverlayFlipX" type="checkbox" checked onchange="onOverlayTuningChange()" />
+              <span>左右翻轉骨架</span>
+              <span class="muted" style="font-size:11px;">（預設勾選對應 raw 影片）</span>
+            </label>
+            <label style="display:inline-flex;align-items:center;gap:4px;font-weight:600;">
+              時間偏移：
+              <button type="button" class="btn btn-sm" style="padding:2px 6px;" onclick="nudgeOverlayTimeOffset(-50)">-50</button>
+              <input id="overlayTimeOffsetInput" type="number" step="20" value="0" style="width:74px;font-family:monospace;font-size:12px;padding:4px 6px;" oninput="onOverlayTuningChange()" />
+              <button type="button" class="btn btn-sm" style="padding:2px 6px;" onclick="nudgeOverlayTimeOffset(50)">+50</button>
+              <span class="muted">ms</span>
+            </label>
+          </div>
+          <button type="button" class="btn btn-sm" onclick="closeOverlayVideo()">✕ 關閉影片疊圖</button>
+        </div>
+
         <div class="between" style="gap:8px;flex-wrap:wrap;">
           <div class="row" style="flex-wrap:wrap;">
             <span class="muted">真實語料樣本：</span>
             <select id="recogDbSelect" style="width:auto;min-width:220px;" onchange="onRecogDbSelectChange()"></select>
             <button class="btn btn-primary btn-sm" onclick="runDbSampleRecognition(false)">開始分析（完整句子）</button>
             <button class="btn btn-sm" onclick="runDbSampleRecognition(true)" title="切掉前面名詞與處所詞，只分析 putStartMs～putEndMs 驗證 AI 不是靠名詞猜答案">✂️ 只看放的片段</button>
-            <button id="btnLoadFullSkeleton" class="btn btn-sm hidden" style="border-color:var(--sage);color:var(--sage);font-weight:700;" onclick="loadFullSkeletonForCurrentSample()" title="透過 Apps Script get_file 讀取雲端 .json.gz 並重播完整 478 點臉部與全身骨架">🧬 載入完整骨架（含臉部）</button>
           </div>
           <div class="row" style="gap:6px;">
             <label style="font-size:12px;display:inline-flex;align-items:center;gap:4px;">
@@ -768,7 +813,6 @@
             <button class="btn btn-sm" onclick="replayCurrentRecognition()">↻ 重新播放</button>
           </div>
         </div>
-        <div id="fullSkeletonStatusMsg" class="muted hidden" style="font-size:12px;"></div>
 
         <!-- 骨架重播進度條（支援暫停、拖曳、逐格微調以便精準標記放起迄時間） -->
         <div class="subcard between" style="padding:8px 12px;gap:8px;flex-wrap:wrap;">
@@ -1438,6 +1482,14 @@
       recogMeta: null,
       recogFrameIdx: 0,
       recogAnimId: null,
+      overlayVideoActive: false,
+      overlayVideoSampleId: '',
+      overlayVideoIsLocal: false,
+      overlayVideoOpacity: 0.85,
+      overlayFlipX: true,
+      overlayTimeOffsetMs: 0,
+      overlayVideoCache: {},
+      overlayVideoRafId: null,
       avatarPlan: null,
       avatarProgress: 0,
       avatarPlaying: true,
@@ -1450,19 +1502,21 @@
     function openDatabase() {
       return new Promise(resolve => {
         if (!window.indexedDB) return resolve(null);
-        const req = indexedDB.open(DB_NAME, 1);
+        const req = indexedDB.open(DB_NAME, 2);
         req.onupgradeneeded = e => {
           const db = e.target.result;
           if (!db.objectStoreNames.contains('samples')) db.createObjectStore('samples', { keyPath: 'id' });
           if (!db.objectStoreNames.contains('config')) db.createObjectStore('config', { keyPath: 'key' });
+          if (!db.objectStoreNames.contains('full_frames')) db.createObjectStore('full_frames', { keyPath: 'id' });
         };
         req.onsuccess = e => { idb = e.target.result; resolve(idb); };
         req.onerror = () => resolve(null);
       });
     }
-    const idbPut = (st, val) => new Promise(res => { if (!idb) return res(); const tx = idb.transaction(st, 'readwrite'); tx.objectStore(st).put(val); tx.oncomplete = res; });
-    const idbDelete = (st, k) => new Promise(res => { if (!idb) return res(); const tx = idb.transaction(st, 'readwrite'); tx.objectStore(st).delete(k); tx.oncomplete = res; });
-    const idbGetAll = (st) => new Promise(res => { if (!idb) return res([]); const tx = idb.transaction(st, 'readonly'); const r = tx.objectStore(st).getAll(); r.onsuccess = () => res(r.result || []); });
+    const idbPut = (st, val) => new Promise(res => { if (!idb) return res(); try { const tx = idb.transaction(st, 'readwrite'); tx.objectStore(st).put(val); tx.oncomplete = res; tx.onerror = res; } catch (e) { res(); } });
+    const idbDelete = (st, k) => new Promise(res => { if (!idb) return res(); try { const tx = idb.transaction(st, 'readwrite'); tx.objectStore(st).delete(k); tx.oncomplete = res; tx.onerror = res; } catch (e) { res(); } });
+    const idbGet = (st, k) => new Promise(res => { if (!idb) return res(null); try { const tx = idb.transaction(st, 'readonly'); const r = tx.objectStore(st).get(k); r.onsuccess = () => res(r.result || null); r.onerror = () => res(null); } catch (e) { res(null); } });
+    const idbGetAll = (st) => new Promise(res => { if (!idb) return res([]); try { const tx = idb.transaction(st, 'readonly'); const r = tx.objectStore(st).getAll(); r.onsuccess = () => res(r.result || []); r.onerror = () => res([]); } catch (e) { res([]); } });
     async function persistConfig() { await idbPut('config', { key: 'rules', data: state.rules }); await idbPut('config', { key: 'objects', data: state.objects }); }
 
     const HAND_CONNECTIONS = [[0,1],[1,2],[2,3],[3,4],[0,5],[5,6],[6,7],[7,8],[5,9],[9,10],[10,11],[11,12],[9,13],[13,14],[14,15],[15,16],[13,17],[17,18],[18,19],[19,20],[0,17]];
@@ -2937,12 +2991,66 @@
       ctx.restore();
     }
 
+    function flipFrameHorizontal(frame) {
+      if (!frame) return frame;
+      const flipPt = (p) => p ? { ...p, x: 1 - Number(p.x || 0) } : p;
+      const flipHand = (h) => h ? {
+        ...h,
+        wrist: flipPt(h.wrist),
+        landmarks: Array.isArray(h.landmarks) ? h.landmarks.map(flipPt) : h.landmarks
+      } : h;
+      let pose = frame.pose;
+      if (pose) {
+        let kp = pose.keypoints;
+        if (kp && typeof kp === 'object') {
+          const nextKp = {};
+          for (const k of Object.keys(kp)) nextKp[k] = flipPt(kp[k]);
+          kp = nextKp;
+        }
+        pose = {
+          ...pose,
+          nose: flipPt(pose.nose),
+          shMid: flipPt(pose.shMid),
+          keypoints: kp,
+          landmarks: Array.isArray(pose.landmarks) ? pose.landmarks.map(flipPt) : pose.landmarks
+        };
+      }
+      let faceLandmarks = frame.faceLandmarks;
+      if (Array.isArray(faceLandmarks)) {
+        faceLandmarks = faceLandmarks.map(p => Array.isArray(p) ? [1 - Number(p[0] || 0), p[1], p[2] || 0] : flipPt(p));
+      }
+      let face = frame.face;
+      if (face && (Array.isArray(face.landmarks) || Array.isArray(face.points))) {
+        face = {
+          ...face,
+          landmarks: Array.isArray(face.landmarks) ? face.landmarks.map(flipPt) : face.landmarks,
+          points: Array.isArray(face.points) ? face.points.map(flipPt) : face.points
+        };
+      }
+      return {
+        ...frame,
+        dominant: flipHand(frame.dominant),
+        nonDominant: flipHand(frame.nonDominant),
+        pose,
+        face,
+        faceLandmarks
+      };
+    }
+
     function renderLandmarkFrame(canvas, frame, note, renderOpts = {}) {
       const ctx = canvas.getContext('2d'), W = canvas.width, H = canvas.height;
+      const transparentBg = Boolean(renderOpts.transparentBg);
+      const skeletonOpacity = typeof renderOpts.skeletonOpacity === 'number'
+        ? Math.max(0, Math.min(1, renderOpts.skeletonOpacity))
+        : 1;
+      const drawFrame = (frame && renderOpts.flipX) ? flipFrameHorizontal(frame) : frame;
+
       ctx.clearRect(0, 0, W, H);
-      // Letterbox 黑邊底色（不拉伸畫面）
-      ctx.fillStyle = '#06090c';
-      ctx.fillRect(0, 0, W, H);
+      if (!transparentBg) {
+        // Letterbox 黑邊底色（不拉伸畫面）
+        ctx.fillStyle = '#06090c';
+        ctx.fillRect(0, 0, W, H);
+      }
 
       const arInfo = (typeof renderOpts.aspectRatio === 'number' && renderOpts.aspectRatio > 0.2)
         ? { ratio: renderOpts.aspectRatio, label: renderOpts.aspectLabel || `${r2(renderOpts.aspectRatio)}:1` }
@@ -2966,63 +3074,72 @@
       canvas.dataset.aspectLabel = arInfo.label;
       canvas.dataset.viewportW = String(vw);
       canvas.dataset.viewportH = String(vh);
+      canvas.dataset.transparentBg = transparentBg ? 'true' : 'false';
+      canvas.dataset.flipX = renderOpts.flipX ? 'true' : 'false';
 
-      // 繪製置中 letterbox 有效畫面區域
-      ctx.fillStyle = '#0f1417';
-      ctx.fillRect(vx, vy, vw, vh);
-      ctx.strokeStyle = '#243038';
-      ctx.lineWidth = 1;
-      ctx.strokeRect(vx + 0.5, vy + 0.5, vw - 1, vh - 1);
+      if (!transparentBg) {
+        // 繪製置中 letterbox 有效畫面區域
+        ctx.fillStyle = '#0f1417';
+        ctx.fillRect(vx, vy, vw, vh);
+        ctx.strokeStyle = '#243038';
+        ctx.lineWidth = 1;
+        ctx.strokeRect(vx + 0.5, vy + 0.5, vw - 1, vh - 1);
+      }
 
-      if (!frame) {
+      if (!drawFrame) {
         canvas.dataset.hasRealFace = 'false';
-        ctx.save();
-        ctx.translate(vx, vy);
-        drawViewfinderCorners(ctx, vw, vh);
-        ctx.restore();
+        if (!transparentBg) {
+          ctx.save();
+          ctx.translate(vx, vy);
+          drawViewfinderCorners(ctx, vw, vh);
+          ctx.restore();
+        }
         return;
       }
 
-      const facePts = extractNormalizedFacePoints(frame);
+      const facePts = extractNormalizedFacePoints(drawFrame);
       const hasRealFace = Array.isArray(facePts) && facePts.length >= 20;
       canvas.dataset.hasRealFace = hasRealFace ? 'true' : 'false';
-      const handCount = (frame.dominant ? 1 : 0) + (frame.nonDominant ? 1 : 0);
+      const handCount = (drawFrame.dominant ? 1 : 0) + (drawFrame.nonDominant ? 1 : 0);
 
       ctx.save();
       ctx.beginPath();
       ctx.rect(vx, vy, vw, vh);
       ctx.clip();
       ctx.translate(vx, vy);
-      drawViewfinderCorners(ctx, vw, vh);
+      if (!transparentBg) drawViewfinderCorners(ctx, vw, vh);
 
-      let hasRealPose = false;
-      if (frame.pose?.landmarks?.length >= 25) {
-        drawPoseSkeleton(ctx, frame.pose.landmarks, vw, vh);
-        hasRealPose = true;
-      } else if (frame.pose?.keypoints && typeof frame.pose.keypoints === 'object') {
-        const kpArr = new Array(25).fill(null);
-        for (const k of Object.keys(frame.pose.keypoints)) {
-          const ki = Number(k);
-          if (!isNaN(ki) && ki >= 0 && ki < 25) kpArr[ki] = frame.pose.keypoints[k];
-        }
-        if (kpArr[11] && kpArr[12]) {
-          drawPoseSkeleton(ctx, kpArr, vw, vh);
+      ctx.globalAlpha = skeletonOpacity;
+      if (skeletonOpacity > 0) {
+        let hasRealPose = false;
+        if (drawFrame.pose?.landmarks?.length >= 25) {
+          drawPoseSkeleton(ctx, drawFrame.pose.landmarks, vw, vh);
           hasRealPose = true;
-        }
-      }
-      drawCompactHolisticBackdrop(ctx, vw, vh, frame.pose, frame.face, hasRealFace, hasRealPose);
-      if (hasRealFace) {
-        if (facePts.length >= 400) {
-          drawRealFaceMesh(ctx, facePts, vw, vh);
-        } else {
-          ctx.fillStyle = 'rgba(229, 104, 82, 0.85)';
-          for (const pt of facePts) {
-            ctx.beginPath(); ctx.arc(pt.x * vw, pt.y * vh, 1.8, 0, Math.PI * 2); ctx.fill();
+        } else if (drawFrame.pose?.keypoints && typeof drawFrame.pose.keypoints === 'object') {
+          const kpArr = new Array(25).fill(null);
+          for (const k of Object.keys(drawFrame.pose.keypoints)) {
+            const ki = Number(k);
+            if (!isNaN(ki) && ki >= 0 && ki < 25) kpArr[ki] = drawFrame.pose.keypoints[k];
+          }
+          if (kpArr[11] && kpArr[12]) {
+            drawPoseSkeleton(ctx, kpArr, vw, vh);
+            hasRealPose = true;
           }
         }
+        drawCompactHolisticBackdrop(ctx, vw, vh, drawFrame.pose, drawFrame.face, hasRealFace, hasRealPose);
+        if (hasRealFace) {
+          if (facePts.length >= 400) {
+            drawRealFaceMesh(ctx, facePts, vw, vh);
+          } else {
+            ctx.fillStyle = 'rgba(229, 104, 82, 0.85)';
+            for (const pt of facePts) {
+              ctx.beginPath(); ctx.arc(pt.x * vw, pt.y * vh, 1.8, 0, Math.PI * 2); ctx.fill();
+            }
+          }
+        }
+        if (drawFrame.nonDominant) drawHandSkeleton(ctx, drawFrame.nonDominant.landmarks, vw, vh, '#32a890', `非主手 ${formatHandshapeTag(drawFrame.nonDominant.handshape)} (${drawFrame.nonDominant.palm === 'down' ? '朝下' : '朝上'})`);
+        if (drawFrame.dominant) drawHandSkeleton(ctx, drawFrame.dominant.landmarks, vw, vh, '#f5b841', `主手 ${formatHandshapeTag(drawFrame.dominant.handshape)} (${drawFrame.dominant.palm === 'up' ? '朝上' : '朝下'})`);
       }
-      if (frame.nonDominant) drawHandSkeleton(ctx, frame.nonDominant.landmarks, vw, vh, '#32a890', `非主手 ${formatHandshapeTag(frame.nonDominant.handshape)} (${frame.nonDominant.palm === 'down' ? '朝下' : '朝上'})`);
-      if (frame.dominant) drawHandSkeleton(ctx, frame.dominant.landmarks, vw, vh, '#f5b841', `主手 ${formatHandshapeTag(frame.dominant.handshape)} (${frame.dominant.palm === 'up' ? '朝上' : '朝下'})`);
       ctx.restore();
 
       // 狀態標籤與角落資訊（畫面比例＋臉部狀態提示）
@@ -4034,6 +4151,7 @@
       const cur = getActiveRecogSample();
       loadManualPutMarkUI(cur);
       updateFullSkeletonButtonUI(cur);
+      updateOverlayVideoButtonUI(cur);
     }
 
     function getActiveRecogSample() {
@@ -4061,6 +4179,15 @@
       return '';
     }
 
+    function base64ToBlob(b64, mimeType = 'application/octet-stream') {
+      const clean = String(b64 || '').replace(/\s+/g, '');
+      const bin = atob(clean);
+      const len = bin.length;
+      const bytes = new Uint8Array(len);
+      for (let i = 0; i < len; i++) bytes[i] = bin.charCodeAt(i);
+      return new Blob([bytes], { type: mimeType || 'application/octet-stream' });
+    }
+
     async function gunzipBase64ToString(b64) {
       const clean = String(b64 || '').replace(/\s+/g, '');
       const bin = atob(clean);
@@ -4074,28 +4201,69 @@
       throw new Error('此瀏覽器不支援 DecompressionStream("gzip")，請改用最新版 Chrome / Safari / Edge');
     }
 
+    function sampleHasFullSkeletonFile(sample) {
+      if (!sample || !String(sample.landmarksFileUrl || '').trim()) return false;
+      if (sample._fullFramesLoaded) return true;
+      const sid = String(sample.signerId || '').trim().toUpperCase();
+      const isLegacyNoFaceSigner = /^P0[1-8]$/.test(sid) || /^D\d+$/.test(sid) || sid.startsWith('DEMO');
+      const hasV22Meta = Boolean(String(sample.appVersion || '').trim()) ||
+        (sample.faceDetectPct !== '' && sample.faceDetectPct !== null && sample.faceDetectPct !== undefined && !isNaN(Number(sample.faceDetectPct)));
+      if (isLegacyNoFaceSigner && !hasV22Meta) return false;
+      return true;
+    }
+
     function updateFullSkeletonButtonUI(sample) {
       const btn = document.getElementById('btnLoadFullSkeleton');
+      const badge = document.getElementById('fullSkeletonBadge');
       const msg = document.getElementById('fullSkeletonStatusMsg');
       if (!btn) return;
-      const hasUrl = Boolean(sample && String(sample.landmarksFileUrl || '').trim());
-      btn.classList.toggle('hidden', !hasUrl);
-      if (!hasUrl) {
+      const hasFull = sampleHasFullSkeletonFile(sample);
+      btn.classList.toggle('hidden', !hasFull);
+      if (!hasFull) {
+        if (badge) { badge.classList.add('hidden'); badge.textContent = ''; }
         if (msg) { msg.classList.add('hidden'); msg.textContent = ''; }
         return;
       }
       if (sample._fullFramesLoaded && sample._fullFrames?.length) {
-        btn.textContent = sample._fullFramesHasFace ? '🧬 已載入完整骨架（含臉部）' : '🧬 已載入完整骨架（無臉部資料）';
+        const n = sample._fullFrames.length;
+        const pct = typeof sample._fullFramesFacePct === 'number' ? sample._fullFramesFacePct : (sample._fullFramesHasFace ? 100 : 0);
+        btn.textContent = '📦 重新載入完整骨架';
+        if (badge) {
+          badge.classList.remove('hidden');
+          if (sample._fullFramesHasFace) {
+            badge.style.color = 'var(--sage)';
+            badge.style.borderColor = 'var(--sage)';
+            badge.style.background = '#edf7f4';
+            badge.textContent = `完整骨架 ✅（${n} 格，含臉 ${pct}%）`;
+          } else {
+            badge.style.color = 'var(--warn)';
+            badge.style.borderColor = 'var(--warn)';
+            badge.style.background = '#fff8eb';
+            badge.textContent = `完整骨架（${n} 格，無臉部資料）`;
+          }
+        }
         if (msg) {
           msg.classList.remove('hidden');
           msg.style.color = sample._fullFramesHasFace ? 'var(--sage)' : 'var(--warn)';
+          const cacheNote = sample._fullFramesFromCache ? '（來自本機 IndexedDB 快取，未重複下載）' : '（已存本機 IndexedDB 快取）';
           msg.textContent = sample._fullFramesHasFace
-            ? `✅ 已載入完整骨架（${sample._fullFrames.length} 幀，含 478 點臉部輪廓與非手動數值）`
-            : `ℹ️ 已載入完整骨架（${sample._fullFrames.length} 幀，此筆無臉部資料，維持只畫鼻子、不畫假臉）`;
+            ? `✅ 完整骨架已載入：${n} 格、含臉 ${pct}% ${cacheNote}`
+            : `ℹ️ 此筆完整骨架檔無臉部點（${n} 格，維持只畫鼻子、不產生假臉）${cacheNote}`;
         }
       } else {
-        btn.textContent = '🧬 載入完整骨架（含臉部）';
+        btn.textContent = '📦 載入完整骨架（含臉部）';
+        if (badge) { badge.classList.add('hidden'); badge.textContent = ''; }
         if (msg) { msg.classList.add('hidden'); msg.textContent = ''; }
+      }
+    }
+
+    function updateOverlayVideoButtonUI(sample) {
+      const wrap = document.getElementById('chkShowOverlayVideoWrap');
+      const chk = document.getElementById('chkShowOverlayVideo');
+      const hasVideo = Boolean(sample && String(sample.videoUrl || '').trim());
+      if (wrap) wrap.classList.toggle('hidden', !hasVideo);
+      if (chk) {
+        chk.checked = Boolean(hasVideo && state.overlayVideoActive && !state.overlayVideoIsLocal && state.overlayVideoSampleId === sample.id);
       }
     }
 
@@ -4130,19 +4298,19 @@
       const hasRealFace = Array.isArray(facePts) && facePts.length >= 20;
       const f = frame?.face || null;
       const isFullLoaded = Boolean(meta?.isFullSkeleton || sample?._fullFramesLoaded);
-      const hasUrl = Boolean(sample && String(sample.landmarksFileUrl || '').trim());
+      const hasFullFile = sampleHasFullSkeletonFile(sample);
 
       if (!hasRealFace) {
-        pill.textContent = isFullLoaded || !hasUrl ? '此筆無臉部資料' : '精簡骨架（未載入臉部）';
+        pill.textContent = isFullLoaded || !hasFullFile ? '此筆無臉部資料' : '精簡骨架（未載入臉部）';
         pill.style.color = '#c95238';
         pill.style.borderColor = '#c95238';
         if (notice) {
           notice.classList.remove('hidden');
           notice.style.color = '#c95238';
           notice.style.fontWeight = '700';
-          notice.textContent = (isFullLoaded || !hasUrl)
+          notice.textContent = (isFullLoaded || !hasFullFile)
             ? '⚠️ 此筆無臉部資料（維持只畫鼻子，不繪製假臉）'
-            : 'ℹ️ 目前為試算表精簡骨架（此筆無臉部資料，僅畫鼻子）；可點左側「🧬 載入完整骨架（含臉部）」讀取雲端 478 點資料。';
+            : 'ℹ️ 目前為試算表精簡骨架（此筆無臉部資料，僅畫鼻子）；可點上方「📦 載入完整骨架（含臉部）」讀取雲端 478 點資料。';
         }
         browValEl.textContent = '—';
         if (browBarEl) browBarEl.style.width = '0%';
@@ -4197,29 +4365,110 @@
       }
     }
 
+    function applyFullFramesToSampleAndPlayback(s, fullFrames, info = {}) {
+      const faceFrameCount = fullFrames.filter(f => {
+        const pts = extractNormalizedFacePoints(f);
+        return Array.isArray(pts) && pts.length >= 20;
+      }).length;
+      const hasAnyRealFace = faceFrameCount > 0;
+      const facePct = fullFrames.length ? Math.round((faceFrameCount / fullFrames.length) * 100) : 0;
+
+      s._fullFrames = fullFrames;
+      s._fullFramesLoaded = true;
+      s._fullFramesHasFace = hasAnyRealFace;
+      s._fullFramesFacePct = facePct;
+      s._fullFramesFileName = info.fileName || '';
+      s._fullFramesFromCache = Boolean(info.fromCache);
+
+      const newMeta = {
+        sample: s,
+        sampleId: s.id,
+        signerId: s.signerId,
+        objectId: s.objectId,
+        actualPlacement: s.placementLabel,
+        handedness: s.handedness || 'right',
+        videoWidth: info.videoWidth || s.videoWidth || 0,
+        videoHeight: info.videoHeight || s.videoHeight || 0,
+        fps: info.fps || s.fps,
+        putOnly: false,
+        isFullSkeleton: true,
+        hasAnyRealFace,
+        title: `[${s.signerId || 'D01'}] ${s.label} [完整骨架${hasAnyRealFace ? `·含臉 ${facePct}%` : '·無臉部'}]`
+      };
+
+      // 若目前已經在播放同一筆的影片疊圖，無縫切換骨架資料而不中斷影片播放
+      if (state.overlayVideoActive && state.overlayVideoSampleId === s.id) {
+        state.recogFrames = fullFrames;
+        state.recogMeta = newMeta;
+        const mode = document.getElementById('recogAspectSelect')?.value || getSavedAspectMode();
+        const arInfo = resolveSampleAspectRatio(s, mode);
+        state.recogLastResult = analyzeLandmarkSequence(fullFrames, newMeta.objectId, newMeta.fps, {
+          excludeSampleId: newMeta.sampleId || null,
+          handedness: newMeta.handedness || 'right',
+          aspectRatio: arInfo.ratio,
+          sample: s,
+          placementMethod: document.getElementById('qaMethodSelect')?.value || 'prototype',
+          featureSet: document.getElementById('qaFeatureSetSelect')?.value || 'all'
+        });
+        updateFullSkeletonButtonUI(s);
+        renderOverlayForVideoTime();
+        return;
+      }
+
+      startRecognitionPlayback(fullFrames, newMeta);
+      updateFullSkeletonButtonUI(s);
+    }
+
     async function loadFullSkeletonForCurrentSample() {
       const s = getActiveRecogSample();
       if (!s) {
         alert('請先選擇要重播的真實語料樣本。');
         return;
       }
-      if (!String(s.landmarksFileUrl || '').trim()) {
-        alert('此筆樣本沒有 landmarks_file_url，無法從雲端載入完整骨架。');
+      if (!sampleHasFullSkeletonFile(s)) {
+        alert('此筆樣本沒有完整骨架檔（P01–P08 舊資料無臉部資料）。');
         return;
       }
+      const btn = document.getElementById('btnLoadFullSkeleton');
+      const msg = document.getElementById('fullSkeletonStatusMsg');
+
+      // 1. 優先檢查 IndexedDB 快取（同一 sample id 不重複下載）
+      if (!s._fullFramesLoaded) {
+        try {
+          const cached = await idbGet('full_frames', s.id);
+          if (cached && Array.isArray(cached.frames) && cached.frames.length &&
+              (!cached.landmarksFileUrl || cached.landmarksFileUrl === s.landmarksFileUrl)) {
+            applyFullFramesToSampleAndPlayback(s, cached.frames, {
+              fileName: cached.fileName || '',
+              videoWidth: cached.videoWidth || s.videoWidth || 0,
+              videoHeight: cached.videoHeight || s.videoHeight || 0,
+              fps: cached.fps || s.fps,
+              fromCache: true
+            });
+            return;
+          }
+        } catch (e) {}
+      }
+
       const ep = getGsEndpoint();
       if (!ep) {
-        alert('請先在第 1 分頁綁定 Google Apps Script 網址，才能讀取雲端完整骨架檔案。');
+        if (msg) {
+          msg.classList.remove('hidden');
+          msg.style.color = '#c95238';
+          msg.textContent = '❌ 尚未綁定 Google Apps Script 網址，無法讀取雲端完整骨架（目前繼續使用精簡骨架）。';
+        }
         return;
       }
       const fileId = extractDriveFileId(s.landmarksFileUrl);
       if (!fileId) {
-        alert('無法從 landmarks_file_url 解析 Google 雲端檔案 ID：' + s.landmarksFileUrl);
+        if (msg) {
+          msg.classList.remove('hidden');
+          msg.style.color = '#c95238';
+          msg.textContent = `❌ 無法解析 landmarks_file_url 檔案 ID（目前繼續使用精簡骨架）。`;
+        }
         return;
       }
 
-      const btn = document.getElementById('btnLoadFullSkeleton');
-      const msg = document.getElementById('fullSkeletonStatusMsg');
       if (btn) { btn.disabled = true; btn.textContent = '⏳ 正在載入並解壓完整骨架...'; }
       if (msg) {
         msg.classList.remove('hidden');
@@ -4234,21 +4483,26 @@
           body: JSON.stringify({
             action: 'get_file',
             file_id: fileId,
-            url: s.landmarksFileUrl
+            file_url: s.landmarksFileUrl
           })
         });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const data = await res.json();
         if (!data?.ok) {
           const errStr = String(data?.error || '讀取失敗');
           if (errStr.includes('Unknown action')) {
-            throw new Error('Apps Script 尚未新增 get_file 動作，請更新至 v2.9 並以「管理部署作業→建立新版本」重新部署。');
+            throw new Error('Apps Script 尚未新增 get_file 動作，請更新至 v2.10 並以「管理部署作業→建立新版本」重新部署。');
           }
           throw new Error(errStr);
         }
 
         let jsonStr = '';
-        if (data.encoding === 'gzip_base64' && data.base64_data) {
+        const isGzip = data.encoding === 'gzip_base64' || /\.gz$/i.test(String(data.file_name || '')) || String(data.mime_type || '').includes('gzip');
+        if (data.base64_data && isGzip) {
           jsonStr = await gunzipBase64ToString(data.base64_data);
+        } else if (data.base64_data && (data.encoding === 'base64' || !data.json_content)) {
+          const blob = base64ToBlob(data.base64_data, 'application/json');
+          jsonStr = await blob.text();
         } else if (typeof data.json_content === 'string') {
           jsonStr = data.json_content;
         } else if (typeof data.content === 'string') {
@@ -4272,45 +4526,379 @@
           throw new Error('雲端骨架檔案內沒有可用影格');
         }
 
-        const hasAnyRealFace = fullFrames.some(f => Boolean(extractNormalizedFacePoints(f)));
-        s._fullFrames = fullFrames;
-        s._fullFramesLoaded = true;
-        s._fullFramesHasFace = hasAnyRealFace;
-        s._fullFramesFileName = data.file_name || '';
+        // 寫入 IndexedDB 快取（同一 sample id 下次不用再下載）
+        try {
+          await idbPut('full_frames', {
+            id: s.id,
+            landmarksFileUrl: s.landmarksFileUrl,
+            fileName: data.file_name || '',
+            videoWidth: parsed.video_width || s.videoWidth || 0,
+            videoHeight: parsed.video_height || s.videoHeight || 0,
+            fps: parsed.fps || s.fps || 15,
+            savedAt: Date.now(),
+            frames: fullFrames
+          });
+        } catch (cacheErr) {}
 
-        const arInfo = resolveSampleAspectRatio(s, document.getElementById('recogAspectSelect')?.value || getSavedAspectMode());
-        startRecognitionPlayback(fullFrames, {
-          sample: s,
-          sampleId: s.id,
-          signerId: s.signerId,
-          objectId: s.objectId,
-          actualPlacement: s.placementLabel,
-          handedness: s.handedness || 'right',
+        applyFullFramesToSampleAndPlayback(s, fullFrames, {
+          fileName: data.file_name || '',
           videoWidth: parsed.video_width || s.videoWidth || 0,
           videoHeight: parsed.video_height || s.videoHeight || 0,
           fps: parsed.fps || s.fps,
-          putOnly: false,
-          isFullSkeleton: true,
-          hasAnyRealFace,
-          title: `[${s.signerId || 'D01'}] ${s.label} [完整骨架${hasAnyRealFace ? '·含臉部' : '·無臉部'}]`
+          fromCache: false
         });
-        updateFullSkeletonButtonUI(s);
       } catch (err) {
+        // 失敗時保留原精簡骨架，絕不產生假臉、假骨架
         if (msg) {
           msg.classList.remove('hidden');
           msg.style.color = '#c95238';
-          msg.textContent = `❌ 載入完整骨架失敗：${err?.message || err}`;
+          msg.textContent = `❌ 載入完整骨架失敗：${err?.message || err}（已保留精簡骨架，未產生假資料）`;
         }
       } finally {
         if (btn) btn.disabled = false;
-        if (!s._fullFramesLoaded && btn) btn.textContent = '🧬 載入完整骨架（含臉部）';
+        if (!s._fullFramesLoaded && btn) btn.textContent = '📦 載入完整骨架（含臉部）';
       }
+    }
+
+    // =========================================================================
+    // 任務 3：🎬 影片＋骨架疊圖控制器（雲端 get_file / 本機影片、精準對齊、微調）
+    // =========================================================================
+    function getOverlayVideoDurationMs(ovVid, frames, meta) {
+      if (ovVid && isFinite(ovVid.duration) && ovVid.duration > 0) {
+        return Math.round(ovVid.duration * 1000);
+      }
+      if (frames && frames.length) {
+        const lastMs = getRecogFrameTimestampMs(frames, frames.length - 1, meta?.fps);
+        if (lastMs > 0) return lastMs;
+      }
+      return 3000;
+    }
+
+    function findClosestFrameIndexByMs(frames, targetMs, fpsHint = 30) {
+      if (!frames || !frames.length) return 0;
+      let bestIdx = 0;
+      let bestDiff = Infinity;
+      for (let i = 0; i < frames.length; i++) {
+        const t = getRecogFrameTimestampMs(frames, i, fpsHint);
+        const diff = Math.abs(t - targetMs);
+        if (diff < bestDiff) {
+          bestDiff = diff;
+          bestIdx = i;
+        }
+      }
+      return bestIdx;
+    }
+
+    function renderOverlayForVideoTime(overrideMs = null) {
+      if (!state.overlayVideoActive) return;
+      const ovVid = document.getElementById('recogOverlayVideo');
+      const frames = state.recogFrames || [];
+      const meta = state.recogMeta;
+      if (!ovVid || !frames.length || !meta) return;
+      const vidMs = (overrideMs !== null && isFinite(overrideMs))
+        ? Math.max(0, Math.round(overrideMs))
+        : Math.max(0, Math.round((ovVid.currentTime || 0) * 1000));
+      const targetMs = vidMs + (Number(state.overlayTimeOffsetMs) || 0);
+      const idx = findClosestFrameIndexByMs(frames, targetMs, meta.fps);
+      renderRecogAtIndex(idx, { overlayVideoMs: vidMs });
+    }
+
+    function startOverlayVideoSyncLoop() {
+      if (state.overlayVideoRafId) {
+        cancelAnimationFrame(state.overlayVideoRafId);
+        state.overlayVideoRafId = null;
+      }
+      const ovVid = document.getElementById('recogOverlayVideo');
+      if (!state.overlayVideoActive || !ovVid) return;
+      function tick() {
+        if (!state.overlayVideoActive) {
+          state.overlayVideoRafId = null;
+          return;
+        }
+        renderOverlayForVideoTime();
+        if (!ovVid.paused && !ovVid.ended) {
+          state.overlayVideoRafId = requestAnimationFrame(tick);
+        } else {
+          state.overlayVideoRafId = null;
+        }
+      }
+      state.overlayVideoRafId = requestAnimationFrame(tick);
+    }
+
+    function onOverlayTuningChange() {
+      const opRange = document.getElementById('overlayOpacityRange');
+      const opVal = document.getElementById('overlayOpacityVal');
+      const flipChk = document.getElementById('chkOverlayFlipX');
+      const offInp = document.getElementById('overlayTimeOffsetInput');
+      const opPct = Math.max(0, Math.min(100, Number(opRange?.value ?? 85)));
+      state.overlayVideoOpacity = opPct / 100;
+      if (opVal) opVal.textContent = `${opPct}%`;
+      state.overlayFlipX = Boolean(flipChk?.checked);
+      state.overlayTimeOffsetMs = Number(offInp?.value || 0) || 0;
+      if (state.overlayVideoActive) {
+        renderOverlayForVideoTime();
+      }
+    }
+
+    function nudgeOverlayTimeOffset(deltaMs) {
+      const offInp = document.getElementById('overlayTimeOffsetInput');
+      if (!offInp) return;
+      const cur = Number(offInp.value || 0) || 0;
+      offInp.value = String(cur + deltaMs);
+      onOverlayTuningChange();
+    }
+
+    function closeOverlayVideo(silent = false) {
+      if (state.overlayVideoRafId) {
+        cancelAnimationFrame(state.overlayVideoRafId);
+        state.overlayVideoRafId = null;
+      }
+      const ovVid = document.getElementById('recogOverlayVideo');
+      if (ovVid) {
+        try { ovVid.pause(); } catch (e) {}
+        ovVid.onplay = null;
+        ovVid.onpause = null;
+        ovVid.onended = null;
+        ovVid.onseeked = null;
+        ovVid.ontimeupdate = null;
+        ovVid.onloadedmetadata = null;
+        ovVid.removeAttribute('src');
+        try { ovVid.load(); } catch (e) {}
+        ovVid.classList.add('hidden');
+      }
+      if (state._localOverlayBlobUrl) {
+        try { URL.revokeObjectURL(state._localOverlayBlobUrl); } catch (e) {}
+        state._localOverlayBlobUrl = null;
+      }
+      state.overlayVideoActive = false;
+      state.overlayVideoSampleId = '';
+      state.overlayVideoIsLocal = false;
+
+      const ctrl = document.getElementById('videoOverlayControls');
+      if (ctrl) ctrl.classList.add('hidden');
+      const chk = document.getElementById('chkShowOverlayVideo');
+      if (chk) chk.checked = false;
+      const msg = document.getElementById('videoOverlayStatusMsg');
+      if (msg && !silent) {
+        msg.classList.add('hidden');
+        msg.textContent = '';
+      }
+      if (!silent && state.recogFrames?.length && state.recogMeta) {
+        const scr = document.getElementById('recogScrubber');
+        if (scr) {
+          scr.dataset.mode = 'frame';
+          scr.max = Math.max(0, state.recogFrames.length - 1);
+          scr.value = Math.max(0, Math.min(state.recogFrameIdx || 0, state.recogFrames.length - 1));
+        }
+        renderRecogAtIndex(Math.max(0, Math.min(state.recogFrameIdx || 0, state.recogFrames.length - 1)));
+      }
+    }
+
+    async function activateOverlayVideoUrl(blobUrl, sample, isLocal = false, fileName = '') {
+      const ovVid = document.getElementById('recogOverlayVideo');
+      const ctrl = document.getElementById('videoOverlayControls');
+      const msg = document.getElementById('videoOverlayStatusMsg');
+      if (!ovVid) return;
+
+      if (state.recogAnimId) {
+        cancelAnimationFrame(state.recogAnimId);
+        state.recogAnimId = null;
+      }
+      if (state.overlayVideoRafId) {
+        cancelAnimationFrame(state.overlayVideoRafId);
+        state.overlayVideoRafId = null;
+      }
+
+      if (!state.recogFrames?.length || (sample && state.recogMeta?.sampleId !== sample.id)) {
+        if (sample) runDbSampleRecognition(false);
+        if (state.recogAnimId) {
+          cancelAnimationFrame(state.recogAnimId);
+          state.recogAnimId = null;
+        }
+      }
+
+      state.overlayVideoActive = true;
+      state.overlayVideoSampleId = sample?.id || state.recogMeta?.sampleId || '';
+      state.overlayVideoIsLocal = Boolean(isLocal);
+      onOverlayTuningChange();
+
+      ovVid.classList.remove('hidden');
+      if (ctrl) ctrl.classList.remove('hidden');
+      const chk = document.getElementById('chkShowOverlayVideo');
+      if (chk) chk.checked = !isLocal;
+
+      const scr = document.getElementById('recogScrubber');
+      if (scr) scr.dataset.mode = 'video_ms';
+
+      const syncOnce = () => {
+        if (!state.overlayVideoActive) return;
+        renderOverlayForVideoTime();
+      };
+
+      ovVid.onloadedmetadata = () => {
+        if (!state.overlayVideoActive) return;
+        const vw = ovVid.videoWidth || 0;
+        const vh = ovVid.videoHeight || 0;
+        if (msg) {
+          msg.classList.remove('hidden');
+          msg.style.color = 'var(--sage)';
+          const srcLabel = isLocal ? `本機影片「${fileName || '已選擇'}」` : `雲端影片「${fileName || 'raw.webm'}」`;
+          const dimLabel = (vw > 0 && vh > 0) ? ` · 解析度 ${vw}×${vh}（依原比例顯示，不拉伸）` : '';
+          msg.textContent = `🎬 已開啟影片＋骨架疊圖：${srcLabel}${dimLabel}。可拖時間軸、調透明度/翻轉/偏移，並按「放開始／放結束」記錄影片時間。`;
+        }
+        syncOnce();
+      };
+      ovVid.onplay = () => {
+        state.recogPaused = false;
+        const btn = document.getElementById('btnRecogPlayPause');
+        if (btn) btn.textContent = '⏸ 暫停';
+        startOverlayVideoSyncLoop();
+      };
+      ovVid.onpause = () => {
+        state.recogPaused = true;
+        if (state.overlayVideoRafId) { cancelAnimationFrame(state.overlayVideoRafId); state.overlayVideoRafId = null; }
+        const btn = document.getElementById('btnRecogPlayPause');
+        if (btn) btn.textContent = ovVid.ended ? '▶ 重播' : '▶ 繼續播放';
+        syncOnce();
+      };
+      ovVid.onended = () => {
+        state.recogPaused = true;
+        if (state.overlayVideoRafId) { cancelAnimationFrame(state.overlayVideoRafId); state.overlayVideoRafId = null; }
+        const btn = document.getElementById('btnRecogPlayPause');
+        if (btn) btn.textContent = '▶ 重播';
+        syncOnce();
+      };
+      ovVid.onseeked = syncOnce;
+      ovVid.ontimeupdate = syncOnce;
+
+      ovVid.muted = true;
+      ovVid.playsInline = true;
+      ovVid.src = blobUrl;
+      ovVid.load();
+
+      try {
+        await ovVid.play();
+      } catch (playErr) {
+        // 部分瀏覽器限制自動播放時維持靜止於第 0 秒並立即可拖曳／按播放
+        state.recogPaused = true;
+        const btn = document.getElementById('btnRecogPlayPause');
+        if (btn) btn.textContent = '▶ 繼續播放';
+        syncOnce();
+      }
+    }
+
+    async function onToggleOverlayVideo(checked) {
+      const chk = document.getElementById('chkShowOverlayVideo');
+      const msg = document.getElementById('videoOverlayStatusMsg');
+      if (!checked) {
+        closeOverlayVideo();
+        return;
+      }
+      const s = getActiveRecogSample();
+      if (!s || !String(s.videoUrl || '').trim()) {
+        if (chk) chk.checked = false;
+        if (msg) {
+          msg.classList.remove('hidden');
+          msg.style.color = '#c95238';
+          msg.textContent = '⚠️ 此筆樣本沒有雲端 video_url，請改用「📂 選擇本機影片」。';
+        }
+        return;
+      }
+
+      // 若本次分頁已下載過同一筆影片，直接使用記憶體 Blob URL 快取
+      const cached = state.overlayVideoCache[s.id];
+      if (cached && cached.url === s.videoUrl && cached.blobUrl) {
+        await activateOverlayVideoUrl(cached.blobUrl, s, false, cached.fileName || '');
+        return;
+      }
+
+      const ep = getGsEndpoint();
+      if (!ep) {
+        if (chk) chk.checked = false;
+        if (msg) {
+          msg.classList.remove('hidden');
+          msg.style.color = '#c95238';
+          msg.textContent = '❌ 尚未綁定 Google Apps Script 網址，無法讀取雲端影片（可改用「📂 選擇本機影片」）。';
+        }
+        return;
+      }
+      const fileId = extractDriveFileId(s.videoUrl);
+      if (!fileId) {
+        if (chk) chk.checked = false;
+        if (msg) {
+          msg.classList.remove('hidden');
+          msg.style.color = '#c95238';
+          msg.textContent = '❌ 無法解析 video_url 的 Google 雲端檔案 ID（可改用「📂 選擇本機影片」）。';
+        }
+        return;
+      }
+
+      if (chk) chk.disabled = true;
+      if (msg) {
+        msg.classList.remove('hidden');
+        msg.style.color = 'var(--muted)';
+        msg.textContent = '☁️ 正在透過 Apps Script get_file 讀取雲端真人影片（請稍候）...';
+      }
+
+      try {
+        const res = await fetch(ep, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({
+            action: 'get_file',
+            file_id: fileId,
+            file_url: s.videoUrl
+          })
+        });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const data = await res.json();
+        if (!data?.ok) {
+          const errStr = String(data?.error || '讀取雲端影片失敗');
+          if (errStr.includes('Unknown action')) {
+            throw new Error('Apps Script 尚未更新至 v2.10（get_file），請透過「管理部署作業→建立新版本」重新部署。');
+          }
+          throw new Error(errStr);
+        }
+        if (!data.base64_data) throw new Error('雲端影片回傳內容為空');
+        const mime = data.mime_type || (/\.mp4$/i.test(data.file_name || '') ? 'video/mp4' : 'video/webm');
+        const blob = base64ToBlob(data.base64_data, mime);
+        const blobUrl = URL.createObjectURL(blob);
+        state.overlayVideoCache[s.id] = { url: s.videoUrl, blobUrl, fileName: data.file_name || '' };
+        await activateOverlayVideoUrl(blobUrl, s, false, data.file_name || '');
+      } catch (err) {
+        if (chk) chk.checked = false;
+        if (msg) {
+          msg.classList.remove('hidden');
+          msg.style.color = '#c95238';
+          msg.textContent = `❌ 讀取雲端影片失敗：${err?.message || err}（可改用「📂 選擇本機影片」，骨架重播不受影響）`;
+        }
+      } finally {
+        if (chk) chk.disabled = false;
+      }
+    }
+
+    async function onPickLocalOverlayVideo(event) {
+      const input = event?.target;
+      const file = input?.files?.[0];
+      if (!file) return;
+      input.value = '';
+      const s = getActiveRecogSample();
+      if (state._localOverlayBlobUrl) {
+        try { URL.revokeObjectURL(state._localOverlayBlobUrl); } catch (e) {}
+      }
+      const blobUrl = URL.createObjectURL(file);
+      state._localOverlayBlobUrl = blobUrl;
+      await activateOverlayVideoUrl(blobUrl, s, true, file.name);
     }
 
     function onRecogDbSelectChange() {
       const s = state.samples.find(x => x.id === document.getElementById('recogDbSelect')?.value);
+      if (state.overlayVideoActive && s && state.overlayVideoSampleId && state.overlayVideoSampleId !== s.id) {
+        closeOverlayVideo(true);
+      }
       loadManualPutMarkUI(s);
       updateFullSkeletonButtonUI(s);
+      updateOverlayVideoButtonUI(s);
       const previewFrame = (s?._fullFramesLoaded && s._fullFrames?.length) ? s._fullFrames[0] : (s?.frames?.[0] || null);
       updateRecogFacePanel(previewFrame, s, { isFullSkeleton: Boolean(s?._fullFramesLoaded) });
     }
@@ -4329,7 +4917,7 @@
       return Math.round(idx * (1000 / Math.max(5, Number(fpsHint) || 30)));
     }
 
-    function renderRecogAtIndex(idx) {
+    function renderRecogAtIndex(idx, opts = {}) {
       const frames = state.recogFrames || [];
       const meta = state.recogMeta;
       if (!frames.length || !meta) return;
@@ -4337,21 +4925,67 @@
       state.recogFrameIdx = safeIdx;
       const canvas = document.getElementById('recogCanvas');
       const curMode = document.getElementById('recogAspectSelect')?.value || getSavedAspectMode();
-      const curAr = resolveSampleAspectRatio(meta.sample || meta, curMode);
+      let curAr = resolveSampleAspectRatio(meta.sample || meta, curMode);
+      const isOverlay = Boolean(state.overlayVideoActive);
+      const ovVid = isOverlay ? document.getElementById('recogOverlayVideo') : null;
+      if (isOverlay && ovVid && ovVid.videoWidth > 0 && ovVid.videoHeight > 0) {
+        curAr = {
+          ratio: ovVid.videoWidth / ovVid.videoHeight,
+          label: `${ovVid.videoWidth}×${ovVid.videoHeight}`
+        };
+      }
       const tMs = getRecogFrameTimestampMs(frames, safeIdx, meta.fps);
-      renderLandmarkFrame(canvas, frames[safeIdx], `${meta.title} · ${safeIdx + 1}/${frames.length} (${tMs}ms)`, {
-        aspectRatio: curAr.ratio, aspectLabel: curAr.label
+      const vidMs = isOverlay
+        ? (typeof opts.overlayVideoMs === 'number' ? opts.overlayVideoMs : Math.round((ovVid?.currentTime || 0) * 1000))
+        : null;
+      const footerNote = isOverlay
+        ? `${meta.title} · 影片 ${vidMs}ms ↔ 骨架 ${safeIdx + 1}/${frames.length} (${tMs}ms)`
+        : `${meta.title} · ${safeIdx + 1}/${frames.length} (${tMs}ms)`;
+
+      renderLandmarkFrame(canvas, frames[safeIdx], footerNote, {
+        aspectRatio: curAr.ratio,
+        aspectLabel: curAr.label,
+        transparentBg: isOverlay,
+        skeletonOpacity: isOverlay ? state.overlayVideoOpacity : 1,
+        flipX: isOverlay ? state.overlayFlipX : false
       });
       updateRecogFacePanel(frames[safeIdx], meta.sample || getActiveRecogSample(), meta);
-      const p = safeIdx / Math.max(1, frames.length - 1);
-      document.getElementById('recogPhaseBanner').textContent = `${meta.title}（${Math.round(p * 100)}% · ${tMs} ms）`;
+
       const scr = document.getElementById('recogScrubber');
-      if (scr) { scr.max = Math.max(0, frames.length - 1); scr.value = safeIdx; }
       const ro = document.getElementById('recogTimeReadout');
-      if (ro) ro.textContent = `${tMs} ms (${safeIdx + 1}/${frames.length})`;
+      if (isOverlay) {
+        const durMs = getOverlayVideoDurationMs(ovVid, frames, meta);
+        document.getElementById('recogPhaseBanner').textContent = `${meta.title} · 🎬 影片 ${vidMs} ms（骨架 ${tMs} ms）`;
+        if (scr) {
+          scr.dataset.mode = 'video_ms';
+          scr.max = Math.max(1, durMs);
+          scr.value = Math.max(0, Math.min(durMs, vidMs));
+        }
+        if (ro) ro.textContent = `🎬 ${vidMs} ms (格 ${safeIdx + 1}/${frames.length})`;
+      } else {
+        const p = safeIdx / Math.max(1, frames.length - 1);
+        document.getElementById('recogPhaseBanner').textContent = `${meta.title}（${Math.round(p * 100)}% · ${tMs} ms）`;
+        if (scr) {
+          scr.dataset.mode = 'frame';
+          scr.max = Math.max(0, frames.length - 1);
+          scr.value = safeIdx;
+        }
+        if (ro) ro.textContent = `${tMs} ms (${safeIdx + 1}/${frames.length})`;
+      }
     }
 
     function toggleRecogPlayPause() {
+      if (state.overlayVideoActive) {
+        const ovVid = document.getElementById('recogOverlayVideo');
+        if (!ovVid) return;
+        if (ovVid.paused || ovVid.ended) {
+          if (ovVid.ended) ovVid.currentTime = 0;
+          ovVid.play().catch(() => {});
+        } else {
+          ovVid.pause();
+        }
+        return;
+      }
       if (!state.recogFrames?.length) {
         runDbSampleRecognition(false);
         return;
@@ -4372,6 +5006,16 @@
 
     function scrubRecogFrame(val) {
       if (!state.recogFrames?.length) return;
+      if (state.overlayVideoActive) {
+        const ovVid = document.getElementById('recogOverlayVideo');
+        if (ovVid) {
+          try { ovVid.pause(); } catch (e) {}
+          const ms = Math.max(0, Number(val) || 0);
+          ovVid.currentTime = ms / 1000;
+          renderOverlayForVideoTime(ms);
+        }
+        return;
+      }
       state.recogPaused = true;
       if (state.recogAnimId) { cancelAnimationFrame(state.recogAnimId); state.recogAnimId = null; }
       const btn = document.getElementById('btnRecogPlayPause');
@@ -4381,6 +5025,18 @@
 
     function stepRecogFrame(delta) {
       if (!state.recogFrames?.length) return;
+      if (state.overlayVideoActive) {
+        const ovVid = document.getElementById('recogOverlayVideo');
+        if (ovVid) {
+          try { ovVid.pause(); } catch (e) {}
+          const nextIdx = Math.max(0, Math.min(state.recogFrames.length - 1, (state.recogFrameIdx || 0) + delta));
+          const frameMs = getRecogFrameTimestampMs(state.recogFrames, nextIdx, state.recogMeta?.fps);
+          const targetVidMs = Math.max(0, frameMs - (Number(state.overlayTimeOffsetMs) || 0));
+          ovVid.currentTime = targetVidMs / 1000;
+          renderOverlayForVideoTime(targetVidMs);
+        }
+        return;
+      }
       state.recogPaused = true;
       if (state.recogAnimId) { cancelAnimationFrame(state.recogAnimId); state.recogAnimId = null; }
       const btn = document.getElementById('btnRecogPlayPause');
@@ -4422,23 +5078,34 @@
     }
 
     function markManualPutTime(which) {
-      if (!state.recogFrames?.length) {
-        runDbSampleRecognition(false);
+      const ovVid = document.getElementById('recogOverlayVideo');
+      const isOverlay = Boolean(state.overlayVideoActive && ovVid && !ovVid.classList.contains('hidden'));
+      let tMs = 0;
+      let srcNote = '';
+      if (isOverlay) {
+        // 任務 4：疊圖模式下以影片目前時間記錄 put_start_ms_manual / put_end_ms_manual
+        tMs = Math.max(0, Math.round((ovVid.currentTime || 0) * 1000));
+        srcNote = `影片時間 ${tMs} ms`;
+      } else {
+        if (!state.recogFrames?.length) {
+          runDbSampleRecognition(false);
+        }
+        const frames = state.recogFrames || [];
+        if (!frames.length) {
+          alert('請先選擇樣本並播放骨架重播畫面。');
+          return;
+        }
+        const idx = Math.max(0, Math.min(state.recogFrameIdx || 0, frames.length - 1));
+        tMs = getRecogFrameTimestampMs(frames, idx, state.recogMeta?.fps);
+        srcNote = `第 ${idx + 1} 格`;
       }
-      const frames = state.recogFrames || [];
-      if (!frames.length) {
-        alert('請先選擇樣本並播放骨架重播畫面。');
-        return;
-      }
-      const idx = Math.max(0, Math.min(state.recogFrameIdx || 0, frames.length - 1));
-      const tMs = getRecogFrameTimestampMs(frames, idx, state.recogMeta?.fps);
       const inp = document.getElementById(which === 'start' ? 'manualPutStartInput' : 'manualPutEndInput');
       if (inp) inp.value = String(tMs);
       const msg = document.getElementById('manualMarkSyncMsg');
       if (msg) {
         msg.textContent = which === 'start'
-          ? `已標記「放開始」＝ ${tMs} ms（第 ${idx + 1} 格）；請按「放結束」並選好類型後按儲存。`
-          : `已標記「放結束」＝ ${tMs} ms（第 ${idx + 1} 格）；請選好 put_type_manual 後按「儲存並同步試算表」。`;
+          ? `已標記「放開始」＝ ${tMs} ms（${srcNote}）；請按「放結束」並選好類型後按儲存。`
+          : `已標記「放結束」＝ ${tMs} ms（${srcNote}）；請選好 put_type_manual 後按「儲存並同步試算表」。`;
       }
     }
 
@@ -4567,24 +5234,31 @@
       const sel = document.getElementById('recogAspectSelect');
       const mode = sel?.value || 'auto';
       try { localStorage.setItem(PLAYBACK_ASPECT_KEY, mode); } catch (e) {}
-      if (state.recogFrames?.length && state.recogMeta) {
+      if (state.overlayVideoActive) {
+        renderOverlayForVideoTime();
+      } else if (state.recogFrames?.length && state.recogMeta) {
         renderRecogAtIndex(Math.max(0, Math.min(state.recogFrameIdx || 0, state.recogFrames.length - 1)));
       }
     }
     function runScenarioRecognition(id, neg=false, negType=null) {
+      if (state.overlayVideoActive) closeOverlayVideo(true);
       const obj = state.objects.find(o => o.id === id) || state.objects[0];
       startRecognitionPlayback(synthesizeSequence({ objectId: id, isNegative: neg, negativeType: negType }, 15, 2.5), { objectId: id, title: neg ? '非放置對照組' : `${obj.name}放在桌子上` });
     }
     function runDbSampleRecognition(putOnly = false) {
       const s = state.samples.find(x => x.id === document.getElementById('recogDbSelect').value);
       if (!s) return;
+      if (state.overlayVideoActive && state.overlayVideoSampleId && state.overlayVideoSampleId !== s.id) {
+        closeOverlayVideo(true);
+      }
       loadManualPutMarkUI(s);
       updateFullSkeletonButtonUI(s);
+      updateOverlayVideoButtonUI(s);
       const arInfo = resolveSampleAspectRatio(s, document.getElementById('recogAspectSelect')?.value || getSavedAspectMode());
       const useFull = Boolean(s._fullFramesLoaded && s._fullFrames?.length);
       const baseFrames = useFull ? s._fullFrames : s.frames;
       let framesToPlay = baseFrames;
-      let titleSuffix = useFull ? ` [完整骨架${s._fullFramesHasFace ? '·含臉部' : '·無臉部'}]` : '';
+      let titleSuffix = useFull ? ` [完整骨架${s._fullFramesHasFace ? `·含臉 ${s._fullFramesFacePct ?? 100}%` : '·無臉部'}]` : '';
       if (putOnly) {
         const step1 = analyzeLandmarkSequence(baseFrames, null, s.fps, {
           forceBlind: true, skipPlacement: true, skipWordMatch: true, aspectRatio: arInfo.ratio, sample: s
@@ -4613,7 +5287,18 @@
         title: `[${s.signerId || 'D01'}] ${s.label}${titleSuffix}`
       });
     }
-    function replayCurrentRecognition() { if (state.recogFrames.length) startRecognitionPlayback(state.recogFrames, state.recogMeta); }
+    function replayCurrentRecognition() {
+      if (state.overlayVideoActive) {
+        const ovVid = document.getElementById('recogOverlayVideo');
+        if (ovVid) {
+          ovVid.currentTime = 0;
+          ovVid.play().catch(() => {});
+          renderOverlayForVideoTime(0);
+          return;
+        }
+      }
+      if (state.recogFrames.length) startRecognitionPlayback(state.recogFrames, state.recogMeta);
+    }
     function resumeRecognitionLoop() {
       const frames = state.recogFrames || [];
       const meta = state.recogMeta;
@@ -4621,7 +5306,7 @@
       if (!frames.length || !meta || !res) return;
       let last = 0;
       function step(ts) {
-        if (state.recogPaused) return;
+        if (state.recogPaused || state.overlayVideoActive) return;
         if (!last) last = ts;
         if (ts - last >= 55) {
           last = ts;
@@ -4684,6 +5369,11 @@
       const activeSmp = meta.sample || getActiveRecogSample();
       loadManualPutMarkUI(activeSmp);
       updateFullSkeletonButtonUI(activeSmp);
+      updateOverlayVideoButtonUI(activeSmp);
+      if (state.overlayVideoActive && activeSmp && state.overlayVideoSampleId === activeSmp.id) {
+        renderOverlayForVideoTime();
+        return;
+      }
       renderRecogAtIndex(0);
       resumeRecognitionLoop();
     }
@@ -7623,6 +8313,10 @@
     function switchTab(t) {
       if (t === 'avatar' && !ENABLE_AVATAR) return;
       if (t !== 'record') autoCloseCameraIfIdle();
+      if (t !== 'recognize' && state.overlayVideoActive) {
+        const ovVid = document.getElementById('recogOverlayVideo');
+        if (ovVid && !ovVid.paused) { try { ovVid.pause(); } catch (e) {} }
+      }
       state.activeTab = t;
       ['record','rules','recognize','avatar','learn'].forEach(k => document.getElementById('tab-'+k).classList.toggle('hidden', k!==t || (k==='avatar' && !ENABLE_AVATAR)));
       document.querySelectorAll('.tab-btn').forEach(b => b.setAttribute('data-active', String(b.dataset.tab===t)));
@@ -8194,6 +8888,8 @@
             putStartMsManual: r.put_start_ms_manual !== undefined && r.put_start_ms_manual !== '' ? Number(r.put_start_ms_manual) : '',
             putEndMsManual: r.put_end_ms_manual !== undefined && r.put_end_ms_manual !== '' ? Number(r.put_end_ms_manual) : '',
             putTypeManual: String(r.put_type_manual || '').trim(),
+            appVersion: String(r.app_version || '').trim(),
+            faceDetectPct: r.face_detect_pct !== undefined && r.face_detect_pct !== '' ? Number(r.face_detect_pct) : '',
             frames
           });
           state.samples = state.samples.filter(x => x.id !== smp.id);
