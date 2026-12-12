@@ -142,6 +142,21 @@
     .space-y > * + * { margin-top: 14px; }
     .space-y-sm > * + * { margin-top: 8px; }
     .muted { color: var(--muted); font-size: 12px; }
+    .help-tip-wrap { position: relative; display: inline-flex; align-items: center; }
+    .help-tip-btn {
+      display: inline-flex; align-items: center; justify-content: center;
+      width: 22px; height: 22px; border-radius: 999px;
+      border: 1px solid rgba(128,90,213,0.45); background: #fff; color: #553c9a;
+      font-size: 12px; font-weight: 800; cursor: help; padding: 0; line-height: 1;
+    }
+    .help-tip-pop {
+      display: none; position: absolute; left: 0; bottom: calc(100% + 8px); z-index: 60;
+      width: 320px; max-width: 82vw; background: #1e293b; color: #f8fafc;
+      border-radius: 10px; padding: 10px 12px; font-size: 12px; line-height: 1.55;
+      box-shadow: 0 10px 28px rgba(15,23,42,0.32); pointer-events: none; text-align: left;
+    }
+    .help-tip-wrap:hover .help-tip-pop,
+    .help-tip-wrap:focus-within .help-tip-pop { display: block; }
   </style>
 </head>
 <body>
@@ -612,7 +627,7 @@
           <div class="between">
             <div>
               <div style="font-weight:800;font-size:14px;">🎯 放偵測 vs 人工標記驗證（命中率・誤報率含地點單詞 <code>word_loc</code>）</div>
-              <div class="muted" style="font-size:11.5px;">以人工標記（<code>put_type_manual</code>：代形詞放／詞彙放／操弄／不是放）與地點單詞（<code>clip_type = word_loc</code>）為對照，驗證現行自動「放」偵測（門檻 <code>putScore ≥ 0.50</code>，不自動修改門檻）。</div>
+              <div class="muted" style="font-size:11.5px;">以人工標記（<code>put_type_manual</code>：代形詞放／詞彙放／不是放／難以分類，含 <code>put_subtype_manual</code> 次類；舊「操弄」自動計入代形詞放 D）與地點單詞（<code>clip_type = word_loc</code>）為對照，驗證現行自動「放」偵測（門檻 <code>putScore ≥ 0.50</code>，不自動修改門檻）。</div>
             </div>
             <div class="row" style="gap:6px;">
               <span id="qaManualEvalBadge" class="pill">—</span>
@@ -876,18 +891,36 @@
           </div>
           <div class="between" style="gap:8px;flex-wrap:wrap;">
             <div class="row" style="gap:8px;flex-wrap:wrap;align-items:center;">
-              <label style="font-size:12px;font-weight:700;">put_type_manual：</label>
-              <select id="manualPutTypeSelect" style="width:auto;min-width:150px;font-size:12.5px;">
-                <option value="">— 未標記 —</option>
+              <label style="font-size:12px;font-weight:700;">put_type_manual（大類）：</label>
+              <select id="manualPutTypeSelect" style="width:auto;min-width:150px;font-size:12.5px;" onchange="onManualPutTypeChange()">
+                <option value="">（空白）</option>
                 <option value="代形詞放">代形詞放</option>
                 <option value="詞彙放">詞彙放</option>
-                <option value="操弄">操弄</option>
                 <option value="不是放">不是放</option>
+                <option value="難以分類">難以分類</option>
               </select>
               <button id="btnSaveManualPutMark" class="btn btn-primary btn-sm" onclick="saveManualPutMark()">💾 儲存並同步試算表</button>
               <button id="btnSyncAllManualMarks" class="btn btn-sm" onclick="syncAllManualPutMarksToGs()" title="把本機所有已標記的樣本一次同步到 Google 試算表">☁️ 同步全部標記</button>
             </div>
             <span id="manualMarkSyncMsg" class="muted" style="font-size:11.5px;">播放或拖曳時間軸後按「放開始」「放結束」，選好類型按儲存即可。</span>
+          </div>
+          <div class="row" style="gap:8px;flex-wrap:wrap;align-items:center;">
+            <label style="font-size:12px;font-weight:700;">小類（<code>put_subtype_manual</code>）：</label>
+            <select id="manualPutSubtypeSelect" style="width:auto;min-width:240px;max-width:100%;font-size:12.5px;opacity:0.55;background:#f1f5f9;cursor:not-allowed;" disabled onchange="onManualPutSubtypeChange()">
+              <option value="">（空白）</option>
+            </select>
+            <span class="help-tip-wrap">
+              <button id="manualPutSubtypeHelpBtn" type="button" class="help-tip-btn" aria-label="小類判斷規則" title="1. 手好像「拿著」東西去放嗎？是 → D&#10;2. 放的手形和名詞手形一樣嗎？一樣 → A；換了 → B&#10;3. 選 A 時，這個手形別的東西也能用嗎？能 → A2；只有這個名詞 → A1&#10;4. 猶豫超過 10 秒 → C">❓</button>
+              <div id="manualPutSubtypeHelpPop" class="help-tip-pop" role="tooltip">
+                <div style="font-weight:800;margin-bottom:4px;color:#fde68a;">代形詞小類判斷規則</div>
+                <div>1. 手好像「拿著」東西去放嗎？是 → <b>D</b></div>
+                <div>2. 放的手形和名詞手形一樣嗎？一樣 → <b>A</b>；換了 → <b>B</b></div>
+                <div>3. 選 A 時，這個手形別的東西也能用嗎？能 → <b>A2</b>；只有這個名詞 → <b>A1</b></div>
+                <div>4. 猶豫超過 10 秒 → <b>C</b></div>
+              </div>
+            </span>
+            <span id="manualPutSubtypeL3Hint" class="hidden" style="font-size:11.5px;font-weight:700;color:#8a5300;background:#fff8eb;border:1px solid #f0c987;border-radius:6px;padding:2px 8px;">📝 請在研究日誌記下是哪個詞</span>
+            <span id="manualPutLegacyNote" class="hidden" style="font-size:11px;color:#553c9a;"></span>
           </div>
           <div class="row" style="gap:12px;flex-wrap:wrap;align-items:center;padding-top:4px;border-top:1px dashed rgba(128,90,213,0.22);">
             <label style="font-size:12px;font-weight:700;display:inline-flex;align-items:center;gap:6px;">
@@ -4228,7 +4261,9 @@
       if (sel) {
         sel.innerHTML = list.map(s => {
           const plZh = PLACEMENT_CLASS_META[s.placementLabel]?.zh || formatPlacementZh(s.ground, s.relation);
-          const markTag = s.putTypeManual ? `🏷️[${s.putTypeManual}] ` : '';
+          const normM = normalizeManualPutFields(s.putTypeManual, s.putSubtypeManual);
+          const subCode = getPutSubtypeCode(normM.subtype);
+          const markTag = normM.type ? `🏷️[${normM.type}${subCode ? `·${subCode}` : ''}] ` : '';
           return `<option value="${s.id}">${markTag}[${s.signerId || 'D01'}] ${s.label} · ${plZh} (${s.frameCount || s.frames?.length || 0}f)</option>`;
         }).join('');
         if (prevVal && list.some(s => s.id === prevVal)) sel.value = prevVal;
@@ -5336,6 +5371,61 @@
       renderRecogAtIndex((state.recogFrameIdx || 0) + delta);
     }
 
+    const PUT_SUBTYPE_OPTIONS = {
+      '代形詞放': [
+        { code: 'A1', value: 'A1 名詞手形直接放', label: 'A1 名詞手形直接放（名詞本身移到位置，例：蘋果、用筆的手形）' },
+        { code: 'A2', value: 'A2 整體代形詞', label: 'A2 整體代形詞（名詞手形就是固定代形詞，例：車、飛機）' },
+        { code: 'B',  value: 'B 取外形手形', label: 'B 取外形手形（打完名詞換成表示外形的手形，例：書用方形手形、筆改用長條狀）' },
+        { code: 'D',  value: 'D 操弄代形詞', label: 'D 操弄代形詞（手好像拿著東西去放，例：手持杯子）' },
+        { code: 'C',  value: 'C 難以分類', label: 'C 難以分類（是代形詞，但分不出哪一小類）' }
+      ],
+      '詞彙放': [
+        { code: 'L1', value: 'L1 一般詞彙「放」', label: 'L1 一般詞彙「放」' },
+        { code: 'L2', value: 'L2 丟下', label: 'L2 丟下（用「丟下」代替放，例：衣服）' },
+        { code: 'L3', value: 'L3 其他動詞', label: 'L3 其他動詞（例如掛、塞…）' }
+      ]
+    };
+
+    function getPutSubtypeCode(rawSubtype) {
+      const s = String(rawSubtype ?? '').trim();
+      if (!s) return '';
+      const m = s.match(/^(A1|A2|B|D|C|L1|L2|L3)(?:\s|$)/i);
+      return m ? m[1].toUpperCase() : '';
+    }
+
+    function canonicalizePutSubtype(putType, rawSubtype) {
+      const s = String(rawSubtype ?? '').trim();
+      if (!s) return '';
+      const list = PUT_SUBTYPE_OPTIONS[putType] || [];
+      const exact = list.find(o => o.value === s);
+      if (exact) return exact.value;
+      const code = getPutSubtypeCode(s);
+      if (code) {
+        const byCode = list.find(o => o.code === code);
+        if (byCode) return byCode.value;
+      }
+      return s;
+    }
+
+    // 舊資料相容：已存的「操弄」自動對應為「代形詞放」＋「D 操弄代形詞」（不主動改寫原始資料，按儲存才寫回試算表）
+    function normalizeManualPutFields(rawType, rawSubtype) {
+      const origType = String(rawType ?? '').trim();
+      let type = origType;
+      let subtype = String(rawSubtype ?? '').trim();
+      let isLegacyManip = false;
+      if (type === '操弄') {
+        type = '代形詞放';
+        if (!subtype) subtype = 'D 操弄代形詞';
+        isLegacyManip = true;
+      }
+      if (type === '代形詞放' || type === '詞彙放') {
+        subtype = canonicalizePutSubtype(type, subtype);
+      } else {
+        subtype = '';
+      }
+      return { type, subtype, subtypeCode: getPutSubtypeCode(subtype), isLegacyManip };
+    }
+
     function setSelectValuePreserveLegacy(sel, val) {
       if (!sel) return;
       sel.querySelectorAll('option.legacy-custom-opt').forEach(o => o.remove());
@@ -5350,39 +5440,101 @@
       sel.value = v;
     }
 
+    function updateManualPutSubtypeHints() {
+      const subSel = document.getElementById('manualPutSubtypeSelect');
+      const l3Hint = document.getElementById('manualPutSubtypeL3Hint');
+      if (!l3Hint) return;
+      const code = getPutSubtypeCode(subSel?.value || '');
+      if (!subSel?.disabled && code === 'L3') {
+        l3Hint.classList.remove('hidden');
+      } else {
+        l3Hint.classList.add('hidden');
+      }
+    }
+
+    function populateManualPutSubtypeSelect(putType, selectedSubtype = '') {
+      const subSel = document.getElementById('manualPutSubtypeSelect');
+      if (!subSel) return;
+      const opts = PUT_SUBTYPE_OPTIONS[putType];
+      if (!opts || !opts.length) {
+        subSel.innerHTML = '<option value="">（空白）</option>';
+        subSel.value = '';
+        subSel.disabled = true;
+        subSel.style.opacity = '0.55';
+        subSel.style.background = '#f1f5f9';
+        subSel.style.cursor = 'not-allowed';
+      } else {
+        subSel.innerHTML = '<option value="">（空白）</option>' +
+          opts.map(o => `<option value="${o.value}">${o.label}</option>`).join('');
+        subSel.disabled = false;
+        subSel.style.opacity = '';
+        subSel.style.background = '';
+        subSel.style.cursor = '';
+        setSelectValuePreserveLegacy(subSel, canonicalizePutSubtype(putType, selectedSubtype));
+      }
+      updateManualPutSubtypeHints();
+    }
+
+    function onManualPutTypeChange() {
+      const typeSel = document.getElementById('manualPutTypeSelect');
+      const legacyNote = document.getElementById('manualPutLegacyNote');
+      const newType = String(typeSel?.value ?? '').trim();
+      // 切換大類時，小類自動清空，避免代形詞小類留在詞彙放上
+      populateManualPutSubtypeSelect(newType, '');
+      if (legacyNote) { legacyNote.textContent = ''; legacyNote.classList.add('hidden'); }
+    }
+
+    function onManualPutSubtypeChange() {
+      updateManualPutSubtypeHints();
+    }
+
     function loadManualPutMarkUI(sample) {
       const startInp = document.getElementById('manualPutStartInput');
       const endInp = document.getElementById('manualPutEndInput');
       const typeSel = document.getElementById('manualPutTypeSelect');
       const gsSel = document.getElementById('manualGroundSignedSelect');
       const nrSel = document.getElementById('manualNdhRoleSelect');
+      const legacyNote = document.getElementById('manualPutLegacyNote');
       const pill = document.getElementById('manualMarkStatusPill');
       const msg = document.getElementById('manualMarkSyncMsg');
       if (!startInp || !endInp || !typeSel) return;
       if (!sample) {
         startInp.value = '';
         endInp.value = '';
-        typeSel.value = '';
+        setSelectValuePreserveLegacy(typeSel, '');
+        populateManualPutSubtypeSelect('', '');
         setSelectValuePreserveLegacy(gsSel, '');
         setSelectValuePreserveLegacy(nrSel, '');
+        if (legacyNote) { legacyNote.textContent = ''; legacyNote.classList.add('hidden'); }
         if (pill) { pill.textContent = '尚未選擇樣本'; pill.style.color = ''; }
         return;
       }
       const sMs = sample.putStartMsManual;
       const eMs = sample.putEndMsManual;
-      const typ = String(sample.putTypeManual || '').trim();
+      const norm = normalizeManualPutFields(sample.putTypeManual, sample.putSubtypeManual ?? sample.put_subtype_manual);
       const gs = String(sample.groundSigned ?? sample.ground_signed ?? '').trim();
       const nr = String(sample.ndhRole ?? sample.ndh_role ?? '').trim();
       startInp.value = (sMs !== '' && sMs !== null && sMs !== undefined && !isNaN(Number(sMs))) ? Math.round(Number(sMs)) : '';
       endInp.value = (eMs !== '' && eMs !== null && eMs !== undefined && !isNaN(Number(eMs))) ? Math.round(Number(eMs)) : '';
-      typeSel.value = typ;
+      setSelectValuePreserveLegacy(typeSel, norm.type);
+      populateManualPutSubtypeSelect(norm.type, norm.subtype);
       setSelectValuePreserveLegacy(gsSel, gs);
       setSelectValuePreserveLegacy(nrSel, nr);
+      if (legacyNote) {
+        if (norm.isLegacyManip) {
+          legacyNote.textContent = '（原試算表為舊值「操弄」，已自動顯示為代形詞放＋D；按儲存才改寫試算表）';
+          legacyNote.classList.remove('hidden');
+        } else {
+          legacyNote.textContent = '';
+          legacyNote.classList.add('hidden');
+        }
+      }
       if (pill) {
-        if (typ) {
+        if (norm.type) {
           const rangeStr = (startInp.value !== '' && endInp.value !== '') ? ` (${startInp.value}–${endInp.value}ms)` : '';
-          pill.textContent = `🏷️ ${typ}${rangeStr}`;
-          pill.style.color = typ === '不是放' ? '#c95238' : '#247a68';
+          const subTag = norm.subtypeCode ? ` · ${norm.subtypeCode}` : '';
+          pill.textContent = `🏷️ ${norm.type}${subTag}${rangeStr}`;
+          pill.style.color = norm.type === '不是放' ? '#c95238' : (norm.type === '難以分類' ? '#8a5300' : '#247a68');
         } else {
           pill.textContent = '尚未標記';
           pill.style.color = '';
@@ -5420,7 +5572,7 @@
       if (msg) {
         msg.textContent = which === 'start'
           ? `已標記「放開始」＝ ${tMs} ms（${srcNote}）；請按「放結束」並選好類型後按儲存。`
-          : `已標記「放結束」＝ ${tMs} ms（${srcNote}）；請選好 put_type_manual 後按「儲存並同步試算表」。`;
+          : `已標記「放結束」＝ ${tMs} ms（${srcNote}）；請選好 put_type_manual 與小類後按「儲存並同步試算表」。`;
       }
     }
 
@@ -5444,6 +5596,7 @@
             put_start_ms_manual: sample.putStartMsManual === '' ? '' : sample.putStartMsManual,
             put_end_ms_manual: sample.putEndMsManual === '' ? '' : sample.putEndMsManual,
             put_type_manual: sample.putTypeManual || '',
+            put_subtype_manual: String(sample.putSubtypeManual ?? '').trim(),
             ground_signed: String(sample.groundSigned ?? '').trim(),
             ndh_role: String(sample.ndhRole ?? '').trim()
           })
@@ -5464,6 +5617,10 @@
       const rawStart = String(document.getElementById('manualPutStartInput')?.value ?? '').trim();
       const rawEnd = String(document.getElementById('manualPutEndInput')?.value ?? '').trim();
       const putType = String(document.getElementById('manualPutTypeSelect')?.value ?? '').trim();
+      const subSel = document.getElementById('manualPutSubtypeSelect');
+      const putSubtype = (putType === '代形詞放' || putType === '詞彙放')
+        ? String(subSel?.value ?? '').trim()
+        : '';
       const groundSigned = String(document.getElementById('manualGroundSignedSelect')?.value ?? '').trim();
       const ndhRole = String(document.getElementById('manualNdhRoleSelect')?.value ?? '').trim();
 
@@ -5477,6 +5634,7 @@
       smp.putStartMsManual = startVal;
       smp.putEndMsManual = endVal;
       smp.putTypeManual = putType;
+      smp.putSubtypeManual = putSubtype;
       smp.groundSigned = groundSigned;
       smp.ndhRole = ndhRole;
       await idbPut('samples', smp);
@@ -5490,7 +5648,11 @@
       try {
         const res = await syncManualPutMarkToGs(smp);
         if (res?.ok) {
-          const extra = [groundSigned ? `參照物:${groundSigned}` : '', ndhRole ? `非主手:${ndhRole}` : ''].filter(Boolean).join(' · ');
+          const extra = [
+            putSubtype ? `小類:${putSubtype}` : '',
+            groundSigned ? `參照物:${groundSigned}` : '',
+            ndhRole ? `非主手:${ndhRole}` : ''
+          ].filter(Boolean).join(' · ');
           if (msg) msg.textContent = `✅ 已儲存並同步至 Google 試算表！（${putType || '未設類型'}${startVal !== '' ? ` · ${startVal}–${endVal}ms` : ''}${extra ? ` · ${extra}` : ''}）`;
         } else if (res?.noEndpoint) {
           if (msg) msg.textContent = '✅ 已存於本機（尚未綁定試算表網址；綁定後可點「☁️ 同步全部標記」）。';
@@ -5514,6 +5676,7 @@
       const marked = state.samples.filter(s =>
         s && s.dataSource !== 'demo' && (
           String(s.putTypeManual || '').trim() !== '' ||
+          String(s.putSubtypeManual || '').trim() !== '' ||
           (s.putStartMsManual !== '' && s.putStartMsManual !== undefined && s.putStartMsManual !== null) ||
           (s.putEndMsManual !== '' && s.putEndMsManual !== undefined && s.putEndMsManual !== null) ||
           String(s.groundSigned || '').trim() !== '' ||
@@ -5538,6 +5701,7 @@
               put_start_ms_manual: s.putStartMsManual === '' || s.putStartMsManual === undefined ? '' : s.putStartMsManual,
               put_end_ms_manual: s.putEndMsManual === '' || s.putEndMsManual === undefined ? '' : s.putEndMsManual,
               put_type_manual: s.putTypeManual || '',
+              put_subtype_manual: String(s.putSubtypeManual ?? '').trim(),
               ground_signed: String(s.groundSigned ?? '').trim(),
               ndh_role: String(s.ndhRole ?? '').trim()
             }))
@@ -5545,7 +5709,7 @@
         });
         const data = await res.json();
         if (data?.ok) {
-          if (msg) msg.textContent = `✅ 已批次同步 ${data.updated ?? marked.length} 筆人工標記（含 N/O 空間欄）回 Google 試算表！${data.not_found ? `（${data.not_found} 筆尚未存在於試算表）` : ''}`;
+          if (msg) msg.textContent = `✅ 已批次同步 ${data.updated ?? marked.length} 筆人工標記（含小類與 N/O 空間欄）回 Google 試算表！${data.not_found ? `（${data.not_found} 筆尚未存在於試算表）` : ''}`;
         } else {
           if (msg) msg.textContent = `⚠️ 批次同步失敗：${data?.error || '請確認 Apps Script 已升級至 v2.10'}`;
         }
@@ -6720,6 +6884,7 @@
 
         const personKey = String(s.personKey || '').trim();
         const signerIdClean = String(s.signerId || '').trim();
+        const normM = normalizeManualPutFields(s.putTypeManual, s.putSubtypeManual ?? s.put_subtype_manual);
         prepared.push({
           sample: s,
           sample_id: s.id,
@@ -6727,7 +6892,9 @@
           person_key: personKey,
           person_group: personKey || signerIdClean,
           actual: s.placementLabel,
-          put_type_manual: String(s.putTypeManual || '').trim(),
+          put_type_manual: normM.type,
+          put_subtype_manual: normM.subtype,
+          put_subtype_code: normM.subtypeCode,
           putResA,
           putResB,
           ai_start_ms: Math.round(putResA.putStartMs || 0),
@@ -6806,6 +6973,8 @@
           label: it.sample.label || '',
           placement_label: it.actual,
           put_type_manual: it.put_type_manual,
+          put_subtype_manual: it.put_subtype_manual,
+          put_subtype_code: it.put_subtype_code,
           ai_start_ms: it.ai_start_ms,
           ai_end_ms: it.ai_end_ms,
           manual_start_ms: it.manual_start_ms,
@@ -6839,12 +7008,35 @@
         color: PLACEMENT_CLASS_META[cls]?.color || '#666',
         ...summarizeGroup(rows.filter(r => r.placement_label === cls))
       }));
-      const putTypeOrder = ['代形詞放', '詞彙放', '操弄'];
-      const perPutType = putTypeOrder.map(pt => ({
-        key: pt,
-        label: pt,
-        ...summarizeGroup(rows.filter(r => r.put_type_manual === pt))
-      }));
+      const perPutType = [
+        {
+          key: '代形詞放',
+          label: '代形詞放',
+          isSub: false,
+          ...summarizeGroup(rows.filter(r => r.put_type_manual === '代形詞放'))
+        },
+        {
+          key: '代形詞放_D',
+          label: '└ D 操弄代形詞（含舊「操弄」）',
+          isSub: true,
+          ...summarizeGroup(rows.filter(r => r.put_type_manual === '代形詞放' && r.put_subtype_code === 'D'))
+        },
+        {
+          key: '詞彙放',
+          label: '詞彙放',
+          isSub: false,
+          ...summarizeGroup(rows.filter(r => r.put_type_manual === '詞彙放'))
+        }
+      ];
+      const uncertainList = rows.filter(r => r.put_type_manual === '難以分類');
+      if (uncertainList.length) {
+        perPutType.push({
+          key: '難以分類',
+          label: '難以分類',
+          isSub: false,
+          ...summarizeGroup(uncertainList)
+        });
+      }
 
       const diffVal = overall.diff ?? 0;
       const conclusion = diffVal >= 10
@@ -6941,9 +7133,9 @@
                 <td style="text-align:center;">${fmtDiff(c.diff, c.n)}</td>
                 <td style="text-align:center;">${c.n ? `${c.baseAcc}%` : '—'}</td>
               </tr>`).join('')}
-              <tr><td colspan="6" style="background:#f8fafc;font-size:11px;font-weight:700;color:var(--muted);padding:4px 8px;">分人工標記「放類型」（put_type_manual）</td></tr>
-              ${res.perPutType.map(pt => `<tr>
-                <td><b>${pt.label}</b></td>
+              <tr><td colspan="6" style="background:#f8fafc;font-size:11px;font-weight:700;color:var(--muted);padding:4px 8px;">分人工標記「放類型」（put_type_manual；舊「操弄」併入代形詞放 D）</td></tr>
+              ${res.perPutType.map(pt => `<tr${pt.isSub ? ' style="background:#fcfcfd;"' : ''}>
+                <td${pt.isSub ? ' style="padding-left:24px;color:var(--muted);"' : ''}>${pt.isSub ? pt.label : `<b>${pt.label}</b>`}</td>
                 <td style="text-align:center;">${pt.n}</td>
                 <td style="text-align:center;">${fmtCell(pt.aOk, pt.n, pt.aAcc)}</td>
                 <td style="text-align:center;">${fmtCell(pt.bOk, pt.n, pt.bAcc)}</td>
@@ -6972,7 +7164,7 @@
         const s = String(v ?? '');
         return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
       };
-      const header = ['sample_id', 'signer_id', 'placement_label', 'put_type_manual', 'AI 時段', '人工時段', 'A 預測', 'B 預測', 'A 對錯', 'B 對錯'];
+      const header = ['sample_id', 'signer_id', 'placement_label', 'put_type_manual', 'put_subtype_manual', 'AI 時段', '人工時段', 'A 預測', 'B 預測', 'A 對錯', 'B 對錯'];
       const lines = [header.map(esc).join(',')];
       for (const r of res.rows) {
         lines.push([
@@ -6980,6 +7172,7 @@
           r.signer_id,
           r.placement_label,
           r.put_type_manual,
+          r.put_subtype_manual || '',
           `${r.ai_start_ms}-${r.ai_end_ms}ms`,
           `${r.manual_start_ms}-${r.manual_end_ms}ms`,
           r.pred_A,
@@ -7407,9 +7600,9 @@
       triggerDownload(new Blob(['\uFEFF' + lines.join('\n')], { type: 'text/csv;charset=utf-8' }), 'tsl_stage1_G1_analysis.csv');
     }
 
-    // 放偵測 vs 人工標記對照（列出命中率、誤報率含地點單詞 word_loc，分代形詞放與詞彙放；絕不自動改門檻！）
+    // 放偵測 vs 人工標記對照（列出命中率、誤報率含地點單詞 word_loc，分代形詞放 A1/A2/B/D/C、詞彙放 L1/L2/L3 與難以分類；舊「操弄」併入代形詞放 D；絕不自動改門檻！）
     function computeManualPutEval() {
-      const POSITIVE_TYPES = new Set(['代形詞放', '詞彙放', '操弄']);
+      const POSITIVE_TYPES = new Set(['代形詞放', '詞彙放']);
       const candidates = state.samples.filter(s => {
         if (!s || s.dataSource === 'demo' || s.reviewStatus === 'duplicate') return false;
         if ((s.cameraView || 'front') === 'side') return false;
@@ -7420,14 +7613,20 @@
 
       const allRows = [];
       for (const s of candidates) {
-        const mType = String(s.putTypeManual || '').trim();
+        const normM = normalizeManualPutFields(s.putTypeManual, s.putSubtypeManual ?? s.put_subtype_manual);
+        const mType = normM.type;
+        const mSubtype = normM.subtype;
+        const mSubCode = normM.subtypeCode;
         const isWordLoc = s.clipType === 'word_loc';
         const isManualPositive = POSITIVE_TYPES.has(mType);
         const isManualNotPut = mType === '不是放';
-        const gtIsPut = isManualPositive;
+        const isManualUncertain = mType === '難以分類';
+        const gtIsPut = isManualPositive ? true : (isManualUncertain ? null : false);
         const sourceTag = isManualPositive
-          ? mType
-          : (isManualNotPut && isWordLoc ? '不是放＋word_loc' : (isManualNotPut ? '人工標記：不是放' : '地點單詞 (word_loc)'));
+          ? (mSubtype ? `${mType}｜${mSubtype}` : mType)
+          : (isManualUncertain
+              ? '難以分類'
+              : (isManualNotPut && isWordLoc ? '不是放＋word_loc' : (isManualNotPut ? '人工標記：不是放' : '地點單詞 (word_loc)')));
 
         const arInfo = resolveSampleAspectRatio(s, 'auto');
         const pr = analyzeLandmarkSequence(s.frames, null, s.fps, {
@@ -7449,9 +7648,11 @@
           hasOverlap = Math.max(aStart, mStart) <= Math.min(aEnd, mEnd);
         }
 
-        const verdict = gtIsPut
+        const verdict = gtIsPut === true
           ? (autoIsPut ? 'TP' : 'FN')
-          : (autoIsPut ? 'FP' : 'TN');
+          : (gtIsPut === null
+              ? (autoIsPut ? 'UNCERTAIN_PUT' : 'UNCERTAIN_NONPUT')
+              : (autoIsPut ? 'FP' : 'TN'));
 
         allRows.push({
           sample_id: s.id,
@@ -7459,6 +7660,8 @@
           clip_type: s.clipType || 'sentence',
           label: s.label || s.ground || '',
           put_type_manual: mType,
+          put_subtype_manual: mSubtype,
+          put_subtype_code: mSubCode,
           is_word_loc: isWordLoc,
           source_tag: sourceTag,
           gt_is_put: gtIsPut,
@@ -7476,7 +7679,8 @@
         });
       }
 
-      allRows.sort((a, b) => (a.gt_is_put === b.gt_is_put ? 0 : (a.gt_is_put ? -1 : 1))
+      const rankGt = (g) => (g === true ? 0 : (g === null ? 1 : 2));
+      allRows.sort((a, b) => (rankGt(a.gt_is_put) - rankGt(b.gt_is_put))
         || a.source_tag.localeCompare(b.source_tag)
         || a.signer_id.localeCompare(b.signer_id));
 
@@ -7500,16 +7704,37 @@
         return { total, fp, tn: total - fp, fpRate, meanScore };
       };
 
-      const posRows = allRows.filter(r => r.gt_is_put);
-      const negRows = allRows.filter(r => !r.gt_is_put);
+      const posRows = allRows.filter(r => r.gt_is_put === true);
+      const uncertainRows = allRows.filter(r => r.gt_is_put === null);
+      const negRows = allRows.filter(r => r.gt_is_put === false);
+      const clRows = posRows.filter(r => r.put_type_manual === '代形詞放');
+      const lexRows = posRows.filter(r => r.put_type_manual === '詞彙放');
+
+      const classifierSubRows = PUT_SUBTYPE_OPTIONS['代形詞放'].map(opt => ({
+        code: opt.code,
+        label: opt.value,
+        ...summarizePos(clRows.filter(r => r.put_subtype_code === opt.code))
+      }));
+      const clUnset = summarizePos(clRows.filter(r => !['A1', 'A2', 'B', 'D', 'C'].includes(r.put_subtype_code)));
+
+      const lexicalSubRows = PUT_SUBTYPE_OPTIONS['詞彙放'].map(opt => ({
+        code: opt.code,
+        label: opt.value,
+        ...summarizePos(lexRows.filter(r => r.put_subtype_code === opt.code))
+      }));
+      const lexUnset = summarizePos(lexRows.filter(r => !['L1', 'L2', 'L3'].includes(r.put_subtype_code)));
 
       return {
         allRows,
         manualMarkedCount: allRows.filter(r => r.put_type_manual !== '').length,
         posAll: summarizePos(posRows),
-        posClassifier: summarizePos(posRows.filter(r => r.put_type_manual === '代形詞放')),
-        posLexical: summarizePos(posRows.filter(r => r.put_type_manual === '詞彙放')),
-        posManip: summarizePos(posRows.filter(r => r.put_type_manual === '操弄')),
+        posClassifier: summarizePos(clRows),
+        classifierSubRows,
+        classifierUnset: clUnset,
+        posLexical: summarizePos(lexRows),
+        lexicalSubRows,
+        lexicalUnset: lexUnset,
+        uncertainAll: summarizePos(uncertainRows),
         negAll: summarizeNeg(negRows),
         negManual: summarizeNeg(negRows.filter(r => r.put_type_manual === '不是放')),
         negWordLoc: summarizeNeg(negRows.filter(r => r.is_word_loc))
@@ -7542,7 +7767,7 @@
 
       if (notice) {
         notice.innerHTML = `<div style="background:rgba(128,90,213,0.06);border:1px solid #d6bcfa;border-radius:10px;padding:8px 12px;font-size:12px;">
-          <b>※ 依規範不自動修改現行門檻（<code>putScore ≥ 0.50</code>）</b>，以下先完整列出「放偵測 vs 人工標記」的命中率與誤報率（含地點單詞 <code>word_loc</code>），並拆分為「代形詞放」與「詞彙放」兩類對照。
+          <b>※ 依規範不自動修改現行門檻（<code>putScore ≥ 0.50</code>）</b>，以下完整列出「放偵測 vs 人工標記」的命中率與誤報率（含地點單詞 <code>word_loc</code>），並拆分為「代形詞放（A1／A2／B／D／C）」「詞彙放（L1／L2／L3）」與「難以分類」對照；舊的「操弄」紀錄自動併入代形詞放 <b>D</b>。
           ${mRes.manualMarkedCount === 0 ? '<br><span style="color:var(--warn);">目前尚未有人工標記（<code>put_type_manual</code>）資料，僅顯示地點單詞 <code>word_loc</code> 誤報率；到第 3 分頁標記並儲存後即會更新命中率。</span>' : ''}
         </div>`;
       }
@@ -7553,6 +7778,14 @@
       const fmtTiming = (st) => st.timedCount
         ? `起 ±${st.meanStartErr}ms / 迄 ±${st.meanEndErr}ms（重疊 ${st.overlapCount}/${st.timedCount}）`
         : '—';
+
+      const renderSubRow = (sub, color) => `<tr style="background:#fcfcfd;">
+        <td style="padding-left:26px;color:#334155;">└ ${sub.label}</td>
+        <td style="text-align:center;">${sub.total}</td>
+        <td style="text-align:center;color:${color};">${fmtHit(sub)}</td>
+        <td style="text-align:center;font-family:monospace;">${fmtSc(sub)}</td>
+        <td style="text-align:center;font-family:monospace;font-size:11px;">${fmtTiming(sub)}</td>
+      </tr>`;
 
       if (sumBox) {
         sumBox.innerHTML = `
@@ -7567,33 +7800,37 @@
               </tr>
             </thead>
             <tbody>
-              <tr style="background:rgba(42,107,94,0.07);">
+              <tr style="background:rgba(42,107,94,0.09);">
                 <td><b>🎯 代形詞放（命中率）</b></td>
-                <td style="text-align:center;">${mRes.posClassifier.total}</td>
-                <td style="text-align:center;color:var(--sage);">${fmtHit(mRes.posClassifier)}</td>
+                <td style="text-align:center;"><b>${mRes.posClassifier.total}</b></td>
+                <td style="text-align:center;color:var(--sage);"><b>${fmtHit(mRes.posClassifier)}</b></td>
                 <td style="text-align:center;font-family:monospace;">${fmtSc(mRes.posClassifier)}</td>
                 <td style="text-align:center;font-family:monospace;font-size:11px;">${fmtTiming(mRes.posClassifier)}</td>
               </tr>
-              <tr style="background:rgba(201,82,56,0.06);">
+              ${mRes.classifierSubRows.map(sub => renderSubRow(sub, 'var(--sage)')).join('')}
+              ${mRes.classifierUnset.total ? renderSubRow({ label: '（未填小類）', ...mRes.classifierUnset }, 'var(--muted)') : ''}
+              <tr style="background:rgba(201,82,56,0.08);">
                 <td><b>📘 詞彙放（命中率）</b></td>
-                <td style="text-align:center;">${mRes.posLexical.total}</td>
-                <td style="text-align:center;color:#c95238;">${fmtHit(mRes.posLexical)}</td>
+                <td style="text-align:center;"><b>${mRes.posLexical.total}</b></td>
+                <td style="text-align:center;color:#c95238;"><b>${fmtHit(mRes.posLexical)}</b></td>
                 <td style="text-align:center;font-family:monospace;">${fmtSc(mRes.posLexical)}</td>
                 <td style="text-align:center;font-family:monospace;font-size:11px;">${fmtTiming(mRes.posLexical)}</td>
               </tr>
-              ${mRes.posManip.total ? `<tr>
-                <td><b>✋ 操弄（命中率）</b></td>
-                <td style="text-align:center;">${mRes.posManip.total}</td>
-                <td style="text-align:center;">${fmtHit(mRes.posManip)}</td>
-                <td style="text-align:center;font-family:monospace;">${fmtSc(mRes.posManip)}</td>
-                <td style="text-align:center;font-family:monospace;font-size:11px;">${fmtTiming(mRes.posManip)}</td>
-              </tr>` : ''}
+              ${mRes.lexicalSubRows.map(sub => renderSubRow(sub, '#c95238')).join('')}
+              ${mRes.lexicalUnset.total ? renderSubRow({ label: '（未填小類）', ...mRes.lexicalUnset }, 'var(--muted)') : ''}
               <tr style="background:rgba(42,107,94,0.03);border-top:2px solid var(--border);">
-                <td><b>✅ 全部人工標記「是放」合計（命中率）</b></td>
+                <td><b>✅ 全部人工標記「是放」合計（代形詞放＋詞彙放）</b></td>
                 <td style="text-align:center;"><b>${mRes.posAll.total}</b></td>
                 <td style="text-align:center;color:var(--sage);"><b>${fmtHit(mRes.posAll)}</b></td>
                 <td style="text-align:center;font-family:monospace;">${fmtSc(mRes.posAll)}</td>
                 <td style="text-align:center;font-family:monospace;font-size:11px;">${fmtTiming(mRes.posAll)}</td>
+              </tr>
+              <tr style="background:#fff8eb;border-top:1px solid var(--border);">
+                <td><b>❓ 難以分類（系統判為放比率）</b></td>
+                <td style="text-align:center;">${mRes.uncertainAll.total}</td>
+                <td style="text-align:center;color:#8a5300;">${fmtHit(mRes.uncertainAll)}</td>
+                <td style="text-align:center;font-family:monospace;">${fmtSc(mRes.uncertainAll)}</td>
+                <td style="text-align:center;font-family:monospace;font-size:11px;">${fmtTiming(mRes.uncertainAll)}</td>
               </tr>
               <tr style="border-top:2px solid var(--border);">
                 <td>🚫 人工標記「不是放」（誤報率）</td>
@@ -7625,6 +7862,8 @@
           if (v === 'TP') return '<span style="color:var(--sage);font-weight:700;">✅ 命中 (TP)</span>';
           if (v === 'FN') return '<span style="color:#c95238;font-weight:700;">❌ 漏抓 (FN)</span>';
           if (v === 'FP') return '<span style="color:#c95238;font-weight:700;">❌ 誤報 (FP)</span>';
+          if (v === 'UNCERTAIN_PUT') return '<span style="color:#8a5300;font-weight:700;">❓ 難以分類（系統判放）</span>';
+          if (v === 'UNCERTAIN_NONPUT') return '<span style="color:#64748b;font-weight:700;">❓ 難以分類（系統非放）</span>';
           return '<span style="color:var(--sage);font-weight:700;">✅ 正確排除 (TN)</span>';
         };
         tblBox.innerHTML = `
@@ -7634,7 +7873,7 @@
               <tr>
                 <th>受試者</th>
                 <th>句子／單詞</th>
-                <th>人工標記 / 來源</th>
+                <th>人工標記 / 小類</th>
                 <th>人工區間 (ms)</th>
                 <th>系統區間 (ms)</th>
                 <th>putScore</th>
@@ -7669,7 +7908,7 @@
       };
       const headers = [
         'sample_id', 'signer_id', 'clip_type', 'label',
-        'put_type_manual', 'source_tag', 'gt_is_put',
+        'put_type_manual', 'put_subtype_manual', 'source_tag', 'gt_is_put',
         'put_start_ms_manual', 'put_end_ms_manual',
         'auto_is_put', 'auto_put_score', 'auto_put_status',
         'auto_put_start_ms', 'auto_put_end_ms',
@@ -7679,7 +7918,8 @@
       for (const r of m.allRows) {
         lines.push([
           r.sample_id, r.signer_id, r.clip_type, r.label,
-          r.put_type_manual, r.source_tag, r.gt_is_put ? 'TRUE' : 'FALSE',
+          r.put_type_manual, r.put_subtype_manual || '', r.source_tag,
+          r.gt_is_put === null ? 'UNCERTAIN' : (r.gt_is_put ? 'TRUE' : 'FALSE'),
           r.put_start_ms_manual ?? '', r.put_end_ms_manual ?? '',
           r.auto_is_put ? 'TRUE' : 'FALSE', r.auto_put_score, r.auto_put_status,
           r.auto_put_start_ms, r.auto_put_end_ms,
@@ -9236,7 +9476,8 @@
         person_key: s.personKey || '',
         put_start_ms_manual: s.putStartMsManual !== undefined ? s.putStartMsManual : '',
         put_end_ms_manual: s.putEndMsManual !== undefined ? s.putEndMsManual : '',
-        put_type_manual: s.putTypeManual || ''
+        put_type_manual: s.putTypeManual || '',
+        put_subtype_manual: s.putSubtypeManual || ''
       };
     }
 
@@ -9564,6 +9805,7 @@
             putStartMsManual: r.put_start_ms_manual !== undefined && r.put_start_ms_manual !== '' ? Number(r.put_start_ms_manual) : '',
             putEndMsManual: r.put_end_ms_manual !== undefined && r.put_end_ms_manual !== '' ? Number(r.put_end_ms_manual) : '',
             putTypeManual: String(r.put_type_manual || '').trim(),
+            putSubtypeManual: String(r.put_subtype_manual || '').trim(),
             appVersion: String(r.app_version || '').trim(),
             faceDetectPct: r.face_detect_pct !== undefined && r.face_detect_pct !== '' ? Number(r.face_detect_pct) : '',
             frames
