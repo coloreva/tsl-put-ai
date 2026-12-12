@@ -1484,6 +1484,9 @@
       recogAnimId: null,
       overlayVideoActive: false,
       overlayVideoSampleId: '',
+      overlayVideoSignerId: '',
+      overlayVideoLabel: '',
+      overlayVideoFileName: '',
       overlayVideoIsLocal: false,
       overlayVideoOpacity: 0.85,
       overlayFlipX: true,
@@ -4648,6 +4651,37 @@
       onOverlayTuningChange();
     }
 
+    function updateOverlayVideoStatusMessage() {
+      if (!state.overlayVideoActive) return;
+      const msg = document.getElementById('videoOverlayStatusMsg');
+      if (!msg) return;
+      const ovVid = document.getElementById('recogOverlayVideo');
+      const vw = ovVid?.videoWidth || 0;
+      const vh = ovVid?.videoHeight || 0;
+      const vidSigner = state.overlayVideoSignerId || '未知';
+      const vidLabel = state.overlayVideoLabel || '未指定句子';
+      const srcLabel = state.overlayVideoIsLocal
+        ? `本機影片「${state.overlayVideoFileName || '已選擇'}」`
+        : `雲端影片「${state.overlayVideoFileName || 'raw.webm'}」`;
+      const dimLabel = (vw > 0 && vh > 0) ? ` · ${vw}×${vh}` : '';
+
+      const skelSampleId = state.recogMeta?.sampleId || state.recogMeta?.sample?.id || '';
+      const skelSigner = state.recogMeta?.signerId || state.recogMeta?.sample?.signerId || '';
+      const skelLabel = state.recogMeta?.sample?.label || '';
+      const isMismatch = Boolean(skelSampleId && state.overlayVideoSampleId !== skelSampleId);
+
+      msg.classList.remove('hidden');
+      if (isMismatch) {
+        msg.style.color = '#c95238';
+        msg.style.fontWeight = '700';
+        msg.textContent = `⚠️ 影片和骨架不是同一段｜影片：[${vidSigner}] ${vidLabel}（${srcLabel}${dimLabel}） vs 骨架：[${skelSigner || '未知'}] ${skelLabel || skelSampleId}`;
+      } else {
+        msg.style.color = 'var(--sage)';
+        msg.style.fontWeight = '';
+        msg.textContent = `🎬 已開啟影片＋骨架疊圖｜影片：[${vidSigner}] ${vidLabel}（${srcLabel}${dimLabel}）。可拖時間軸、調透明度/翻轉/偏移，並按「放開始／放結束」記錄影片時間。`;
+      }
+    }
+
     function closeOverlayVideo(silent = false) {
       if (state.overlayVideoRafId) {
         cancelAnimationFrame(state.overlayVideoRafId);
@@ -4672,6 +4706,9 @@
       }
       state.overlayVideoActive = false;
       state.overlayVideoSampleId = '';
+      state.overlayVideoSignerId = '';
+      state.overlayVideoLabel = '';
+      state.overlayVideoFileName = '';
       state.overlayVideoIsLocal = false;
 
       const ctrl = document.getElementById('videoOverlayControls');
@@ -4679,9 +4716,10 @@
       const chk = document.getElementById('chkShowOverlayVideo');
       if (chk) chk.checked = false;
       const msg = document.getElementById('videoOverlayStatusMsg');
-      if (msg && !silent) {
+      if (msg) {
         msg.classList.add('hidden');
         msg.textContent = '';
+        msg.style.fontWeight = '';
       }
       if (!silent && state.recogFrames?.length && state.recogMeta) {
         const scr = document.getElementById('recogScrubber');
@@ -4697,7 +4735,6 @@
     async function activateOverlayVideoUrl(blobUrl, sample, isLocal = false, fileName = '') {
       const ovVid = document.getElementById('recogOverlayVideo');
       const ctrl = document.getElementById('videoOverlayControls');
-      const msg = document.getElementById('videoOverlayStatusMsg');
       if (!ovVid) return;
 
       if (state.recogAnimId) {
@@ -4719,8 +4756,12 @@
 
       state.overlayVideoActive = true;
       state.overlayVideoSampleId = sample?.id || state.recogMeta?.sampleId || '';
+      state.overlayVideoSignerId = sample?.signerId || state.recogMeta?.signerId || '';
+      state.overlayVideoLabel = sample?.label || state.recogMeta?.sample?.label || '';
+      state.overlayVideoFileName = fileName || '';
       state.overlayVideoIsLocal = Boolean(isLocal);
       onOverlayTuningChange();
+      updateOverlayVideoStatusMessage();
 
       ovVid.classList.remove('hidden');
       if (ctrl) ctrl.classList.remove('hidden');
@@ -4737,15 +4778,7 @@
 
       ovVid.onloadedmetadata = () => {
         if (!state.overlayVideoActive) return;
-        const vw = ovVid.videoWidth || 0;
-        const vh = ovVid.videoHeight || 0;
-        if (msg) {
-          msg.classList.remove('hidden');
-          msg.style.color = 'var(--sage)';
-          const srcLabel = isLocal ? `本機影片「${fileName || '已選擇'}」` : `雲端影片「${fileName || 'raw.webm'}」`;
-          const dimLabel = (vw > 0 && vh > 0) ? ` · 解析度 ${vw}×${vh}（依原比例顯示，不拉伸）` : '';
-          msg.textContent = `🎬 已開啟影片＋骨架疊圖：${srcLabel}${dimLabel}。可拖時間軸、調透明度/翻轉/偏移，並按「放開始／放結束」記錄影片時間。`;
-        }
+        updateOverlayVideoStatusMessage();
         syncOnce();
       };
       ovVid.onplay = () => {
@@ -4892,8 +4925,9 @@
     }
 
     function onRecogDbSelectChange() {
-      const s = state.samples.find(x => x.id === document.getElementById('recogDbSelect')?.value);
-      if (state.overlayVideoActive && s && state.overlayVideoSampleId && state.overlayVideoSampleId !== s.id) {
+      const selectedId = document.getElementById('recogDbSelect')?.value || '';
+      const s = state.samples.find(x => x.id === selectedId);
+      if (state.overlayVideoActive && state.overlayVideoSampleId !== selectedId) {
         closeOverlayVideo(true);
       }
       loadManualPutMarkUI(s);
@@ -4954,6 +4988,7 @@
       const scr = document.getElementById('recogScrubber');
       const ro = document.getElementById('recogTimeReadout');
       if (isOverlay) {
+        updateOverlayVideoStatusMessage();
         const durMs = getOverlayVideoDurationMs(ovVid, frames, meta);
         document.getElementById('recogPhaseBanner').textContent = `${meta.title} · 🎬 影片 ${vidMs} ms（骨架 ${tMs} ms）`;
         if (scr) {
