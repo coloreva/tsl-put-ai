@@ -484,6 +484,9 @@
             <label style="font-size:12px;display:inline-flex;align-items:center;gap:4px;cursor:pointer;">
               <input id="qaOnlyPBatch" type="checkbox" checked onchange="if(state.lastQuickAnalysis) runQuickPresentationAnalysis()" /> 僅第 1 批 P 開頭受試者
             </label>
+            <label style="font-size:12px;display:inline-flex;align-items:center;gap:4px;cursor:pointer;" title="預設排除舊的 D01／D02 受試者；勾選後可納入對照">
+              <input id="qaIncludeOldD" type="checkbox" onchange="if(state.lastQuickAnalysis) runQuickPresentationAnalysis()" /> 包含舊 D 資料
+            </label>
             <button id="btnRunQuickAnalysis" class="btn btn-primary btn-sm" onclick="runQuickPresentationAnalysis()">📊 產生分析報告</button>
           </div>
         </div>
@@ -511,8 +514,9 @@
               <span id="qaActiveConfigPill" class="pill">—</span>
             </div>
             <div id="qaFeatureCompareBox" style="overflow-x:auto;"></div>
+            <div id="qaUnnormalizedNotice" class="hidden" style="background:#fff8eb;border:1px solid #f0c987;color:#8a5300;border-radius:8px;padding:7px 11px;font-size:12px;"></div>
             <div class="muted" style="font-size:11px;">
-              ※ 注意：<code>min_dhY_sh</code>（整句最高點）在「完整句子」模式下<b>此特徵可能含處所詞資訊</b>（如打「書櫃」詞彙時手部位置）；「只剩放片段」僅使用放動作時段內影格，可用來對照純動作空間辨識力。每人標準化僅使用該受試者自己的特徵分佈（中位數與標準差 ≥ 0.05），不含答案標籤。
+              ※ 注意：<code>min_dhY_sh</code>（整句最高點）在「完整句子」模式下<b>此特徵可能含處所詞資訊</b>（如打「書櫃」詞彙時手部位置）；「只剩放片段」僅使用放動作時段內影格，可用來對照純動作空間辨識力。每人標準化僅針對空間種類（<code>placement_label</code>）達 3 種以上之受試者執行（中位數與標準差 ≥ 0.05，不含答案標籤），少於 3 種者保留原始特徵。
             </div>
           </div>
 
@@ -559,6 +563,23 @@
           <div class="muted" style="font-size:11px;">
             ※ 限制說明：本分析已完成單鏡頭 2D 長寬比校正（x 乘上 寬÷高 換成與 y 相同物理單位，無寬高舊資料預設 4:3）與肩寬正規化；<code>dh_z_rel_ndh</code>（單鏡頭前後深度）僅記錄於 CSV 供參考，不作為主要分類依據；有配對側面影片時將由下方雙機側面深度補強「裡面（容納）」前後深度。
           </div>
+        </div>
+
+        <!-- 任務 1：AI 時段 vs 人工時段 空間正確率比較（LOSO 盲測） -->
+        <div id="qaAiVsManualSpaceSection" class="subcard hidden space-y-sm" style="background:#fff;border-color:#2b6cb0;">
+          <div class="between" style="gap:8px;flex-wrap:wrap;">
+            <div>
+              <div style="font-weight:800;font-size:14px;color:#1e4e8c;">🔬 AI 時段 vs 人工時段：空間正確率比較（LOSO 盲測）</div>
+              <div class="muted" style="font-size:11.5px;">同一批有人工標記（且 <code>put_type_manual ≠ 不是放</code>）的正面句子（排除 D 開頭、<code>PILOT-EVA</code>、<code>word_loc</code>），以相同特徵組合、每人標準化與分類方法，比較 <b>A：AI 自動放時段</b> 與 <b>B：人工放時段</b> 的空間判斷正確率。</div>
+            </div>
+            <div class="row" style="gap:6px;">
+              <span id="qaAiVsManualSpaceBadge" class="pill">—</span>
+              <button class="btn btn-sm" id="btnExportAiVsManualSpaceCsv" onclick="exportAiVsManualSpaceCsv()">📥 匯出逐句比較 CSV</button>
+            </div>
+          </div>
+          <div id="qaAiVsManualSpaceNotice"></div>
+          <div id="qaAiVsManualSpaceTableBox" style="overflow-x:auto;"></div>
+          <div id="qaAiVsManualSpaceConclusion"></div>
         </div>
 
         <!-- 階段一分析（signer_id 開頭為 G1：每句／每人「放」偵測、停住位置、代形詞放 vs 詞彙放比較） -->
@@ -867,6 +888,26 @@
               <button id="btnSyncAllManualMarks" class="btn btn-sm" onclick="syncAllManualPutMarksToGs()" title="把本機所有已標記的樣本一次同步到 Google 試算表">☁️ 同步全部標記</button>
             </div>
             <span id="manualMarkSyncMsg" class="muted" style="font-size:11.5px;">播放或拖曳時間軸後按「放開始」「放結束」，選好類型按儲存即可。</span>
+          </div>
+          <div class="row" style="gap:12px;flex-wrap:wrap;align-items:center;padding-top:4px;border-top:1px dashed rgba(128,90,213,0.22);">
+            <label style="font-size:12px;font-weight:700;display:inline-flex;align-items:center;gap:6px;">
+              <span>ground_signed（有沒有打出參照物）：</span>
+              <select id="manualGroundSignedSelect" style="width:auto;min-width:105px;font-size:12.5px;">
+                <option value="">（空白）</option>
+                <option value="有">有</option>
+                <option value="沒有">沒有</option>
+              </select>
+            </label>
+            <label style="font-size:12px;font-weight:700;display:inline-flex;align-items:center;gap:6px;">
+              <span>ndh_role（非主手角色）：</span>
+              <select id="manualNdhRoleSelect" style="width:auto;min-width:125px;font-size:12.5px;">
+                <option value="">（空白）</option>
+                <option value="當參照物">當參照物</option>
+                <option value="沒用">沒用</option>
+                <option value="放下了">放下了</option>
+              </select>
+            </label>
+            <span class="muted" style="font-size:11px;">（存入試算表既有 N、O 欄，不新增欄位）</span>
           </div>
         </div>
       </div>
@@ -2586,9 +2627,10 @@
       };
     }
 
-    // 第 1 節：每人標準化（依 person_key 分組，空白時用 signer_id；對每人自己的句子特徵減去中位數除以標準差 ≥ 0.05，絕不用答案標籤）
-    function applyPerSignerNormalization(items, featKeys = PLACEMENT_FEAT_KEYS) {
+    // 第 1 節＋任務 2：每人標準化（依 person_key 分組，空白時用 signer_id；僅對空間種類 placement_label ≥ 3 種者做標準化，少於 3 種者保留原始特徵）
+    function applyPerSignerNormalization(items, featKeys = PLACEMENT_FEAT_KEYS, metaOut = null) {
       const getGroupKey = (it) => String(it.person_group || it.person_key || it.signer_id || 'UNKNOWN').trim() || 'UNKNOWN';
+      const getSpaceLabel = (it) => String(it.label || it.actual || it.placement_label || it.sample?.placementLabel || '').trim();
       const bySigner = {};
       for (const it of items) {
         const gid = getGroupKey(it);
@@ -2596,6 +2638,8 @@
         bySigner[gid].push(it);
       }
       const statsBySigner = {};
+      const skippedSigners = [];
+      const normalizedSigners = [];
       const medianOf = (arr) => {
         if (!arr.length) return 0;
         const s = [...arr].sort((a, b) => a - b);
@@ -2603,6 +2647,12 @@
         return s.length % 2 ? s[mid] : (s[mid - 1] + s[mid]) / 2;
       };
       for (const [gid, list] of Object.entries(bySigner)) {
+        const distinctSpaces = new Set(list.map(getSpaceLabel).filter(Boolean));
+        if (distinctSpaces.size < 3) {
+          skippedSigners.push(gid);
+          continue;
+        }
+        normalizedSigners.push(gid);
         statsBySigner[gid] = {};
         for (const k of featKeys) {
           const vals = list.map(x => Number(x.features?.[k]) || 0);
@@ -2613,16 +2663,28 @@
           statsBySigner[gid][k] = { med, sd };
         }
       }
-      return items.map(it => {
+      skippedSigners.sort();
+      normalizedSigners.sort();
+      const out = items.map(it => {
         const gid = getGroupKey(it);
-        const st = statsBySigner[gid] || {};
+        const st = statsBySigner[gid];
+        if (!st) {
+          return { ...it, _signerNormalized: false, features: { ...(it.features || {}) } };
+        }
         const normFeat = { ...(it.features || {}) };
         for (const k of featKeys) {
           const { med, sd } = st[k] || { med: 0, sd: 1 };
           normFeat[k] = r3(((Number(it.features?.[k]) || 0) - med) / sd);
         }
-        return { ...it, features: normFeat };
+        return { ...it, _signerNormalized: true, features: normFeat };
       });
+      out.unnormalizedSigners = skippedSigners;
+      out.normalizedSigners = normalizedSigners;
+      if (metaOut && typeof metaOut === 'object') {
+        metaOut.unnormalizedSigners = skippedSigners;
+        metaOut.normalizedSigners = normalizedSigners;
+      }
+      return out;
     }
 
     function buildPlacementClassifier(trainItems, method = 'prototype', featSetOrKeys = 'all') {
@@ -5274,10 +5336,26 @@
       renderRecogAtIndex((state.recogFrameIdx || 0) + delta);
     }
 
+    function setSelectValuePreserveLegacy(sel, val) {
+      if (!sel) return;
+      sel.querySelectorAll('option.legacy-custom-opt').forEach(o => o.remove());
+      const v = String(val ?? '').trim();
+      if (v && ![...sel.options].some(o => o.value === v)) {
+        const opt = document.createElement('option');
+        opt.value = v;
+        opt.textContent = `${v}（原紀錄值）`;
+        opt.className = 'legacy-custom-opt';
+        sel.appendChild(opt);
+      }
+      sel.value = v;
+    }
+
     function loadManualPutMarkUI(sample) {
       const startInp = document.getElementById('manualPutStartInput');
       const endInp = document.getElementById('manualPutEndInput');
       const typeSel = document.getElementById('manualPutTypeSelect');
+      const gsSel = document.getElementById('manualGroundSignedSelect');
+      const nrSel = document.getElementById('manualNdhRoleSelect');
       const pill = document.getElementById('manualMarkStatusPill');
       const msg = document.getElementById('manualMarkSyncMsg');
       if (!startInp || !endInp || !typeSel) return;
@@ -5285,15 +5363,21 @@
         startInp.value = '';
         endInp.value = '';
         typeSel.value = '';
+        setSelectValuePreserveLegacy(gsSel, '');
+        setSelectValuePreserveLegacy(nrSel, '');
         if (pill) { pill.textContent = '尚未選擇樣本'; pill.style.color = ''; }
         return;
       }
       const sMs = sample.putStartMsManual;
       const eMs = sample.putEndMsManual;
       const typ = String(sample.putTypeManual || '').trim();
+      const gs = String(sample.groundSigned ?? sample.ground_signed ?? '').trim();
+      const nr = String(sample.ndhRole ?? sample.ndh_role ?? '').trim();
       startInp.value = (sMs !== '' && sMs !== null && sMs !== undefined && !isNaN(Number(sMs))) ? Math.round(Number(sMs)) : '';
       endInp.value = (eMs !== '' && eMs !== null && eMs !== undefined && !isNaN(Number(eMs))) ? Math.round(Number(eMs)) : '';
       typeSel.value = typ;
+      setSelectValuePreserveLegacy(gsSel, gs);
+      setSelectValuePreserveLegacy(nrSel, nr);
       if (pill) {
         if (typ) {
           const rangeStr = (startInp.value !== '' && endInp.value !== '') ? ` (${startInp.value}–${endInp.value}ms)` : '';
@@ -5359,7 +5443,9 @@
             sample_id: sample.id,
             put_start_ms_manual: sample.putStartMsManual === '' ? '' : sample.putStartMsManual,
             put_end_ms_manual: sample.putEndMsManual === '' ? '' : sample.putEndMsManual,
-            put_type_manual: sample.putTypeManual || ''
+            put_type_manual: sample.putTypeManual || '',
+            ground_signed: String(sample.groundSigned ?? '').trim(),
+            ndh_role: String(sample.ndhRole ?? '').trim()
           })
         });
         const data = await res.json();
@@ -5378,6 +5464,8 @@
       const rawStart = String(document.getElementById('manualPutStartInput')?.value ?? '').trim();
       const rawEnd = String(document.getElementById('manualPutEndInput')?.value ?? '').trim();
       const putType = String(document.getElementById('manualPutTypeSelect')?.value ?? '').trim();
+      const groundSigned = String(document.getElementById('manualGroundSignedSelect')?.value ?? '').trim();
+      const ndhRole = String(document.getElementById('manualNdhRoleSelect')?.value ?? '').trim();
 
       const startVal = rawStart !== '' ? Math.round(Number(rawStart)) : '';
       const endVal = rawEnd !== '' ? Math.round(Number(rawEnd)) : '';
@@ -5389,6 +5477,8 @@
       smp.putStartMsManual = startVal;
       smp.putEndMsManual = endVal;
       smp.putTypeManual = putType;
+      smp.groundSigned = groundSigned;
+      smp.ndhRole = ndhRole;
       await idbPut('samples', smp);
       refreshRecognizerSelects();
       loadManualPutMarkUI(smp);
@@ -5400,11 +5490,12 @@
       try {
         const res = await syncManualPutMarkToGs(smp);
         if (res?.ok) {
-          if (msg) msg.textContent = `✅ 已儲存並同步至 Google 試算表！（${putType || '已清除類型'}${startVal !== '' ? ` · ${startVal}–${endVal}ms` : ''}）`;
+          const extra = [groundSigned ? `參照物:${groundSigned}` : '', ndhRole ? `非主手:${ndhRole}` : ''].filter(Boolean).join(' · ');
+          if (msg) msg.textContent = `✅ 已儲存並同步至 Google 試算表！（${putType || '未設類型'}${startVal !== '' ? ` · ${startVal}–${endVal}ms` : ''}${extra ? ` · ${extra}` : ''}）`;
         } else if (res?.noEndpoint) {
           if (msg) msg.textContent = '✅ 已存於本機（尚未綁定試算表網址；綁定後可點「☁️ 同步全部標記」）。';
         } else if (String(res?.error || '').includes('Unknown action')) {
-          if (msg) msg.textContent = '⚠️ 已存於本機，但 Apps Script 尚未升級至 v2.7（請更新並以「管理部署作業→建立新版本」重新部署後再按「☁️ 同步全部標記」）。';
+          if (msg) msg.textContent = '⚠️ 已存於本機，但 Apps Script 尚未升級至 v2.10（請更新並以「管理部署作業→建立新版本」重新部署後再按「☁️ 同步全部標記」）。';
         } else {
           if (msg) msg.textContent = `⚠️ 本機已存，試算表同步失敗：${res?.error || '未知錯誤'}`;
         }
@@ -5424,7 +5515,9 @@
         s && s.dataSource !== 'demo' && (
           String(s.putTypeManual || '').trim() !== '' ||
           (s.putStartMsManual !== '' && s.putStartMsManual !== undefined && s.putStartMsManual !== null) ||
-          (s.putEndMsManual !== '' && s.putEndMsManual !== undefined && s.putEndMsManual !== null)
+          (s.putEndMsManual !== '' && s.putEndMsManual !== undefined && s.putEndMsManual !== null) ||
+          String(s.groundSigned || '').trim() !== '' ||
+          String(s.ndhRole || '').trim() !== ''
         )
       );
       if (!marked.length) {
@@ -5444,15 +5537,17 @@
               sample_id: s.id,
               put_start_ms_manual: s.putStartMsManual === '' || s.putStartMsManual === undefined ? '' : s.putStartMsManual,
               put_end_ms_manual: s.putEndMsManual === '' || s.putEndMsManual === undefined ? '' : s.putEndMsManual,
-              put_type_manual: s.putTypeManual || ''
+              put_type_manual: s.putTypeManual || '',
+              ground_signed: String(s.groundSigned ?? '').trim(),
+              ndh_role: String(s.ndhRole ?? '').trim()
             }))
           })
         });
         const data = await res.json();
         if (data?.ok) {
-          if (msg) msg.textContent = `✅ 已批次同步 ${data.updated ?? marked.length} 筆人工標記回 Google 試算表！${data.not_found ? `（${data.not_found} 筆尚未存在於試算表）` : ''}`;
+          if (msg) msg.textContent = `✅ 已批次同步 ${data.updated ?? marked.length} 筆人工標記（含 N/O 空間欄）回 Google 試算表！${data.not_found ? `（${data.not_found} 筆尚未存在於試算表）` : ''}`;
         } else {
-          if (msg) msg.textContent = `⚠️ 批次同步失敗：${data?.error || '請確認 Apps Script 已升級至 v2.7'}`;
+          if (msg) msg.textContent = `⚠️ 批次同步失敗：${data?.error || '請確認 Apps Script 已升級至 v2.10'}`;
         }
       } catch (err) {
         if (msg) msg.textContent = `⚠️ 批次同步失敗：${err?.message || String(err)}`;
@@ -6079,13 +6174,17 @@
       const fset = PLACEMENT_FEATURE_SETS[featureSetId] || PLACEMENT_FEATURE_SETS.all;
       const featKeys = fset.keys;
 
-      // 第 1 節：若啟用每人標準化，對每位受試者自己的所有句子特徵做（x - median）/ max(0.05, std)，絕不用答案標籤
+      // 第 1 節＋任務 2：若啟用每人標準化，僅對空間種類 ≥ 3 種之受試者做標準化，少於 3 種者保留原始特徵
       let fullPool = prepared.map(x => ({ ...x, label: x.actual, features: x.featFull }));
       let putPool = prepared.map(x => ({ ...x, label: x.actual, features: x.featPutOnly }));
+      let unnormalizedSigners = [];
       if (signerNorm) {
-        fullPool = applyPerSignerNormalization(fullPool, PLACEMENT_FEAT_KEYS);
+        const normMeta = {};
+        fullPool = applyPerSignerNormalization(fullPool, PLACEMENT_FEAT_KEYS, normMeta);
         putPool = applyPerSignerNormalization(putPool, PLACEMENT_FEAT_KEYS);
+        unnormalizedSigners = normMeta.unnormalizedSigners || [];
       }
+      const unnormSet = new Set(unnormalizedSigners);
 
       const fullById = new Map(fullPool.map(x => [x.sample_id, x]));
       const putById = new Map(putPool.map(x => [x.sample_id, x]));
@@ -6169,7 +6268,7 @@
             put_end_ms: it.putRes.putEndMs,
             actual_fps: it.actual_fps,
             frame_count: it.frame_count,
-            signer_normalized: signerNorm ? '是' : '否',
+            signer_normalized: (signerNorm && !unnormSet.has(it.person_group)) ? '是' : '否',
             feature_set: featureSetId,
             aspect_ratio: it.aspectCsv,
             features: it.featFull,
@@ -6182,13 +6281,14 @@
           fullOk: sFullOk,
           putOnlyOk: sPutOnlyOk,
           avgFps: r1(sFpsSum / testItems.length),
-          signerIds: memberSignerIds
+          signerIds: memberSignerIds,
+          unnormalized: signerNorm ? unnormSet.has(testPerson) : false
         };
       }
 
       const N = rows.length;
       return {
-        method, featureSetId, signerNorm, featKeys, signers, N,
+        method, featureSetId, signerNorm, featKeys, signers, unnormalizedSigners, N,
         fullOk, fullAcc: r1((fullOk / Math.max(1, N)) * 100),
         putOnlyOk, putOnlyAcc: r1((putOnlyOk / Math.max(1, N)) * 100),
         baseOk, baseAcc: r1((baseOk / Math.max(1, N)) * 100),
@@ -6200,6 +6300,7 @@
 
     function runQuickPresentationAnalysis() {
       const onlyP = Boolean(document.getElementById('qaOnlyPBatch')?.checked);
+      const includeOldD = Boolean(document.getElementById('qaIncludeOldD')?.checked);
       const method = document.getElementById('qaMethodSelect')?.value || 'prototype';
       const featureSetId = document.getElementById('qaFeatureSetSelect')?.value || 'all';
       const signerNorm = Boolean(document.getElementById('qaSignerNorm')?.checked);
@@ -6207,16 +6308,23 @@
       const wrapEl = document.getElementById('qaResultWrap');
 
       const isPilotEva = (s) => /^PILOT[-_]?EVA$/i.test(String(s?.signerId || '').trim());
+      const isOldD = (s) => /^D\d*/i.test(String(s?.signerId || '').trim());
 
-      // 只取真實正面句子語料（data_source=real、排除 duplicate、排除 PILOT-EVA、排除 camera_view=side、clip_type=sentence、屬於 5 類空間）
+      // 只取真實正面句子語料（data_source=real、排除 duplicate、排除 PILOT-EVA、預設排除 D 開頭、排除 camera_view=side、clip_type=sentence、屬於 5 類空間）
       const eligible = state.samples.filter(s => {
         if (!s || s.dataSource === 'demo' || s.reviewStatus === 'duplicate') return false;
         if (isPilotEva(s)) return false;
+        if (!includeOldD && isOldD(s)) return false;
         if ((s.cameraView || 'front') === 'side') return false;
         if ((s.clipType || 'sentence') !== 'sentence') return false;
         if (!s.frames || s.frames.length < 4) return false;
         if (!PLACEMENT_CLASSES_5.includes(s.placementLabel)) return false;
-        if (onlyP && !/^P\d+/i.test(String(s.signerId || '').trim())) return false;
+        if (onlyP) {
+          const sid = String(s.signerId || '').trim();
+          const okP = /^P\d+/i.test(sid);
+          const okD = includeOldD && isOldD(s);
+          if (!okP && !okD) return false;
+        }
         return true;
       });
 
@@ -6224,6 +6332,9 @@
       const getPersonGroup = (s) => String(s.personKey || '').trim() || String(s.signerId || '').trim();
       const signers = [...new Set(eligible.map(getPersonGroup))].sort();
       if (!eligible.length || signers.length < 2) {
+        const aiManualRes = computeAiVsManualSpaceEval(method, featureSetId, signerNorm);
+        state.lastAiVsManualSpace = aiManualRes;
+        renderAiVsManualSpaceSection(aiManualRes);
         const s1Res = computeStage1Analysis();
         state.lastStage1Analysis = s1Res;
         renderStage1Section(s1Res);
@@ -6236,6 +6347,7 @@
         if (emptyEl) {
           emptyEl.classList.remove('hidden');
           const extras = [];
+          if (aiManualRes.N) extras.push(`AI vs 人工放時段空間比較 <b>${aiManualRes.N}</b> 句`);
           if (s1Res.rows.length) extras.push(`階段一（G1）<b>${s1Res.rows.length}</b> 句`);
           if (manualRes.allRows.length) extras.push(`人工標記對照 <b>${manualRes.allRows.length}</b> 筆`);
           if (sideRes.pairs.length) extras.push(`側面深度配對 <b>${sideRes.pairs.length}</b> 對`);
@@ -6302,14 +6414,20 @@
       const activeEval = signerNorm ? comparisonMatrix[featureSetId].norm : comparisonMatrix[featureSetId].raw;
       const altEval = signerNorm ? comparisonMatrix[featureSetId].raw : comparisonMatrix[featureSetId].norm;
 
-      // Step 3（第 3 節）：「不是放」測試 — 用地點單詞（clip_type = word_loc，排除 PILOT-EVA 與 side 鏡頭）測試誤報率！
+      // Step 3（第 3 節）：「不是放」測試 — 用地點單詞（clip_type = word_loc，排除 PILOT-EVA、預設排除 D 開頭、排除 side 鏡頭）測試誤報率！
       const wordLocSamples = state.samples.filter(s => {
         if (!s || s.dataSource === 'demo' || s.reviewStatus === 'duplicate') return false;
         if (isPilotEva(s)) return false;
+        if (!includeOldD && isOldD(s)) return false;
         if ((s.cameraView || 'front') === 'side') return false;
         if (s.clipType !== 'word_loc') return false;
         if (!s.frames || s.frames.length < 4) return false;
-        if (onlyP && !/^P\d+/i.test(String(s.signerId || '').trim())) return false;
+        if (onlyP) {
+          const sid = String(s.signerId || '').trim();
+          const okP = /^P\d+/i.test(sid);
+          const okD = includeOldD && isOldD(s);
+          if (!okP && !okD) return false;
+        }
         return true;
       }).sort((a, b) => String(a.signerId || '').localeCompare(String(b.signerId || '')) || String(a.label || '').localeCompare(String(b.label || '')));
 
@@ -6351,7 +6469,7 @@
       const {
         N, fullOk, fullAcc, putOnlyOk, putOnlyAcc, baseOk, baseAcc,
         putDetectedCnt, putDetPct, underTotal, underPutCnt, underPutPct,
-        cmFull, cmPut, perClassStats, perSignerStats, rows
+        cmFull, cmPut, perClassStats, perSignerStats, rows, unnormalizedSigners
       } = activeEval;
 
       state.lastQuickAnalysis = {
@@ -6359,6 +6477,7 @@
         altEval,
         comparisonMatrix,
         nonPutSummary,
+        includeOldD,
         aspectCorrected: true,
         activeCmMode: 'full'
       };
@@ -6370,7 +6489,20 @@
       const methodZh = method === 'knn3' ? 'k=3 最近鄰' : '最近原型';
       const activePill = document.getElementById('qaActiveConfigPill');
       if (activePill) {
-        activePill.textContent = `目前檢視：${methodZh} · ${fsetLabel} · ${signerNorm ? '有每人標準化' : '無每人標準化'} · 已做長寬比校正`;
+        activePill.textContent = `目前檢視：${methodZh} · ${fsetLabel} · ${signerNorm ? '有每人標準化' : '無每人標準化'} · ${includeOldD ? '含舊 D' : '已排除 D'} · 已做長寬比校正`;
+      }
+
+      // 任務 2：顯示「未標準化的受試者」（空間種類 < 3 種者不做每人標準化）
+      const unnormEl = document.getElementById('qaUnnormalizedNotice');
+      if (unnormEl) {
+        const normSkipped = comparisonMatrix[featureSetId]?.norm?.unnormalizedSigners || [];
+        if (normSkipped.length) {
+          unnormEl.classList.remove('hidden');
+          unnormEl.innerHTML = `<b>ℹ️ 未標準化的受試者：</b>${normSkipped.join('、')}（空間種類 <code>placement_label</code> 少於 3 種，啟用每人標準化時自動保留原始特徵）`;
+        } else {
+          unnormEl.classList.remove('hidden');
+          unnormEl.innerHTML = `<b>ℹ️ 未標準化的受試者：</b>無（本次納入之每位受試者皆有 3 種以上空間）`;
+        }
       }
 
       // 1. KPI Cards（同時呈現「有／沒有每人標準化」對比＋非放誤報率）
@@ -6383,7 +6515,7 @@
         </div>`;
       const altTag = signerNorm ? '無標準化' : '有標準化';
       kpiEl.innerHTML = [
-        kpiCard('分析樣本／受試者', `${N} 句 / ${signers.length} 人`, `${signers.join('、')}（已做長寬比校正）`, '#2b6cb0'),
+        kpiCard('分析樣本／受試者', `${N} 句 / ${signers.length} 人`, `${signers.join('、')}（${includeOldD ? '含舊 D' : '已排除 D'}・已做長寬比校正）`, '#2b6cb0'),
         kpiCard('「放」偵測率（含桌下）', `${putDetPct}% (${putDetectedCnt}/${N})`, `桌下：${underPutCnt}/${underTotal} (${underPutPct}%)｜非放誤報：${nonPutFpCnt}/${nonPutTotal} (${nonPutFpRate}%)`, '#247a68'),
         kpiCard(`完整句子 LOSO（${signerNorm ? '有標準化' : '無標準化'}）`, `${fullAcc}% (${fullOk}/${N})`, `${altTag}：${altEval.fullAcc}%｜基準線 ${baseAcc}%（+${r1(fullAcc - baseAcc)}%）`, '#c95238'),
         kpiCard(`只剩放片段 LOSO（${signerNorm ? '有標準化' : '無標準化'}）`, `${putOnlyAcc}% (${putOnlyOk}/${N})`, `${altTag}：${altEval.putOnlyAcc}%｜基準線 ${baseAcc}%`, '#805ad5')
@@ -6398,7 +6530,7 @@
               <tr>
                 <th rowspan="2">特徵組合</th>
                 <th colspan="2" style="text-align:center;background:#f8fafc;">無每人標準化</th>
-                <th colspan="2" style="text-align:center;background:#eefaf6;">有每人標準化（中位數／標準差）</th>
+                <th colspan="2" style="text-align:center;background:#eefaf6;">有每人標準化（空間 ≥ 3 類才做）</th>
               </tr>
               <tr>
                 <th style="text-align:center;">完整句子</th>
@@ -6465,8 +6597,9 @@
             const pPct = Math.round((st.putDet / Math.max(1, st.total)) * 100);
             const subIds = (st.signerIds && (st.signerIds.length > 1 || st.signerIds[0] !== gid))
               ? ` <span class="muted" style="font-size:10.5px;">(${st.signerIds.join(', ')})</span>` : '';
+            const unnormTag = st.unnormalized ? ` <span class="pill" style="font-size:10px;padding:1px 6px;color:#8a5300;border-color:#f0c987;background:#fff8eb;">未標準化</span>` : '';
             return `<tr>
-              <td><b>${gid}</b>${subIds}</td>
+              <td><b>${gid}</b>${subIds}${unnormTag}</td>
               <td style="text-align:center;">${st.total}</td>
               <td style="text-align:center;font-family:monospace;">${st.avgFps} fps</td>
               <td style="text-align:center;">${st.putDet}/${st.total} (${pPct}%)</td>
@@ -6513,6 +6646,12 @@
           </table>` : '';
       }
 
+      // 7b. 任務 1：AI 時段 vs 人工時段 空間正確率比較（LOSO 盲測）
+      const aiManualRes = computeAiVsManualSpaceEval(method, featureSetId, signerNorm);
+      state.lastAiVsManualSpace = aiManualRes;
+      if (state.lastQuickAnalysis) state.lastQuickAnalysis.aiVsManualSpace = aiManualRes;
+      renderAiVsManualSpaceSection(aiManualRes);
+
       // 8. 階段一分析（signer_id 開頭為 G1，不看 batch：桌上放偵測、停住位置、代形詞放 vs 詞彙放）
       const s1Res = computeStage1Analysis();
       state.lastStage1Analysis = s1Res;
@@ -6538,6 +6677,318 @@
         }
       }
       renderSideDepthSection(sideRes);
+    }
+
+    // =========================================================================
+    // 任務 1（1212）：AI 時段 vs 人工時段 空間正確率比較（LOSO 盲測）
+    // 只用「有人工標記，且 put_type_manual ≠ 不是放」的句子；排除 D、PILOT-EVA、word_loc
+    // =========================================================================
+    state.lastAiVsManualSpace = null;
+
+    function computeAiVsManualSpaceEval(method = 'prototype', featureSetId = 'all', signerNorm = true) {
+      const isPilotEva = (s) => /^PILOT[-_]?EVA$/i.test(String(s?.signerId || '').trim());
+      const isOldD = (s) => /^D\d*/i.test(String(s?.signerId || '').trim());
+      const parseMs = (v) => (v !== '' && v !== null && v !== undefined && !isNaN(Number(v))) ? Math.round(Number(v)) : null;
+
+      const eligible = state.samples.filter(s => {
+        if (!s || s.dataSource === 'demo' || s.reviewStatus === 'duplicate') return false;
+        if (isPilotEva(s) || isOldD(s)) return false;
+        if ((s.clipType || 'sentence') !== 'sentence') return false; // 排除 word_loc
+        if ((s.cameraView || 'front') === 'side') return false;
+        if (!s.frames || s.frames.length < 4) return false;
+        if (!PLACEMENT_CLASSES_5.includes(s.placementLabel)) return false;
+        const mStart = parseMs(s.putStartMsManual);
+        const mEnd = parseMs(s.putEndMsManual);
+        if (mStart === null || mEnd === null || mEnd < mStart || mEnd <= 0) return false;
+        if (String(s.putTypeManual || '').trim() === '不是放') return false;
+        return true;
+      });
+
+      const prepared = [];
+      for (const s of eligible) {
+        const arInfo = resolveSampleAspectRatio(s, 'auto');
+        const mStart = parseMs(s.putStartMsManual);
+        const mEnd = parseMs(s.putEndMsManual);
+        const putResA = analyzeLandmarkSequence(s.frames, null, s.fps, {
+          forceBlind: true, skipPlacement: true, skipWordMatch: true,
+          handedness: s.handedness || 'right', aspectRatio: arInfo.ratio, sample: s
+        });
+        const putResB = { putStartMs: mStart, putEndMs: mEnd, contactTs: mEnd };
+        const featA = extractPlacementFeatures(s.frames, putResA, s.handedness || 'right', arInfo.ratio);
+        const featB = extractPlacementFeatures(s.frames, putResB, s.handedness || 'right', arInfo.ratio);
+        if (!featA || !featB) continue;
+
+        const personKey = String(s.personKey || '').trim();
+        const signerIdClean = String(s.signerId || '').trim();
+        prepared.push({
+          sample: s,
+          sample_id: s.id,
+          signer_id: signerIdClean,
+          person_key: personKey,
+          person_group: personKey || signerIdClean,
+          actual: s.placementLabel,
+          put_type_manual: String(s.putTypeManual || '').trim(),
+          putResA,
+          putResB,
+          ai_start_ms: Math.round(putResA.putStartMs || 0),
+          ai_end_ms: Math.round(putResA.putEndMs || 0),
+          manual_start_ms: mStart,
+          manual_end_ms: mEnd,
+          featA,
+          featB,
+          aspectRatio: arInfo.ratio
+        });
+      }
+
+      const signers = [...new Set(prepared.map(x => x.person_group))].sort();
+      if (prepared.length < 2) {
+        return {
+          method, featureSetId, signerNorm, signers, unnormalizedSigners: [],
+          cvMode: 'loso', N: prepared.length, rows: [],
+          aOk: 0, aAcc: 0, bOk: 0, bAcc: 0, diff: 0, baseOk: 0, baseAcc: 0, majorityClass: '',
+          perClass: [], perPutType: [], conclusion: ''
+        };
+      }
+
+      let poolA = prepared.map(x => ({ ...x, label: x.actual, features: x.featA }));
+      let poolB = prepared.map(x => ({ ...x, label: x.actual, features: x.featB }));
+      let unnormalizedSigners = [];
+      if (signerNorm) {
+        const metaA = {};
+        poolA = applyPerSignerNormalization(poolA, PLACEMENT_FEAT_KEYS, metaA);
+        poolB = applyPerSignerNormalization(poolB, PLACEMENT_FEAT_KEYS);
+        unnormalizedSigners = metaA.unnormalizedSigners || [];
+      }
+      const mapA = new Map(poolA.map(x => [x.sample_id, x]));
+      const mapB = new Map(poolB.map(x => [x.sample_id, x]));
+
+      // 2 位以上受試者用嚴格 LOSO；若標記全來自同一位受試者，改以留一句交叉驗證（LOO）並清楚標註
+      const cvMode = signers.length >= 2 ? 'loso' : 'loo_single_signer';
+      const rows = [];
+
+      // 整體多數類基準線
+      const clsCounts = {};
+      prepared.forEach(x => { clsCounts[x.actual] = (clsCounts[x.actual] || 0) + 1; });
+      const overallMajority = Object.entries(clsCounts).sort((a, b) => b[1] - a[1])[0]?.[0] || '';
+
+      for (const it of prepared) {
+        const trainA = cvMode === 'loso'
+          ? poolA.filter(x => x.person_group !== it.person_group)
+          : poolA.filter(x => x.sample_id !== it.sample_id);
+        const trainB = cvMode === 'loso'
+          ? poolB.filter(x => x.person_group !== it.person_group)
+          : poolB.filter(x => x.sample_id !== it.sample_id);
+        if (!trainA.length || !trainB.length) continue;
+
+        const clfA = buildPlacementClassifier(trainA, method, featureSetId);
+        const clfB = buildPlacementClassifier(trainB, method, featureSetId);
+        const majCls = clfA?.majorityClass || overallMajority;
+
+        const evalFeatA = mapA.get(it.sample_id)?.features || it.featA;
+        const evalFeatB = mapB.get(it.sample_id)?.features || it.featB;
+
+        const predAObj = classifyPlacement(it.sample.frames, it.putResA, {
+          classifier: clfA, features: evalFeatA, handedness: it.sample.handedness || 'right', aspectRatio: it.aspectRatio
+        });
+        const predBObj = classifyPlacement(it.sample.frames, it.putResB, {
+          classifier: clfB, features: evalFeatB, handedness: it.sample.handedness || 'right', aspectRatio: it.aspectRatio
+        });
+
+        const predA = predAObj?.predictedPlacement || majCls;
+        const predB = predBObj?.predictedPlacement || majCls;
+        const okA = predA === it.actual;
+        const okB = predB === it.actual;
+
+        rows.push({
+          sample_id: it.sample_id,
+          signer_id: it.signer_id,
+          person_group: it.person_group,
+          label: it.sample.label || '',
+          placement_label: it.actual,
+          put_type_manual: it.put_type_manual,
+          ai_start_ms: it.ai_start_ms,
+          ai_end_ms: it.ai_end_ms,
+          manual_start_ms: it.manual_start_ms,
+          manual_end_ms: it.manual_end_ms,
+          pred_A: predA,
+          pred_B: predB,
+          correct_A: okA ? 1 : 0,
+          correct_B: okB ? 1 : 0,
+          correct_base: (majCls === it.actual) ? 1 : 0
+        });
+      }
+
+      const summarizeGroup = (list) => {
+        const n = list.length;
+        const aOk = list.filter(x => x.correct_A).length;
+        const bOk = list.filter(x => x.correct_B).length;
+        const aAcc = n ? r1((aOk / n) * 100) : null;
+        const bAcc = n ? r1((bOk / n) * 100) : null;
+        const diff = (aAcc !== null && bAcc !== null) ? r1(bAcc - aAcc) : null;
+        const gc = {};
+        list.forEach(x => { gc[x.placement_label] = (gc[x.placement_label] || 0) + 1; });
+        const topCnt = Object.values(gc).sort((a, b) => b - a)[0] || 0;
+        const baseAcc = n ? r1((topCnt / n) * 100) : null;
+        return { n, aOk, aAcc, bOk, bAcc, diff, baseAcc };
+      };
+
+      const overall = summarizeGroup(rows);
+      const perClass = PLACEMENT_CLASSES_5.map(cls => ({
+        key: cls,
+        label: `${PLACEMENT_CLASS_META[cls]?.zh || cls} (${cls})`,
+        color: PLACEMENT_CLASS_META[cls]?.color || '#666',
+        ...summarizeGroup(rows.filter(r => r.placement_label === cls))
+      }));
+      const putTypeOrder = ['代形詞放', '詞彙放', '操弄'];
+      const perPutType = putTypeOrder.map(pt => ({
+        key: pt,
+        label: pt,
+        ...summarizeGroup(rows.filter(r => r.put_type_manual === pt))
+      }));
+
+      const diffVal = overall.diff ?? 0;
+      const conclusion = diffVal >= 10
+        ? `錯誤主要來自「找放」（時段找錯）（B 人工時段比 A AI 時段高 +${diffVal.toFixed(1)} 個百分點）`
+        : `錯誤主要來自「空間判斷本身」（B 與 A 差距 ${diffVal >= 0 ? '+' : ''}${diffVal.toFixed(1)} 個百分點，未達 10 個百分點）`;
+
+      return {
+        method, featureSetId, signerNorm, signers, unnormalizedSigners, cvMode,
+        N: overall.n, rows,
+        aOk: overall.aOk, aAcc: overall.aAcc ?? 0,
+        bOk: overall.bOk, bAcc: overall.bAcc ?? 0,
+        diff: diffVal,
+        baseAcc: overall.baseAcc ?? 0,
+        majorityClass: overallMajority,
+        perClass, perPutType, conclusion
+      };
+    }
+
+    function renderAiVsManualSpaceSection(res) {
+      const sec = document.getElementById('qaAiVsManualSpaceSection');
+      if (!sec) return;
+      const badge = document.getElementById('qaAiVsManualSpaceBadge');
+      const notice = document.getElementById('qaAiVsManualSpaceNotice');
+      const tbl = document.getElementById('qaAiVsManualSpaceTableBox');
+      const concl = document.getElementById('qaAiVsManualSpaceConclusion');
+      const btnCsv = document.getElementById('btnExportAiVsManualSpaceCsv');
+
+      sec.classList.remove('hidden');
+      if (!res || res.N < 2) {
+        if (badge) badge.textContent = `目前有效人工標記 ${res?.N || 0} 句`;
+        if (btnCsv) btnCsv.classList.add('hidden');
+        if (notice) {
+          notice.innerHTML = `<div class="muted" style="font-size:12px;">尚無足夠含人工放時段（<code>put_start_ms_manual</code> / <code>put_end_ms_manual</code>，且 <code>put_type_manual ≠ 不是放</code>）的句子進行比較（需至少 2 句，目前 ${res?.N || 0} 句；不含假資料）。請先到第 3 分頁完成人工標記。</div>`;
+        }
+        if (tbl) tbl.innerHTML = '';
+        if (concl) concl.innerHTML = '';
+        return;
+      }
+
+      if (btnCsv) btnCsv.classList.remove('hidden');
+      const diffSign = res.diff >= 0 ? `+${res.diff.toFixed(1)}` : res.diff.toFixed(1);
+      if (badge) {
+        badge.textContent = `${res.N} 句 / ${res.signers.length} 人｜A(AI) ${res.aAcc}% vs B(人工) ${res.bAcc}%（B−A: ${diffSign}%）`;
+      }
+
+      const notices = [];
+      if (res.N < 10) {
+        notices.push(`<div style="background:#fff8eb;border:1px solid #f0c987;color:#8a5300;border-radius:8px;padding:8px 12px;font-size:12px;font-weight:700;">⚠️ 人工標記不足 10 句（目前 ${res.N} 句），結果僅供參考。</div>`);
+      }
+      if (res.cvMode === 'loo_single_signer') {
+        notices.push(`<div style="background:#f1f5f9;border:1px solid var(--border);color:#334155;border-radius:8px;padding:7px 11px;font-size:11.5px;">ℹ️ 目前已標記句子均來自同一位受試者（${res.signers.join('、')}），改以留一句交叉驗證（LOO）估算；標記滿 2 位以上受試者後會自動使用留一人（LOSO）。</div>`);
+      }
+      if (res.signerNorm && res.unnormalizedSigners?.length) {
+        notices.push(`<div class="muted" style="font-size:11.5px;">ℹ️ 本批未標準化的受試者（空間種類 &lt; 3）：<b>${res.unnormalizedSigners.join('、')}</b></div>`);
+      }
+      if (notice) notice.innerHTML = notices.join('');
+
+      const fmtCell = (ok, n, acc) => n ? `<b>${acc}%</b> <span class="muted">(${ok}/${n})</span>` : '—';
+      const fmtDiff = (d, n) => {
+        if (!n || d === null) return '—';
+        const c = d >= 10 ? '#247a68' : (d < 0 ? '#c95238' : '#334155');
+        return `<b style="color:${c};">${d >= 0 ? '+' : ''}${d.toFixed(1)}%</b>`;
+      };
+      const majZh = PLACEMENT_CLASS_META[res.majorityClass]?.zh || res.majorityClass || '';
+
+      if (tbl) {
+        tbl.innerHTML = `
+          <table style="width:100%;font-size:12px;">
+            <thead>
+              <tr>
+                <th>項目</th>
+                <th style="text-align:center;">句數</th>
+                <th style="text-align:center;">A：AI 時段正確率</th>
+                <th style="text-align:center;">B：人工時段正確率</th>
+                <th style="text-align:center;">差距（B−A）</th>
+                <th style="text-align:center;">亂猜基準（多數類）</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr style="background:rgba(43,108,176,0.08);font-weight:700;">
+                <td><b>整體（全部已標記句子）</b></td>
+                <td style="text-align:center;">${res.N}</td>
+                <td style="text-align:center;color:#c95238;">${fmtCell(res.aOk, res.N, res.aAcc)}</td>
+                <td style="text-align:center;color:#247a68;">${fmtCell(res.bOk, res.N, res.bAcc)}</td>
+                <td style="text-align:center;">${fmtDiff(res.diff, res.N)}</td>
+                <td style="text-align:center;">${res.baseAcc}%${majZh ? ` <span class="muted">(${majZh})</span>` : ''}</td>
+              </tr>
+              <tr><td colspan="6" style="background:#f8fafc;font-size:11px;font-weight:700;color:var(--muted);padding:4px 8px;">分 5 類空間</td></tr>
+              ${res.perClass.map(c => `<tr>
+                <td><span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:${c.color};margin-right:6px;"></span>${c.label}</td>
+                <td style="text-align:center;">${c.n}</td>
+                <td style="text-align:center;">${fmtCell(c.aOk, c.n, c.aAcc)}</td>
+                <td style="text-align:center;">${fmtCell(c.bOk, c.n, c.bAcc)}</td>
+                <td style="text-align:center;">${fmtDiff(c.diff, c.n)}</td>
+                <td style="text-align:center;">${c.n ? `${c.baseAcc}%` : '—'}</td>
+              </tr>`).join('')}
+              <tr><td colspan="6" style="background:#f8fafc;font-size:11px;font-weight:700;color:var(--muted);padding:4px 8px;">分人工標記「放類型」（put_type_manual）</td></tr>
+              ${res.perPutType.map(pt => `<tr>
+                <td><b>${pt.label}</b></td>
+                <td style="text-align:center;">${pt.n}</td>
+                <td style="text-align:center;">${fmtCell(pt.aOk, pt.n, pt.aAcc)}</td>
+                <td style="text-align:center;">${fmtCell(pt.bOk, pt.n, pt.bAcc)}</td>
+                <td style="text-align:center;">${fmtDiff(pt.diff, pt.n)}</td>
+                <td style="text-align:center;">${pt.n ? `${pt.baseAcc}%` : '—'}</td>
+              </tr>`).join('')}
+            </tbody>
+          </table>`;
+      }
+
+      if (concl) {
+        const isTimingErr = res.diff >= 10;
+        concl.innerHTML = `<div style="background:${isTimingErr ? '#e5f5f0' : '#fff4ed'};border:1px solid ${isTimingErr ? '#9fd4c5' : '#f3c3a8'};color:${isTimingErr ? '#1d6455' : '#9c3c1b'};border-radius:10px;padding:9px 13px;font-size:12.5px;font-weight:800;">
+          📌 自動判讀結論：${res.conclusion}
+        </div>`;
+      }
+    }
+
+    function exportAiVsManualSpaceCsv() {
+      const res = state.lastAiVsManualSpace;
+      if (!res || !res.rows?.length) {
+        alert('尚無可匯出的「AI 時段 vs 人工時段」比較結果，請先按「📊 產生分析報告」。');
+        return;
+      }
+      const esc = (v) => {
+        const s = String(v ?? '');
+        return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+      };
+      const header = ['sample_id', 'signer_id', 'placement_label', 'put_type_manual', 'AI 時段', '人工時段', 'A 預測', 'B 預測', 'A 對錯', 'B 對錯'];
+      const lines = [header.map(esc).join(',')];
+      for (const r of res.rows) {
+        lines.push([
+          r.sample_id,
+          r.signer_id,
+          r.placement_label,
+          r.put_type_manual,
+          `${r.ai_start_ms}-${r.ai_end_ms}ms`,
+          `${r.manual_start_ms}-${r.manual_end_ms}ms`,
+          r.pred_A,
+          r.pred_B,
+          r.correct_A ? '對' : '錯',
+          r.correct_B ? '對' : '錯'
+        ].map(esc).join(','));
+      }
+      triggerDownload(new Blob(['\uFEFF' + lines.join('\n')], { type: 'text/csv;charset=utf-8' }), 'tsl_ai_vs_manual_put_space_eval.csv');
     }
 
     // 階段一分析：只用 signer_id 開頭為 G1 的真實正面句子，比較「代形詞放」（蘋果、杯子）與「詞彙放」（書、衣服）
