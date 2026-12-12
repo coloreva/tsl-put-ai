@@ -721,9 +721,12 @@
             <h2>AI 兩步辨識：找「放」→ 判斷放在哪裡</h2>
             <p class="muted" style="margin:0;">第一步以毫秒與速度判定「放」分數（putScore），第二步以肩寬正規化落點辨識 5 類空間位置</p>
           </div>
-          <div class="row">
+          <div class="row" style="flex-wrap:wrap;gap:10px;">
             <label style="font-size:12px;display:inline-flex;align-items:center;gap:4px;cursor:pointer;">
               <input id="chkBlindMode" type="checkbox" checked /> 🕵️ 盲測模式（不告訴 AI 這是什麼物體）
+            </label>
+            <label style="font-size:12px;font-weight:700;color:#553c9a;display:inline-flex;align-items:center;gap:4px;cursor:pointer;" title="勾選後隱藏所有 AI 答案、putScore 與 AI 放時段，確保人工標記為獨立標準答案">
+              <input id="chkMarkOnlyMode" type="checkbox" onchange="onToggleMarkOnlyMode(this.checked)" /> 🏷️ 標記模式（隱藏 AI 答案）
             </label>
             <span id="recogBadge" class="pill">待分析</span>
           </div>
@@ -758,13 +761,18 @@
           <video id="recogOverlayVideo" class="hidden" playsinline muted style="position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#06090c;pointer-events:none;z-index:1;"></video>
           <canvas id="recogCanvas" width="768" height="432" style="position:relative;z-index:2;background:transparent;"></canvas>
           <div id="recogPhaseBanner" class="stage-badge" style="z-index:4;max-width:62%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;background:rgba(15,20,23,0.85);color:#eef2f5;border-color:#2a343b;">請選擇下方真實資料庫樣本</div>
-          <div id="recogVerdictOverlay" class="hidden" style="position:absolute;z-index:5;bottom:12px;left:12px;right:12px;background:rgba(255,255,255,0.96);border:1px solid var(--border);border-radius:12px;padding:10px 14px;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;">
-            <div>
+          <div id="recogVerdictOverlay" class="hidden" style="position:absolute;z-index:5;bottom:12px;left:12px;right:12px;background:rgba(255,255,255,0.78);backdrop-filter:blur(5px);-webkit-backdrop-filter:blur(5px);border:1px solid rgba(15,20,23,0.16);border-radius:12px;padding:10px 14px;display:flex;justify-content:space-between;align-items:flex-start;gap:10px;flex-wrap:wrap;box-shadow:0 4px 16px rgba(0,0,0,0.18);">
+            <div id="recogVerdictDetailWrap" style="flex:1;min-width:180px;">
               <div class="muted">AI 兩步辨識結果</div>
               <div id="recogFinalSentence" style="font-size:17px;font-weight:800;">—</div>
               <div id="recogPlacementCompare" style="font-size:12px;margin-top:3px;"></div>
             </div>
-            <span id="recogIsPutPill" class="pill">—</span>
+            <div id="recogVerdictCompactLine" class="hidden" style="flex:1;font-size:13px;font-weight:800;line-height:1.4;align-self:center;">AI 判斷：—</div>
+            <div class="row" style="gap:6px;align-items:center;flex-shrink:0;">
+              <span id="recogIsPutPill" class="pill">—</span>
+              <button id="btnToggleVerdictCompact" type="button" class="btn btn-sm" style="padding:2px 8px;font-size:11.5px;background:rgba(255,255,255,0.85);" onclick="toggleRecogVerdictCompact()" title="收合成一行或展開詳細結果">▾ 收合</button>
+              <button id="btnCloseVerdictOverlay" type="button" class="btn btn-sm" style="padding:2px 8px;font-size:12px;font-weight:800;background:rgba(255,255,255,0.85);" onclick="hideRecogVerdictOverlay()" title="隱藏結果框，完整檢視骨架與影片">✕</button>
+            </div>
           </div>
         </div>
 
@@ -798,7 +806,7 @@
             <span class="muted">真實語料樣本：</span>
             <select id="recogDbSelect" style="width:auto;min-width:220px;" onchange="onRecogDbSelectChange()"></select>
             <button class="btn btn-primary btn-sm" onclick="runDbSampleRecognition(false)">開始分析（完整句子）</button>
-            <button class="btn btn-sm" onclick="runDbSampleRecognition(true)" title="切掉前面名詞與處所詞，只分析 putStartMs～putEndMs 驗證 AI 不是靠名詞猜答案">✂️ 只看放的片段</button>
+            <button id="btnRunPutOnly" class="btn btn-sm" onclick="runDbSampleRecognition(true)" title="切掉前面名詞與處所詞，只分析 putStartMs～putEndMs 驗證 AI 不是靠名詞猜答案">✂️ 只看放的片段</button>
           </div>
           <div class="row" style="gap:6px;">
             <label style="font-size:12px;display:inline-flex;align-items:center;gap:4px;">
@@ -816,10 +824,11 @@
 
         <!-- 骨架重播進度條（支援暫停、拖曳、逐格微調以便精準標記放起迄時間） -->
         <div class="subcard between" style="padding:8px 12px;gap:8px;flex-wrap:wrap;">
-          <div class="row" style="gap:4px;">
+          <div class="row" style="gap:4px;flex-wrap:wrap;">
             <button id="btnRecogPlayPause" class="btn btn-sm" onclick="toggleRecogPlayPause()">⏸ 暫停</button>
             <button class="btn btn-sm" onclick="stepRecogFrame(-1)" title="上一幀">◀</button>
             <button class="btn btn-sm" onclick="stepRecogFrame(1)" title="下一幀">▶</button>
+            <button id="btnShowVerdictOverlay" type="button" class="btn btn-sm hidden" style="border-color:var(--sage);color:var(--sage);font-weight:700;" onclick="showRecogVerdictOverlay()" title="重新顯示 AI 辨識結果框">👁 顯示 AI 結果</button>
           </div>
           <input id="recogScrubber" type="range" min="0" max="0" value="0" style="flex:1;min-width:160px;" oninput="scrubRecogFrame(this.value)" />
           <span id="recogTimeReadout" style="font-family:monospace;font-size:12px;font-weight:700;min-width:118px;text-align:right;">0 ms (0/0)</span>
@@ -869,7 +878,7 @@
             <span style="font-size:13px;font-weight:800;color:var(--sage);">😊 臉部非手動即時數值</span>
             <span id="recogFaceStatusPill" class="pill">尚未播放</span>
           </div>
-          <div id="recogFaceNotice" class="muted" style="font-size:12px;">選擇樣本並播放後，可點「🧬 載入完整骨架（含臉部）」檢視 478 點臉部輪廓與即時數值。</div>
+          <div id="recogFaceNotice" class="muted" style="font-size:12px;">選擇樣本並播放後，可點「📦 載入完整骨架（含臉部）」檢視 478 點臉部輪廓與即時數值。</div>
           <div id="recogFaceMetricsWrap" class="space-y-sm">
             <div>
               <div class="between" style="font-size:12px;">
@@ -897,33 +906,40 @@
           </div>
         </div>
 
-        <div>
-          <h2>可解釋 AI 兩步推理儀表</h2>
-          <p class="muted" style="margin:0;">拆解 4 項幾何與空間特徵，說明 AI 如何找「放」並判斷落點</p>
+        <div id="recogMarkOnlyAiHiddenNotice" class="subcard hidden" style="border-color:#805ad5;background:rgba(128,90,213,0.06);color:#553c9a;font-size:12.5px;line-height:1.6;">
+          <b>🏷️ 標記模式已開啟</b><br />
+          已隱藏 AI 結果框、<code>putScore</code>、AI 放時段與推理儀表，確保人工標記不受 AI 影響、成為獨立的標準答案。取消勾選上方「🏷️ 標記模式（隱藏 AI 答案）」即可恢復檢視 AI 判斷。
         </div>
-        <div class="subcard">
-          <div class="between"><span style="font-size:12px;font-weight:700;">① 非主手支撐面（Hold 穩定度＋掌心）</span><span id="m1Val" style="font-family:monospace;font-weight:700;">—</span></div>
-          <div class="meter-track"><div id="m1Bar" class="meter-fill" style="width:0%"></div></div>
-          <div id="m1Sub" class="muted">等待訊號...</div>
-        </div>
-        <div class="subcard">
-          <div class="between"><span style="font-size:12px;font-weight:700;">② 主手手形分類（放時段）</span><span id="m2Val" style="font-family:monospace;font-weight:700;">—</span></div>
-          <div class="meter-track"><div id="m2Bar" class="meter-fill" style="width:0%"></div></div>
-          <div id="m2Sub" class="muted">區分 / C /、/ 手 /、/ 一 /、/ 坤 /、/ 同 /、/ 果 /</div>
-        </div>
-        <div class="subcard">
-          <div class="between"><span style="font-size:12px;font-weight:700;">③ 第一步：「放」信心分數 (putScore)</span><span id="m3Val" style="font-family:monospace;font-weight:700;">—</span></div>
-          <div class="meter-track"><div id="m3Bar" class="meter-fill" style="width:0%"></div></div>
-          <div id="m3Sub" class="muted">毫秒門檻＋上方／下方皆接受＋無副手降權</div>
-        </div>
-        <div class="subcard">
-          <div class="between"><span style="font-size:12px;font-weight:700;">④ 第二步：放在哪裡（5 類空間落點）</span><span id="m4Val" style="font-family:monospace;font-weight:700;">—</span></div>
-          <div class="meter-track"><div id="m4Bar" class="meter-fill" style="width:0%"></div></div>
-          <div id="m4Sub" class="muted">肩寬正規化落點分類（桌上／桌下／書櫃上層／書櫃中層／冰箱裡）</div>
-        </div>
-        <div>
-          <div class="muted" style="font-weight:700;margin-bottom:6px;">推理紀錄</div>
-          <div id="reasoningTrace" class="subcard trace-box">請於左側選擇任一真實樣本開始分析。</div>
+
+        <div id="recogAiExplainPanel" class="space-y">
+          <div>
+            <h2>可解釋 AI 兩步推理儀表</h2>
+            <p class="muted" style="margin:0;">拆解 4 項幾何與空間特徵，說明 AI 如何找「放」並判斷落點</p>
+          </div>
+          <div class="subcard">
+            <div class="between"><span style="font-size:12px;font-weight:700;">① 非主手支撐面（Hold 穩定度＋掌心）</span><span id="m1Val" style="font-family:monospace;font-weight:700;">—</span></div>
+            <div class="meter-track"><div id="m1Bar" class="meter-fill" style="width:0%"></div></div>
+            <div id="m1Sub" class="muted">等待訊號...</div>
+          </div>
+          <div class="subcard">
+            <div class="between"><span style="font-size:12px;font-weight:700;">② 主手手形分類（放時段）</span><span id="m2Val" style="font-family:monospace;font-weight:700;">—</span></div>
+            <div class="meter-track"><div id="m2Bar" class="meter-fill" style="width:0%"></div></div>
+            <div id="m2Sub" class="muted">區分 / C /、/ 手 /、/ 一 /、/ 坤 /、/ 同 /、/ 果 /</div>
+          </div>
+          <div class="subcard">
+            <div class="between"><span style="font-size:12px;font-weight:700;">③ 第一步：「放」信心分數 (putScore)</span><span id="m3Val" style="font-family:monospace;font-weight:700;">—</span></div>
+            <div class="meter-track"><div id="m3Bar" class="meter-fill" style="width:0%"></div></div>
+            <div id="m3Sub" class="muted">毫秒門檻＋上方／下方皆接受＋無副手降權</div>
+          </div>
+          <div class="subcard">
+            <div class="between"><span style="font-size:12px;font-weight:700;">④ 第二步：放在哪裡（5 類空間落點）</span><span id="m4Val" style="font-family:monospace;font-weight:700;">—</span></div>
+            <div class="meter-track"><div id="m4Bar" class="meter-fill" style="width:0%"></div></div>
+            <div id="m4Sub" class="muted">肩寬正規化落點分類（桌上／桌下／書櫃上層／書櫃中層／冰箱裡）</div>
+          </div>
+          <div>
+            <div class="muted" style="font-weight:700;margin-bottom:6px;">推理紀錄</div>
+            <div id="reasoningTrace" class="subcard trace-box">請於左側選擇任一真實樣本開始分析。</div>
+          </div>
         </div>
       </div>
     </section>
@@ -1493,6 +1509,10 @@
       overlayTimeOffsetMs: 0,
       overlayVideoCache: {},
       overlayVideoRafId: null,
+      recogVerdictReady: false,
+      recogVerdictDismissed: false,
+      recogVerdictCompact: false,
+      recogMarkOnlyMode: false,
       avatarPlan: null,
       avatarProgress: 0,
       avatarPlaying: true,
@@ -4155,6 +4175,180 @@
       loadManualPutMarkUI(cur);
       updateFullSkeletonButtonUI(cur);
       updateOverlayVideoButtonUI(cur);
+      syncMarkOnlyModeFromStorage();
+    }
+
+    const RECOG_MARK_ONLY_KEY = 'TSL_RECOG_MARK_ONLY_MODE_V1';
+
+    function isMarkOnlyMode() {
+      return Boolean(state.recogMarkOnlyMode);
+    }
+
+    function syncMarkOnlyModeFromStorage() {
+      let saved = false;
+      try { saved = localStorage.getItem(RECOG_MARK_ONLY_KEY) === '1'; } catch (e) {}
+      state.recogMarkOnlyMode = saved;
+      const chk = document.getElementById('chkMarkOnlyMode');
+      if (chk) chk.checked = saved;
+      applyMarkOnlyModeUI();
+    }
+
+    function applyRecogVerdictCompactUI() {
+      const ov = document.getElementById('recogVerdictOverlay');
+      const detail = document.getElementById('recogVerdictDetailWrap');
+      const compactLine = document.getElementById('recogVerdictCompactLine');
+      const putPill = document.getElementById('recogIsPutPill');
+      const btn = document.getElementById('btnToggleVerdictCompact');
+      const isCompact = Boolean(state.recogVerdictCompact);
+      if (detail) detail.classList.toggle('hidden', isCompact);
+      if (putPill) putPill.classList.toggle('hidden', isCompact);
+      if (compactLine) compactLine.classList.toggle('hidden', !isCompact);
+      if (ov) {
+        ov.style.padding = isCompact ? '6px 12px' : '10px 14px';
+        ov.style.alignItems = isCompact ? 'center' : 'flex-start';
+      }
+      if (btn) btn.textContent = isCompact ? '▴ 展開' : '▾ 收合';
+    }
+
+    function toggleRecogVerdictCompact() {
+      state.recogVerdictCompact = !state.recogVerdictCompact;
+      applyRecogVerdictCompactUI();
+    }
+
+    function updateShowVerdictButtonUI() {
+      const btnShow = document.getElementById('btnShowVerdictOverlay');
+      if (!btnShow) return;
+      const shouldShow = Boolean(state.recogVerdictReady && state.recogVerdictDismissed && !isMarkOnlyMode());
+      btnShow.classList.toggle('hidden', !shouldShow);
+    }
+
+    function hideRecogVerdictOverlay() {
+      const ov = document.getElementById('recogVerdictOverlay');
+      if (ov) ov.classList.add('hidden');
+      state.recogVerdictDismissed = true;
+      updateShowVerdictButtonUI();
+    }
+
+    function showRecogVerdictOverlay() {
+      if (isMarkOnlyMode() || !state.recogVerdictReady) return;
+      const ov = document.getElementById('recogVerdictOverlay');
+      if (ov) ov.classList.remove('hidden');
+      state.recogVerdictDismissed = false;
+      applyRecogVerdictCompactUI();
+      updateShowVerdictButtonUI();
+    }
+
+    function autoHideRecogVerdictIfOpen() {
+      const ov = document.getElementById('recogVerdictOverlay');
+      if (ov && !ov.classList.contains('hidden')) {
+        hideRecogVerdictOverlay();
+      }
+    }
+
+    function populateRecogAiResultUI(res, meta) {
+      if (!res || !meta) return;
+      const badgeEl = document.getElementById('recogBadge');
+      const finalEl = document.getElementById('recogFinalSentence');
+      const cmpEl = document.getElementById('recogPlacementCompare');
+      const compactEl = document.getElementById('recogVerdictCompactLine');
+      const pillEl = document.getElementById('recogIsPutPill');
+      const traceEl = document.getElementById('reasoningTrace');
+
+      if (isMarkOnlyMode()) {
+        if (badgeEl) badgeEl.textContent = '🏷️ 標記模式（隱藏 AI）';
+        const ov = document.getElementById('recogVerdictOverlay');
+        if (ov) ov.classList.add('hidden');
+        updateShowVerdictButtonUI();
+        return;
+      }
+
+      if (badgeEl) badgeEl.textContent = res.isPut ? `✅ 確認為「放」(${res.putScore.toFixed(2)})` : `⚠️ 非「放」(${res.putScore.toFixed(2)})`;
+      if (finalEl) finalEl.textContent = res.sentence;
+      const predZh = res.predictedPlacementZh || '—';
+      const actZh = PLACEMENT_CLASS_META[meta.actualPlacement]?.zh || meta.actualPlacement || '';
+      if (cmpEl) {
+        if (res.predictedPlacement && actZh) {
+          const ok = res.predictedPlacement === meta.actualPlacement;
+          cmpEl.innerHTML = `<span style="font-weight:700;color:${ok ? 'var(--sage)' : 'var(--primary)'};">AI 判斷：${predZh}（信心 ${res.placement?.confidence || 0}%）</span> ｜ <b>正確答案：${actZh}</b> ${ok ? '✅ 一致' : '❌ 不符'}`;
+        } else if (res.predictedPlacement) {
+          cmpEl.innerHTML = `<span style="font-weight:700;color:var(--sage);">AI 判斷：${predZh}（信心 ${res.placement?.confidence || 0}%）</span>`;
+        } else {
+          cmpEl.innerHTML = '';
+        }
+      }
+      if (compactEl) {
+        if (res.predictedPlacement && actZh) {
+          const ok = res.predictedPlacement === meta.actualPlacement;
+          compactEl.innerHTML = `<span style="color:${ok ? 'var(--sage)' : 'var(--primary)'};">AI 判斷：${predZh} ${ok ? '✅' : '❌'}</span>`;
+        } else if (res.predictedPlacement) {
+          compactEl.innerHTML = `<span style="color:var(--sage);">AI 判斷：${predZh}</span>`;
+        } else {
+          compactEl.innerHTML = res.isPut
+            ? `<span style="color:var(--sage);">AI 判斷：確認為「放」 ✅</span>`
+            : `<span style="color:var(--primary);">AI 判斷：非「放」 ⚠️</span>`;
+        }
+      }
+      if (pillEl) pillEl.textContent = res.isPut ? `putScore ${res.putScore.toFixed(2)}` : `非放 (${res.putScore.toFixed(2)})`;
+      if (traceEl) traceEl.innerHTML = (res.trace || []).map(l => `<div>${l}</div>`).join('');
+      [['m1', res.ndhHoldScore, res.ndhSummary], ['m2', res.shapeScore, res.dhSummary], ['m3', res.trajScore, res.trajSummary], ['m4', res.ruleScore, res.ruleSummary]].forEach(([k, v, sub]) => {
+        const val = Math.round(v || 0);
+        const vEl = document.getElementById(k + 'Val');
+        const bEl = document.getElementById(k + 'Bar');
+        const sEl = document.getElementById(k + 'Sub');
+        if (vEl) vEl.textContent = `${val}%`;
+        if (bEl) bEl.style.width = `${val}%`;
+        if (sEl) sEl.textContent = sub;
+      });
+      applyRecogVerdictCompactUI();
+      const ov = document.getElementById('recogVerdictOverlay');
+      if (ov) ov.classList.toggle('hidden', Boolean(state.recogVerdictDismissed));
+      updateShowVerdictButtonUI();
+    }
+
+    function applyMarkOnlyModeUI() {
+      const markOnly = isMarkOnlyMode();
+      const chk = document.getElementById('chkMarkOnlyMode');
+      if (chk) chk.checked = markOnly;
+
+      const btnPutOnly = document.getElementById('btnRunPutOnly');
+      if (btnPutOnly) {
+        btnPutOnly.disabled = markOnly;
+        btnPutOnly.style.opacity = markOnly ? '0.45' : '';
+        btnPutOnly.style.cursor = markOnly ? 'not-allowed' : '';
+        btnPutOnly.title = markOnly
+          ? '標記模式下已停用「只看放的片段」，只能看完整句子'
+          : '切掉前面名詞與處所詞，只分析 putStartMs～putEndMs 驗證 AI 不是靠名詞猜答案';
+      }
+
+      const aiPanel = document.getElementById('recogAiExplainPanel');
+      const notice = document.getElementById('recogMarkOnlyAiHiddenNotice');
+      if (aiPanel) aiPanel.classList.toggle('hidden', markOnly);
+      if (notice) notice.classList.toggle('hidden', !markOnly);
+
+      const ov = document.getElementById('recogVerdictOverlay');
+      const badgeEl = document.getElementById('recogBadge');
+      if (markOnly) {
+        if (ov) ov.classList.add('hidden');
+        if (badgeEl) badgeEl.textContent = '🏷️ 標記模式（隱藏 AI）';
+        updateShowVerdictButtonUI();
+      } else {
+        if (state.recogVerdictReady && state.recogLastResult && state.recogMeta) {
+          populateRecogAiResultUI(state.recogLastResult, state.recogMeta);
+        } else {
+          if (badgeEl) badgeEl.textContent = '待分析';
+          updateShowVerdictButtonUI();
+        }
+      }
+    }
+
+    function onToggleMarkOnlyMode(checked) {
+      state.recogMarkOnlyMode = Boolean(checked);
+      try { localStorage.setItem(RECOG_MARK_ONLY_KEY, state.recogMarkOnlyMode ? '1' : '0'); } catch (e) {}
+      applyMarkOnlyModeUI();
+      // 若目前正在看 AI 切出的「只看放的片段」，切進標記模式時立刻改回完整句子（隱藏標題上的放時段）
+      if (state.recogMarkOnlyMode && state.recogMeta?.putOnly) {
+        runDbSampleRecognition(false);
+      }
     }
 
     function getActiveRecogSample() {
@@ -5040,6 +5234,7 @@
     }
 
     function scrubRecogFrame(val) {
+      autoHideRecogVerdictIfOpen();
       if (!state.recogFrames?.length) return;
       if (state.overlayVideoActive) {
         const ovVid = document.getElementById('recogOverlayVideo');
@@ -5113,6 +5308,7 @@
     }
 
     function markManualPutTime(which) {
+      autoHideRecogVerdictIfOpen();
       const ovVid = document.getElementById('recogOverlayVideo');
       const isOverlay = Boolean(state.overlayVideoActive && ovVid && !ovVid.classList.contains('hidden'));
       let tMs = 0;
@@ -5281,6 +5477,7 @@
       startRecognitionPlayback(synthesizeSequence({ objectId: id, isNegative: neg, negativeType: negType }, 15, 2.5), { objectId: id, title: neg ? '非放置對照組' : `${obj.name}放在桌子上` });
     }
     function runDbSampleRecognition(putOnly = false) {
+      const effectivePutOnly = isMarkOnlyMode() ? false : Boolean(putOnly);
       const s = state.samples.find(x => x.id === document.getElementById('recogDbSelect').value);
       if (!s) return;
       if (state.overlayVideoActive && state.overlayVideoSampleId && state.overlayVideoSampleId !== s.id) {
@@ -5294,7 +5491,7 @@
       const baseFrames = useFull ? s._fullFrames : s.frames;
       let framesToPlay = baseFrames;
       let titleSuffix = useFull ? ` [完整骨架${s._fullFramesHasFace ? `·含臉 ${s._fullFramesFacePct ?? 100}%` : '·無臉部'}]` : '';
-      if (putOnly) {
+      if (effectivePutOnly) {
         const step1 = analyzeLandmarkSequence(baseFrames, null, s.fps, {
           forceBlind: true, skipPlacement: true, skipWordMatch: true, aspectRatio: arInfo.ratio, sample: s
         });
@@ -5316,7 +5513,7 @@
         videoWidth: s.videoWidth || 0,
         videoHeight: s.videoHeight || 0,
         fps: s.fps,
-        putOnly,
+        putOnly: effectivePutOnly,
         isFullSkeleton: useFull,
         hasAnyRealFace: Boolean(s._fullFramesHasFace),
         title: `[${s.signerId || 'D01'}] ${s.label}${titleSuffix}`
@@ -5348,34 +5545,20 @@
           const idx = Math.min(state.recogFrameIdx, frames.length - 1);
           const p = idx / Math.max(1, frames.length - 1);
           renderRecogAtIndex(idx);
-          [['m1', res.ndhHoldScore, res.ndhSummary], ['m2', res.shapeScore, res.dhSummary], ['m3', res.trajScore, res.trajSummary], ['m4', res.ruleScore, res.ruleSummary]].forEach(([k, v, sub]) => {
-            const val = Math.round((v || 0) * Math.min(1, p * 1.4));
-            document.getElementById(k+'Val').textContent = `${val}%`;
-            document.getElementById(k+'Bar').style.width = `${val}%`;
-            document.getElementById(k+'Sub').textContent = sub;
-          });
+          if (!isMarkOnlyMode()) {
+            [['m1', res.ndhHoldScore, res.ndhSummary], ['m2', res.shapeScore, res.dhSummary], ['m3', res.trajScore, res.trajSummary], ['m4', res.ruleScore, res.ruleSummary]].forEach(([k, v, sub]) => {
+              const val = Math.round((v || 0) * Math.min(1, p * 1.4));
+              document.getElementById(k+'Val').textContent = `${val}%`;
+              document.getElementById(k+'Bar').style.width = `${val}%`;
+              document.getElementById(k+'Sub').textContent = sub;
+            });
+          }
           if (idx >= frames.length - 1) {
             state.recogPaused = true;
+            state.recogVerdictReady = true;
             const btn = document.getElementById('btnRecogPlayPause');
             if (btn) btn.textContent = '▶ 重播';
-            document.getElementById('recogBadge').textContent = res.isPut ? `✅ 確認為「放」(${res.putScore.toFixed(2)})` : `⚠️ 非「放」(${res.putScore.toFixed(2)})`;
-            document.getElementById('recogVerdictOverlay').classList.remove('hidden');
-            document.getElementById('recogFinalSentence').textContent = res.sentence;
-            const cmpEl = document.getElementById('recogPlacementCompare');
-            if (cmpEl) {
-              const predZh = res.predictedPlacementZh || '—';
-              const actZh = PLACEMENT_CLASS_META[meta.actualPlacement]?.zh || meta.actualPlacement || '';
-              if (res.predictedPlacement && actZh) {
-                const ok = res.predictedPlacement === meta.actualPlacement;
-                cmpEl.innerHTML = `<span style="font-weight:700;color:${ok ? 'var(--sage)' : 'var(--primary)'};">AI 判斷：${predZh}（信心 ${res.placement?.confidence || 0}%）</span> ｜ <b>正確答案：${actZh}</b> ${ok ? '✅ 一致' : '❌ 不符'}`;
-              } else if (res.predictedPlacement) {
-                cmpEl.innerHTML = `<span style="font-weight:700;color:var(--sage);">AI 判斷：${predZh}（信心 ${res.placement?.confidence || 0}%）</span>`;
-              } else {
-                cmpEl.innerHTML = '';
-              }
-            }
-            document.getElementById('recogIsPutPill').textContent = res.isPut ? `putScore ${res.putScore.toFixed(2)}` : `非放 (${res.putScore.toFixed(2)})`;
-            document.getElementById('reasoningTrace').innerHTML = res.trace.map(l => `<div>${l}</div>`).join('');
+            populateRecogAiResultUI(res, meta);
             return;
           }
           state.recogFrameIdx = idx + 1;
@@ -5387,6 +5570,8 @@
     function startRecognitionPlayback(frames, meta) {
       if (state.recogAnimId) cancelAnimationFrame(state.recogAnimId);
       state.recogFrames = frames; state.recogMeta = meta; state.recogFrameIdx = 0; state.recogPaused = false;
+      state.recogVerdictReady = false;
+      state.recogVerdictDismissed = false;
       const btn = document.getElementById('btnRecogPlayPause');
       if (btn) btn.textContent = '⏸ 暫停';
       const mode = document.getElementById('recogAspectSelect')?.value || getSavedAspectMode();
@@ -5401,6 +5586,11 @@
       });
       state.recogLastResult = res;
       document.getElementById('recogVerdictOverlay').classList.add('hidden');
+      updateShowVerdictButtonUI();
+      if (isMarkOnlyMode()) {
+        const badgeEl = document.getElementById('recogBadge');
+        if (badgeEl) badgeEl.textContent = '🏷️ 標記模式（隱藏 AI）';
+      }
       const activeSmp = meta.sample || getActiveRecogSample();
       loadManualPutMarkUI(activeSmp);
       updateFullSkeletonButtonUI(activeSmp);
