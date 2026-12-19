@@ -232,6 +232,92 @@
     .notice-list li { margin-bottom: 6px; }
     .status-msg { font-size: 13px; font-weight: 600; color: var(--sage); text-align: center; min-height: 20px; }
     .status-msg.err { color: var(--primary); }
+
+    /* Part 1: Returning-signer two-button prompt (prevent ID collision) */
+    .signer-choice-box {
+      border: 2.5px solid var(--primary);
+      background: #fff7f4;
+      border-radius: 16px;
+      padding: 18px 20px;
+      box-shadow: 0 6px 20px rgba(201, 82, 56, 0.10);
+    }
+    .signer-choice-box.resolved {
+      border-color: var(--sage);
+      background: #edf7f4;
+      box-shadow: none;
+    }
+    .signer-choice-prompt {
+      font-size: 21px; font-weight: 900; color: var(--fg); line-height: 1.45;
+      text-align: center;
+    }
+    .signer-choice-old-code {
+      display: inline-block; padding: 1px 10px; border-radius: 10px;
+      background: var(--primary); color: #fff; font-size: 22px; font-weight: 900;
+      letter-spacing: 0.04em; margin: 0 3px;
+    }
+    .signer-choice-sub {
+      font-size: 14px; color: var(--muted); text-align: center; margin-top: 6px; font-weight: 600;
+    }
+    .signer-choice-actions {
+      display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px;
+      margin-top: 14px;
+    }
+    @media (max-width: 640px) { .signer-choice-actions { grid-template-columns: 1fr; } }
+    .signer-choice-btn {
+      min-height: 62px; padding: 14px 18px; font-size: 17px; font-weight: 800;
+      line-height: 1.35; text-align: center; white-space: normal;
+      border-width: 2px; border-radius: 14px;
+    }
+    .signer-choice-btn.selected {
+      box-shadow: 0 0 0 3px rgba(36, 122, 104, 0.28);
+    }
+    .signer-choice-status {
+      margin-top: 12px; padding: 10px 14px; border-radius: 12px;
+      font-size: 15px; font-weight: 800; text-align: center;
+      background: #fff; border: 1.5px solid var(--sage); color: #1b6052;
+    }
+    .signer-choice-status.err {
+      border-color: var(--primary); color: var(--primary); background: #fff5f2;
+    }
+
+    /* Part 1: Large signer ID banner before Task 1 for researcher verification */
+    .signer-big-banner {
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px;
+      padding: 14px 18px; border-radius: 16px;
+      border: 2.5px solid var(--primary); background: #fff7f4;
+    }
+    .signer-big-banner.is-pilot {
+      border-color: var(--warn); background: #fff9eb;
+    }
+    .signer-big-banner.is-practice {
+      border-color: var(--warn); background: #fff9eb;
+    }
+    .signer-big-banner.compact {
+      padding: 8px 14px; border-width: 1.5px;
+    }
+    .signer-big-main {
+      display: flex; flex-wrap: wrap; align-items: baseline; gap: 10px;
+    }
+    .signer-big-label {
+      font-size: 15px; font-weight: 800; color: var(--muted);
+    }
+    .signer-big-code {
+      font-size: 36px; font-weight: 900; line-height: 1.1; letter-spacing: 0.05em;
+      color: var(--primary);
+    }
+    .signer-big-banner.is-pilot .signer-big-code,
+    .signer-big-banner.is-practice .signer-big-code {
+      color: #b45309;
+    }
+    .signer-big-banner.compact .signer-big-code {
+      font-size: 22px;
+    }
+    .signer-big-note {
+      font-size: 13px; font-weight: 700; color: var(--fg);
+    }
+    .signer-big-banner.compact .signer-big-note {
+      font-size: 12px; color: var(--muted);
+    }
   </style>
 </head>
 <body>
@@ -268,10 +354,27 @@
         </ul>
       </div>
 
+      <!-- 第 1 部分：本機已有舊編號時不自動沿用，請選擇繼續錄或取得新編號 -->
+      <div id="signerChoiceBox" class="signer-choice-box hidden" role="region" aria-label="確認受測者編號">
+        <div id="signerChoicePrompt" class="signer-choice-prompt">
+          這台電腦上次的編號是 <span id="signerChoiceOldId" class="signer-choice-old-code">P01</span>。你是同一個人嗎？
+        </div>
+        <div class="signer-choice-sub">請按下面其中一個按鈕，避免和上一位受測者重複編號：</div>
+        <div class="signer-choice-actions">
+          <button id="btnKeepOldSigner" type="button" class="btn btn-lg signer-choice-btn" onclick="chooseKeepOldSigner()">
+            ✅ 我是 <span id="btnKeepOldSignerId">P01</span> 本人，繼續錄（例如中斷後回來）
+          </button>
+          <button id="btnRequestNewSigner" type="button" class="btn btn-primary btn-lg signer-choice-btn" onclick="chooseRequestNewSigner()">
+            🆕 我是新的受測者，取得新編號
+          </button>
+        </div>
+        <div id="signerChoiceStatus" class="signer-choice-status hidden"></div>
+      </div>
+
       <div class="grid-2">
         <div>
           <label class="field-label">您的受試者匿名編號（由系統自動分配）</label>
-          <input id="welcomeSignerId" type="text" value="" readonly placeholder="按下開始後自動分配編號" style="background:var(--surface-alt);color:var(--fg);font-weight:700;cursor:default;" />
+          <input id="welcomeSignerId" type="text" value="" readonly placeholder="按下開始後自動分配編號" style="background:var(--surface-alt);color:var(--fg);font-size:17px;font-weight:900;cursor:default;" />
           <div id="welcomeSignerDisplay" class="muted" style="margin-top:4px;font-weight:700;">您的編號：尚未分配（按下開始後自動取得）</div>
         </div>
         <div>
@@ -444,6 +547,16 @@
     <!-- STEP 1: GUIDED TASK RECORDER (DYNAMIC TOTAL)          -->
     <!-- ===================================================== -->
     <section id="view-record" class="card space-y hidden">
+      <!-- 第 1 部分：錄製第 1 題前大字顯示目前編號，方便研究者核對 -->
+      <div id="currentSignerBanner" class="signer-big-banner" role="status" aria-live="polite">
+        <div class="signer-big-main">
+          <span class="signer-big-label">目前編號：</span>
+          <span id="currentSignerBigCode" class="signer-big-code">—</span>
+          <span id="currentSignerBigNote" class="signer-big-note">請研究者確認編號無誤後再開始第 1 題</span>
+        </div>
+        <button id="btnChangeSignerFromRecord" type="button" class="btn hidden" style="padding:6px 12px;font-size:13px;" onclick="returnToWelcomeToChangeSigner()">↩️ 返回確認編號</button>
+      </div>
+
       <!-- Progress Header -->
       <div class="space-y-sm">
         <div class="between">
@@ -693,6 +806,9 @@
       endpoint: '',
       signerId: '',
       signerLockedFromUrl: false,
+      signerChoiceRequired: false,
+      pendingSavedSignerId: '',
+      requestingSignerId: false,
       handedness: 'right',
       skeletonOnly: true,
       privacyBlackBg: true,
@@ -760,15 +876,274 @@
       queueRunning: false
     };
 
+    function isPilotSignerId(id) {
+      return /^PILOT-/i.test(String(id || '').trim());
+    }
+
     function updateWelcomeSignerUI(id, suffix = '') {
       const inputEl = document.getElementById('welcomeSignerId');
       const dispEl = document.getElementById('welcomeSignerDisplay');
       if (id) {
-        if (inputEl) inputEl.value = `您的編號：${id}`;
+        if (inputEl) {
+          inputEl.value = `您的編號：${id}`;
+          inputEl.style.color = isPilotSignerId(id) ? '#b45309' : 'var(--primary)';
+        }
         if (dispEl) dispEl.textContent = `您的編號：${id}${suffix}`;
       } else {
-        if (inputEl) inputEl.value = '';
+        if (inputEl) {
+          inputEl.value = '';
+          inputEl.style.color = 'var(--fg)';
+        }
         if (dispEl) dispEl.textContent = suffix || '您的編號：尚未分配（按下開始後自動取得）';
+      }
+    }
+
+    function resetSignerBackgroundUI() {
+      const ids = ['bgHearing', 'bgAgeGroup', 'bgAcqAge', 'bgDeafFamily', 'bgSchool', 'bgRegion', 'bgDailyUse', 'bgRecSetting'];
+      ids.forEach(elId => {
+        const el = document.getElementById(elId);
+        if (el) el.value = '';
+      });
+      try { localStorage.removeItem('TSL_SIGNER_BG'); } catch (e) {}
+    }
+
+    function showSavedSignerChoiceUI(savedId) {
+      app.signerId = '';
+      app.pendingSavedSignerId = savedId;
+      app.signerChoiceRequired = true;
+
+      const box = document.getElementById('signerChoiceBox');
+      const oldIdEl = document.getElementById('signerChoiceOldId');
+      const btnKeepIdEl = document.getElementById('btnKeepOldSignerId');
+      const btnKeep = document.getElementById('btnKeepOldSigner');
+      const btnNew = document.getElementById('btnRequestNewSigner');
+      const statusEl = document.getElementById('signerChoiceStatus');
+
+      if (oldIdEl) oldIdEl.textContent = savedId;
+      if (btnKeepIdEl) btnKeepIdEl.textContent = savedId;
+      if (btnKeep) {
+        btnKeep.classList.remove('hidden', 'selected');
+        btnKeep.disabled = false;
+      }
+      if (btnNew) {
+        btnNew.classList.remove('hidden', 'selected');
+        btnNew.disabled = false;
+        btnNew.textContent = '🆕 我是新的受測者，取得新編號';
+      }
+      if (statusEl) {
+        statusEl.className = 'signer-choice-status hidden';
+        statusEl.textContent = '';
+      }
+      if (box) {
+        box.classList.remove('hidden', 'resolved');
+      }
+      const inputEl = document.getElementById('welcomeSignerId');
+      if (inputEl) inputEl.placeholder = '請先在上方選擇您是否為同一位受測者';
+      updateWelcomeSignerUI('', `這台電腦上次編號是 ${savedId}（請先在上方選擇，不會自動沿用）`);
+    }
+
+    function hideSavedSignerChoiceUI() {
+      const box = document.getElementById('signerChoiceBox');
+      if (box) box.classList.add('hidden');
+    }
+
+    async function requestNewSignerIdFromAppsScript() {
+      if (!app.endpoint) {
+        throw new Error('未連線研究資料庫（缺少 Apps Script 網址）');
+      }
+      const handedness = document.getElementById('welcomeHandedness')?.value || app.handedness || 'right';
+      const skelOnly = Boolean(document.getElementById('chkSkeletonOnly')?.checked);
+      const consentScope = readConsentScopeFromUI();
+      const signerBg = readSignerBackgroundFromUI();
+      const assistMode = app.assistLockedFromUrl
+        ? app.assistMode
+        : (document.getElementById('welcomeAssistMode')?.value || '');
+      const assistedBy = app.assistLockedFromUrl
+        ? app.assistedBy
+        : ((assistMode === 'onsite_help' || assistMode === 'remote_help')
+            ? (document.getElementById('welcomeAssistedBy')?.value || '').trim()
+            : '');
+
+      const res = await fetch(app.endpoint, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({
+          action: 'next_signer_id',
+          handedness,
+          consent_scope: consentScope,
+          video_mode: skelOnly ? 'skeleton_only' : 'with_video',
+          assisted_by: assistedBy,
+          assist_mode: assistMode,
+          ...signerBg
+        })
+      });
+      const d = await res.json();
+      const assignedId = String(d.signer_id || d.signerId || d.id || '').trim();
+      if (!d.ok || !assignedId) {
+        throw new Error(d.error || '回傳編號為空');
+      }
+      app.signerId = assignedId;
+      try { localStorage.setItem('TSL_AUTO_SIGNER_ID', assignedId); } catch (e) {}
+      return assignedId;
+    }
+
+    function chooseKeepOldSigner() {
+      if (app.requestingSignerId || !app.pendingSavedSignerId) return;
+      const keepId = app.pendingSavedSignerId;
+      app.signerId = keepId;
+      app.signerChoiceRequired = false;
+
+      const box = document.getElementById('signerChoiceBox');
+      const btnKeep = document.getElementById('btnKeepOldSigner');
+      const btnNew = document.getElementById('btnRequestNewSigner');
+      const statusEl = document.getElementById('signerChoiceStatus');
+
+      if (box) box.classList.add('resolved');
+      if (btnKeep) btnKeep.classList.add('selected');
+      if (btnNew) btnNew.classList.remove('selected');
+      if (statusEl) {
+        statusEl.className = 'signer-choice-status';
+        statusEl.textContent = `✅ 已確認繼續使用編號：${keepId}（若按錯可改按右側「我是新的受測者，取得新編號」）`;
+      }
+      updateWelcomeSignerUI(keepId, '（已確認本人繼續錄製）');
+    }
+
+    async function chooseRequestNewSigner() {
+      if (app.requestingSignerId) return;
+      const oldId = app.pendingSavedSignerId;
+      try { localStorage.removeItem('TSL_AUTO_SIGNER_ID'); } catch (e) {}
+      resetSignerBackgroundUI();
+      app.signerId = '';
+
+      const box = document.getElementById('signerChoiceBox');
+      const btnKeep = document.getElementById('btnKeepOldSigner');
+      const btnNew = document.getElementById('btnRequestNewSigner');
+      const statusEl = document.getElementById('signerChoiceStatus');
+
+      if (!app.endpoint) {
+        app.pendingSavedSignerId = '';
+        app.signerChoiceRequired = false;
+        if (box) box.classList.add('resolved');
+        if (btnKeep) btnKeep.classList.add('hidden');
+        if (btnNew) {
+          btnNew.disabled = true;
+          btnNew.textContent = '✅ 已清除舊編號（練習模式）';
+        }
+        if (statusEl) {
+          statusEl.className = 'signer-choice-status err';
+          statusEl.textContent = `⚠️ 已清除舊編號 ${oldId || ''}。目前未連線研究資料庫（缺少專屬連結），練習模式將使用 TEST01，不佔正式編號。`;
+        }
+        updateWelcomeSignerUI('', '您的編號：尚未分配（練習模式將使用 TEST01，不佔正式編號）');
+        return;
+      }
+
+      app.requestingSignerId = true;
+      if (btnKeep) btnKeep.disabled = true;
+      if (btnNew) {
+        btnNew.disabled = true;
+        btnNew.textContent = '⏳ 正在向試算表取得新編號...';
+      }
+      if (statusEl) {
+        statusEl.className = 'signer-choice-status';
+        statusEl.textContent = '⏳ 正在向 Google 試算表取得下一個全新編號，請稍候...';
+      }
+
+      try {
+        const assignedId = await requestNewSignerIdFromAppsScript();
+        app.pendingSavedSignerId = '';
+        app.signerChoiceRequired = false;
+        if (box) box.classList.add('resolved');
+        if (btnKeep) btnKeep.classList.add('hidden');
+        if (btnNew) {
+          btnNew.disabled = true;
+          btnNew.classList.add('selected');
+          btnNew.textContent = `✅ 已取得新編號：${assignedId}`;
+        }
+        if (statusEl) {
+          statusEl.className = 'signer-choice-status';
+          statusEl.textContent = `✅ 已取得新編號：${assignedId}（由試算表自動分配，不會與 ${oldId || '舊編號'} 重複）`;
+        }
+        updateWelcomeSignerUI(assignedId, '（已向試算表取得新編號）');
+      } catch (err) {
+        app.signerId = '';
+        app.signerChoiceRequired = true;
+        if (btnKeep) btnKeep.disabled = false;
+        if (btnNew) {
+          btnNew.disabled = false;
+          btnNew.textContent = '🆕 我是新的受測者，取得新編號';
+        }
+        if (statusEl) {
+          statusEl.className = 'signer-choice-status err';
+          statusEl.textContent = `❌ 無法取得新編號：${err.message}（請檢查網路或 Apps Script 狀態後再按一次）`;
+        }
+        updateWelcomeSignerUI('', '尚未取得新編號（請重新點擊上方「我是新的受測者，取得新編號」）');
+        alert('無法自動取得新的受測者編號，請確認網路與 Apps Script 已支援 next_signer_id（或於網址加上 &signer=PILOT-EVA 手動指定）：' + err.message);
+      } finally {
+        app.requestingSignerId = false;
+      }
+    }
+
+    function updateCurrentSignerBanner() {
+      const banner = document.getElementById('currentSignerBanner');
+      const codeEl = document.getElementById('currentSignerBigCode');
+      const noteEl = document.getElementById('currentSignerBigNote');
+      const backBtn = document.getElementById('btnChangeSignerFromRecord');
+      if (!banner || !codeEl) return;
+
+      const sid = String(app.signerId || '—').trim();
+      const isPilot = isPilotSignerId(sid);
+      const isPractice = !app.endpoint || /^TEST/i.test(sid);
+      const isBeforeFirstRec = app.phase === 'calibrate' || (app.phase === 'idle' && app.taskIdx === 0 && app.completed.size === 0);
+
+      codeEl.textContent = sid;
+      banner.classList.toggle('is-pilot', isPilot);
+      banner.classList.toggle('is-practice', !isPilot && isPractice);
+      banner.classList.toggle('compact', !isBeforeFirstRec);
+
+      if (noteEl) {
+        if (isPilot) {
+          noteEl.textContent = isBeforeFirstRec
+            ? '🧪 研究者試錄模式（分析時將自動排除）· 請確認無誤後開始錄製'
+            : '🧪 研究者試錄（分析時自動排除）';
+        } else if (isPractice) {
+          noteEl.textContent = isBeforeFirstRec
+            ? '⚠️ 練習模式（未連線雲端，不佔正式編號）'
+            : '⚠️ 練習模式（未連線雲端）';
+        } else {
+          noteEl.textContent = isBeforeFirstRec
+            ? '✅ 請研究者確認目前編號無誤後，再開始錄製第 1 題'
+            : '正式錄製中';
+        }
+      }
+
+      if (backBtn) {
+        const canGoBack = !app.signerLockedFromUrl && app.completed.size === 0 && isBeforeFirstRec;
+        backBtn.classList.toggle('hidden', !canGoBack);
+      }
+    }
+
+    function returnToWelcomeToChangeSigner() {
+      if (app.phase === 'recording') stopCurrentRecording();
+      if (app.stream) {
+        app.stream.getTracks().forEach(t => t.stop());
+        app.stream = null;
+      }
+      if (app.loopId) {
+        cancelAnimationFrame(app.loopId);
+        app.loopId = null;
+      }
+      document.getElementById('view-record')?.classList.add('hidden');
+      document.getElementById('view-welcome')?.classList.remove('hidden');
+      const btn = document.getElementById('btnBeginSession');
+      if (btn) {
+        btn.disabled = false;
+        btn.textContent = '🎥 我了解說明，開啟鏡頭開始第 1 題';
+      }
+      if (!app.signerLockedFromUrl) {
+        const savedAutoId = (localStorage.getItem('TSL_AUTO_SIGNER_ID') || '').trim();
+        if (savedAutoId) {
+          showSavedSignerChoiceUI(savedAutoId);
+        }
       }
     }
 
@@ -971,32 +1346,46 @@
         });
       } catch (e) {}
 
-      // 3b. Signer ID resolution
+      // 3b. Signer ID resolution (Part 1: URL ?signer= takes priority; never silently auto-reuse localStorage ID)
       const sParam = (params.get('signer') || '').trim();
+      const hasNewEndpointLink = params.has('k') || params.has('api');
       if (sParam) {
         app.signerId = sParam;
         app.signerLockedFromUrl = true;
+        app.signerChoiceRequired = false;
         sessionStorage.setItem('TSL_URL_SIGNER_ID', sParam);
-        updateWelcomeSignerUI(sParam, '（由研究者連結指定）');
-      } else if (sessionStorage.getItem('TSL_URL_SIGNER_ID')) {
-        app.signerId = sessionStorage.getItem('TSL_URL_SIGNER_ID');
-        app.signerLockedFromUrl = true;
-        updateWelcomeSignerUI(app.signerId, '（由研究者連結指定）');
-      } else if (app.endpoint) {
-        const savedAutoId = (localStorage.getItem('TSL_AUTO_SIGNER_ID') || '').trim();
-        if (savedAutoId) {
-          app.signerId = savedAutoId;
-          updateWelcomeSignerUI(savedAutoId, '（沿用本機已分配編號）');
-        } else {
-          updateWelcomeSignerUI('', '您的編號：尚未分配（按下開始後自動取得）');
-        }
+        hideSavedSignerChoiceUI();
+        const pilotNote = isPilotSignerId(sParam) ? ' · 研究者試錄（分析時自動排除）' : '';
+        updateWelcomeSignerUI(sParam, `（由研究者連結指定${pilotNote}）`);
       } else {
-        const savedPracticeId = (localStorage.getItem('TSL_PRACTICE_SIGNER_ID') || '').trim();
-        if (savedPracticeId) {
-          app.signerId = savedPracticeId;
-          updateWelcomeSignerUI(savedPracticeId, '（練習模式，不佔正式編號）');
+        if (hasNewEndpointLink) {
+          sessionStorage.removeItem('TSL_URL_SIGNER_ID');
+        }
+        const sessionUrlSigner = (sessionStorage.getItem('TSL_URL_SIGNER_ID') || '').trim();
+        if (sessionUrlSigner) {
+          app.signerId = sessionUrlSigner;
+          app.signerLockedFromUrl = true;
+          app.signerChoiceRequired = false;
+          hideSavedSignerChoiceUI();
+          const pilotNote = isPilotSignerId(sessionUrlSigner) ? ' · 研究者試錄（分析時自動排除）' : '';
+          updateWelcomeSignerUI(sessionUrlSigner, `（由研究者連結指定${pilotNote}）`);
         } else {
-          updateWelcomeSignerUI('', '您的編號：尚未分配（練習模式將使用 TEST01，不佔正式編號）');
+          const savedAutoId = (localStorage.getItem('TSL_AUTO_SIGNER_ID') || '').trim();
+          if (savedAutoId) {
+            showSavedSignerChoiceUI(savedAutoId);
+          } else if (app.endpoint) {
+            hideSavedSignerChoiceUI();
+            updateWelcomeSignerUI('', '您的編號：尚未分配（按下開始後自動向試算表取得新編號）');
+          } else {
+            hideSavedSignerChoiceUI();
+            const savedPracticeId = (localStorage.getItem('TSL_PRACTICE_SIGNER_ID') || '').trim();
+            if (savedPracticeId) {
+              app.signerId = savedPracticeId;
+              updateWelcomeSignerUI(savedPracticeId, '（練習模式，不佔正式編號）');
+            } else {
+              updateWelcomeSignerUI('', '您的編號：尚未分配（練習模式將使用 TEST01，不佔正式編號）');
+            }
+          }
         }
       }
 
@@ -1329,6 +1718,7 @@
       document.getElementById('stageTimer').textContent = '範圍測試';
       setMsg('請先完成 3 個手部範圍測試動作（雙手都入鏡且不碰邊緣），即可啟用「開始錄製」。');
       updateRangeTestUI();
+      updateCurrentSignerBanner();
     }
 
     function finishRangeTestAndStart() {
@@ -1511,6 +1901,19 @@
     // 5. GUIDED SESSION WORKFLOW (WELCOME -> TASK 1..29 -> REPLAY -> SUBMIT -> DONE)
     // =========================================================================
     async function beginRecordingSession() {
+      // Part 1: If this computer has a previous saved signer ID, require explicit user choice first
+      if (app.requestingSignerId) {
+        alert('正在向試算表取得新編號，請稍候一下再開始錄製。');
+        return;
+      }
+      if (app.signerChoiceRequired && !app.signerId) {
+        const box = document.getElementById('signerChoiceBox');
+        if (box) box.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        const oldId = app.pendingSavedSignerId || '上次編號';
+        alert(`請先在上方選擇「我是 ${oldId} 本人，繼續錄」或「我是新的受測者，取得新編號」，確認編號後再開始錄製。`);
+        return;
+      }
+
       // 3e. Require first consent scope checkbox ("research")
       const reqConsent = document.getElementById('consentScopeResearch');
       if (reqConsent && !reqConsent.checked) {
@@ -1534,34 +1937,15 @@
       const btn = document.getElementById('btnBeginSession');
       btn.disabled = true;
 
-      // 3b. Resolve signer ID if not already assigned
+      // 3b & Part 1: Resolve signer ID from Apps Script if not already assigned
       if (!app.signerId) {
         if (app.endpoint) {
-          btn.textContent = '⏳ 正在向系統取得您的匿名編號...';
+          btn.textContent = '⏳ 正在向試算表取得您的匿名編號...';
           try {
-            const res = await fetch(app.endpoint, {
-              method: 'POST',
-              headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-              body: JSON.stringify({
-                action: 'next_signer_id',
-                handedness: app.handedness,
-                consent_scope: app.consentScope,
-                video_mode: app.skeletonOnly ? 'skeleton_only' : 'with_video',
-                assisted_by: app.assistedBy,
-                assist_mode: app.assistMode,
-                ...app.signerBg
-              })
-            });
-            const d = await res.json();
-            const assignedId = String(d.signer_id || d.signerId || d.id || '').trim();
-            if (!d.ok || !assignedId) {
-              throw new Error(d.error || '回傳編號為空');
-            }
-            app.signerId = assignedId;
-            localStorage.setItem('TSL_AUTO_SIGNER_ID', assignedId);
-            updateWelcomeSignerUI(assignedId, '（已自動分配並記憶於本機）');
+            const assignedId = await requestNewSignerIdFromAppsScript();
+            updateWelcomeSignerUI(assignedId, '（已向試算表取得新編號）');
           } catch (err) {
-            alert('無法自動取得受試者編號，請確認 Apps Script 已支援 next_signer_id 並重新部署（或於網址加上 &signer=P01 手動指定）：' + err.message);
+            alert('無法自動取得受試者編號，請確認 Apps Script 已支援 next_signer_id 並重新部署（或於網址加上 &signer=PILOT-EVA 手動指定）：' + err.message);
             btn.disabled = false;
             btn.textContent = '🎥 我了解說明，開啟鏡頭開始第 1 題';
             return;
@@ -1606,6 +1990,7 @@
         const modeTag = app.skeletonOnly ? '只錄骨架' : '同時錄真人影片';
         document.getElementById('signerInfoBadge').textContent = `您的編號：${app.signerId} · ${app.handedness === 'right' ? '右撇子' : '左撇子'} · ${modeTag}`;
         enterRangeTest(false);
+        updateCurrentSignerBanner();
         runCameraLoop();
       } catch (err) {
         alert('無法開啟攝影機，請允許瀏覽器使用相機權限後再試一次：' + err.message);
@@ -1673,6 +2058,7 @@
       document.getElementById('stageDot').className = 'dot ready';
       document.getElementById('stageBadgeText').textContent = '鏡頭就緒 · 準備錄影';
       document.getElementById('stageTimer').textContent = '00:00 · 0f';
+      updateCurrentSignerBanner();
       setMsg('');
     }
 
@@ -1713,6 +2099,7 @@
 
     function startActualRecording() {
       app.phase = 'recording';
+      updateCurrentSignerBanner();
       app.frames = [];
       app.videoChunks = [];
       app.videoBlob = null;
