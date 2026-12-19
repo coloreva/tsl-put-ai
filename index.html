@@ -448,6 +448,7 @@
                 <span>連結預設錄真人影片</span>
               </label>
               <button class="btn btn-sm" onclick="openPhoneUploadPage()" title="研究者專用：把手機錄的影片逐格跑 MediaPipe 補登進同一張試算表">📱 手機影片補登頁</button>
+              <button id="btnRecalcTrimFields" class="btn btn-sm" style="border-color:var(--primary);color:var(--primary);font-weight:700;" onclick="recalculateAllSamplesTrimFields()" title="用骨架（優先已快取完整骨架，否則用 compact 骨架）重新計算試算表所有舊資料的有效片段與主手抓取率，只補寫最後 6 個新欄，不動舊資料">✂️ 重新計算有效片段</button>
               <button class="btn btn-sm" style="border-color:var(--warn);color:var(--warn);" onclick="runSheetBackupAndMigrate()" title="自動先在雲端硬碟備份一份副本，再補齊 39 欄研究欄位、標記 demo/duplicate/待人工確認、匿名化代號與重算放驗證（絕不刪原始資料）">🛠️ 備份並清理試算表</button>
             </div>
           </div>
@@ -481,9 +482,13 @@
         <div class="between">
           <div>
             <h2>04 12/15 報告快速分析：兩步辨識（找「放」→ 判斷放在哪裡）LOSO 盲測評估</h2>
-            <p class="muted" style="margin:0;">僅使用真實語料（排除 demo 與 duplicate），嚴格盲測（不傳物體名稱），同時比較「完整句子」與「只剩放的片段」｜<b>已做長寬比校正</b>（無鏡頭寬高舊資料預設 4:3）</p>
+            <p class="muted" style="margin:0;">僅使用真實語料（排除 demo、duplicate 與 <code>PILOT-</code> 開頭試錄），嚴格盲測（不傳物體名稱），預設使用「有效片段（不含前後 1 秒）」並同時列出原始整段對照｜<b>已做長寬比校正</b></p>
           </div>
           <div class="row" style="gap:6px;flex-wrap:wrap;">
+            <select id="qaTrimModeSelect" style="width:auto;font-size:12px;border-color:var(--primary);font-weight:700;" onchange="if(state.lastQuickAnalysis) runQuickPresentationAnalysis()" title="有效片段＝主手 21 點離邊緣 ≥ 5% 連續 3 格（不含前後 1 秒），避免伸手按停止干擾 AI 判斷">
+              <option value="trimmed" selected>分析範圍：有效片段（預設）</option>
+              <option value="raw">分析範圍：原始整段</option>
+            </select>
             <select id="qaMethodSelect" style="width:auto;font-size:12px;" onchange="if(state.lastQuickAnalysis) runQuickPresentationAnalysis()">
               <option value="prototype">分類方法：最近原型（Nearest Prototype）</option>
               <option value="knn3">分類方法：k=3 最近鄰（k-NN）</option>
@@ -520,6 +525,18 @@
             <button class="btn btn-sm" onclick="downloadCanvasPng('qaScatterCanvas', 'tsl_hold_scatter_5class.png')">🖼️ 下載落點散佈圖 PNG</button>
             <button class="btn btn-sm" onclick="downloadCanvasPng('qaPutScoreCanvas', 'tsl_putscore_sentence_vs_wordloc.png')">🖼️ 下載放分數對比圖 PNG</button>
             <button class="btn btn-sm btn-primary" onclick="exportQuickAnalysisCsv()">⬇️ 匯出完整分析 CSV</button>
+          </div>
+
+          <!-- Part 2 §6: 原始整段 vs 有效片段（不含前後 1 秒）正確率比較表 -->
+          <div id="qaTrimCompareCard" class="subcard space-y-sm" style="background:#fff;border-color:var(--primary);">
+            <div class="between">
+              <div style="font-weight:700;font-size:13px;color:var(--primary);">✂️ 原始整段 vs 有效片段（不含前後 1 秒）對照比較</div>
+              <span id="qaTrimCompareBadge" class="pill">—</span>
+            </div>
+            <div id="qaTrimCompareBox" style="overflow-x:auto;"></div>
+            <div class="muted" style="font-size:11px;">
+              ※ 有效片段規則：第一個到最後一個「主手 21 點都在畫面內、離邊緣 ≥ 5% 且連續 3 格」的區間（不含前後 1 秒），用於主手抓取率、AI 找放、AI 猜空間與正確率；影片／骨架重播與人工標記另採前後各留 1 秒（pad）。
+            </div>
           </div>
 
           <!-- 特徵組合 × 每人標準化比較總表 -->
@@ -585,7 +602,7 @@
           <div class="between" style="gap:8px;flex-wrap:wrap;">
             <div>
               <div style="font-weight:800;font-size:14px;color:#1e4e8c;">🔬 AI 時段 vs 人工時段：空間正確率比較（LOSO 盲測）</div>
-              <div class="muted" style="font-size:11.5px;">同一批有人工標記（且 <code>put_type_manual ≠ 不是放</code>）的正面句子（排除 D 開頭、<code>PILOT-EVA</code>、<code>word_loc</code>），以相同特徵組合、每人標準化與分類方法，比較 <b>A：AI 自動放時段</b> 與 <b>B：人工放時段</b> 的空間判斷正確率。</div>
+              <div class="muted" style="font-size:11.5px;">同一批有人工標記（且 <code>put_type_manual ≠ 不是放</code>）的正面句子（排除 D 開頭、<code>PILOT-</code> 開頭、<code>word_loc</code>），以相同特徵組合、每人標準化與分類方法，比較 <b>A：AI 自動放時段</b> 與 <b>B：人工放時段</b> 的空間判斷正確率。</div>
             </div>
             <div class="row" style="gap:6px;">
               <span id="qaAiVsManualSpaceBadge" class="pill">—</span>
@@ -778,6 +795,11 @@
           <div class="row" style="gap:8px;flex-wrap:wrap;align-items:center;">
             <button id="btnLoadFullSkeleton" class="btn btn-sm hidden" style="border-color:var(--sage);color:var(--sage);font-weight:700;" onclick="loadFullSkeletonForCurrentSample()" title="透過 Apps Script get_file 讀取雲端 .json.gz（存本機 IndexedDB 快取），重播完整 478 點臉部與全身骨架">📦 載入完整骨架（含臉部）</button>
             <span id="fullSkeletonBadge" class="pill hidden" style="color:var(--sage);border-color:var(--sage);background:#edf7f4;"></span>
+            <label style="font-size:12px;font-weight:700;display:inline-flex;align-items:center;gap:4px;cursor:pointer;color:var(--fg);" title="依規範：影片重播、骨架重播與人工標記使用前後各留 1 秒（pad）範圍；AI 找放與猜空間使用有效片段（trim）">
+              <input id="chkReplayUsePad" type="checkbox" checked onchange="if(state.recogMeta?.sampleId) runDbSampleRecognition(Boolean(state.recogMeta?.putOnly))" />
+              <span>✂️ 重播留前後 1 秒 (pad)</span>
+            </label>
+            <span id="recogTrimBadge" class="pill hidden" style="font-size:11px;color:var(--primary);border-color:var(--primary);background:#fff7f4;"></span>
           </div>
           <div class="row" style="gap:8px;flex-wrap:wrap;align-items:center;">
             <label id="chkShowOverlayVideoWrap" class="hidden" style="font-size:12.5px;font-weight:700;display:inline-flex;align-items:center;gap:5px;cursor:pointer;color:var(--primary);">
@@ -2043,6 +2065,166 @@
       const meta = PLACEMENT_CLASS_META[placementLabel];
       if (meta) return `${nounName}${meta.phrase}`;
       return `${nounName}放置完成`;
+    }
+
+    // =========================================================================
+    // 共同規則 & 第 2 部分：PILOT- 排除與有效片段自動裁切（trim / pad）
+    // =========================================================================
+    const TRIM_EDGE_MARGIN = 0.05;
+    const TRIM_CONSECUTIVE_FRAMES = 3;
+    const TRIM_PAD_MS = 1000;
+
+    function isPilotSigner(sampleOrId) {
+      const sid = typeof sampleOrId === 'string'
+        ? sampleOrId.trim()
+        : String(sampleOrId?.signerId || sampleOrId?.signer_id || '').trim();
+      return /^PILOT-/i.test(sid);
+    }
+
+    function isDominantHandInSafeBox(frame, margin = TRIM_EDGE_MARGIN) {
+      const dh = frame?.dominant;
+      if (!dh || dh.occluded || !Array.isArray(dh.landmarks) || dh.landmarks.length < 21) return false;
+      const pts = dh.landmarks;
+      for (let i = 0; i < pts.length; i++) {
+        const x = Number(pts[i]?.x), y = Number(pts[i]?.y);
+        if (isNaN(x) || isNaN(y) || x < margin || x > (1 - margin) || y < margin || y > (1 - margin)) {
+          return false;
+        }
+      }
+      return true;
+    }
+
+    function computeEffectiveTrimRange(frames, opts = {}) {
+      const margin = typeof opts.margin === 'number' ? opts.margin : TRIM_EDGE_MARGIN;
+      const consec = Math.max(1, Number(opts.consecutive || TRIM_CONSECUTIVE_FRAMES));
+      const padMs = Math.max(0, Number(opts.padMs ?? TRIM_PAD_MS));
+      const fpsHint = Math.max(5, Number(opts.fpsHint) || 30);
+      const stepMs = 1000 / fpsHint;
+      const list = Array.isArray(frames) ? frames : [];
+
+      const getTs = (f, idx) => (f && typeof f.timestampMs === 'number' && !isNaN(f.timestampMs))
+        ? Math.round(f.timestampMs)
+        : Math.round(idx * stepMs);
+
+      const dhRateRaw = list.length > 0
+        ? Math.round((list.filter(f => f?.dominant && !f.dominant.occluded).length / list.length) * 100)
+        : 0;
+
+      if (!list.length) {
+        const endMs = Math.max(0, Math.round(Number(opts.clipDurationMs) || 0));
+        return {
+          trimFound: false,
+          trimStartIdx: 0,
+          trimEndIdx: 0,
+          trim_start_ms: 0,
+          trim_end_ms: endMs,
+          pad_start_ms: 0,
+          pad_end_ms: endMs,
+          dh_rate_raw: dhRateRaw,
+          dh_rate_trimmed: dhRateRaw
+        };
+      }
+
+      const lastTs = getTs(list[list.length - 1], list.length - 1);
+      const clipEndMs = Math.max(lastTs, Math.round(Number(opts.clipDurationMs) || 0));
+      const safeFlags = list.map(f => isDominantHandInSafeBox(f, margin));
+
+      let trimStartIdx = -1;
+      let trimEndIdx = -1;
+      let run = 0;
+      for (let i = 0; i < safeFlags.length; i++) {
+        if (safeFlags[i]) {
+          run++;
+          if (run >= consec) {
+            if (trimStartIdx < 0) trimStartIdx = i - consec + 1;
+            trimEndIdx = i;
+          }
+        } else {
+          run = 0;
+        }
+      }
+
+      const trimFound = trimStartIdx >= 0 && trimEndIdx >= trimStartIdx;
+      const effStartIdx = trimFound ? trimStartIdx : 0;
+      const effEndIdx = trimFound ? trimEndIdx : (list.length - 1);
+      const trimStartMs = getTs(list[effStartIdx], effStartIdx);
+      const trimEndMs = getTs(list[effEndIdx], effEndIdx);
+      const padStartMs = Math.max(0, trimStartMs - padMs);
+      const padEndMs = Math.min(clipEndMs, trimEndMs + padMs);
+
+      let dhRateTrimmed = dhRateRaw;
+      if (trimFound) {
+        const sub = list.slice(effStartIdx, effEndIdx + 1);
+        const subDh = sub.filter(f => f?.dominant && !f.dominant.occluded).length;
+        dhRateTrimmed = Math.round((subDh / Math.max(1, sub.length)) * 100);
+      }
+
+      return {
+        trimFound,
+        trimStartIdx: effStartIdx,
+        trimEndIdx: effEndIdx,
+        trim_start_ms: trimStartMs,
+        trim_end_ms: trimEndMs,
+        pad_start_ms: padStartMs,
+        pad_end_ms: padEndMs,
+        dh_rate_raw: dhRateRaw,
+        dh_rate_trimmed: dhRateTrimmed
+      };
+    }
+
+    function resolveSampleTrimInfo(sample, framesOverride = null) {
+      const frames = Array.isArray(framesOverride) && framesOverride.length
+        ? framesOverride
+        : (sample?.frames || []);
+      const isNum = (v) => v !== '' && v !== null && v !== undefined && !isNaN(Number(v));
+      if (!framesOverride && sample &&
+          isNum(sample.trimStartMs) && isNum(sample.trimEndMs) &&
+          isNum(sample.padStartMs) && isNum(sample.padEndMs) &&
+          isNum(sample.dhRateRaw) && isNum(sample.dhRateTrimmed)) {
+        return {
+          trimFound: true,
+          trim_start_ms: Math.round(Number(sample.trimStartMs)),
+          trim_end_ms: Math.round(Number(sample.trimEndMs)),
+          pad_start_ms: Math.round(Number(sample.padStartMs)),
+          pad_end_ms: Math.round(Number(sample.padEndMs)),
+          dh_rate_raw: Math.round(Number(sample.dhRateRaw)),
+          dh_rate_trimmed: Math.round(Number(sample.dhRateTrimmed))
+        };
+      }
+      return computeEffectiveTrimRange(frames, {
+        fpsHint: sample?.fps || 30,
+        clipDurationMs: Number(sample?.clipDurationMs || sample?.endMs || 0)
+      });
+    }
+
+    function sliceFramesForTrim(sample, framesOverride = null) {
+      const frames = Array.isArray(framesOverride) && framesOverride.length
+        ? framesOverride
+        : (sample?.frames || []);
+      if (frames.length < 4) return frames;
+      const info = resolveSampleTrimInfo(sample, framesOverride);
+      if (info.trim_end_ms <= info.trim_start_ms) return frames;
+      const stepMs = 1000 / Math.max(5, Number(sample?.fps) || 30);
+      const sliced = frames.filter((f, idx) => {
+        const ts = (f && typeof f.timestampMs === 'number' && !isNaN(f.timestampMs)) ? f.timestampMs : idx * stepMs;
+        return ts >= info.trim_start_ms && ts <= info.trim_end_ms;
+      });
+      return sliced.length >= 4 ? sliced : frames;
+    }
+
+    function sliceFramesForPad(sample, framesOverride = null) {
+      const frames = Array.isArray(framesOverride) && framesOverride.length
+        ? framesOverride
+        : (sample?.frames || []);
+      if (frames.length < 2) return frames;
+      const info = resolveSampleTrimInfo(sample, framesOverride);
+      if (info.pad_end_ms <= info.pad_start_ms) return frames;
+      const stepMs = 1000 / Math.max(5, Number(sample?.fps) || 30);
+      const sliced = frames.filter((f, idx) => {
+        const ts = (f && typeof f.timestampMs === 'number' && !isNaN(f.timestampMs)) ? f.timestampMs : idx * stepMs;
+        return ts >= info.pad_start_ms && ts <= info.pad_end_ms;
+      });
+      return sliced.length >= 2 ? sliced : frames;
     }
 
     function analyzeLandmarkSequence(frames, contextObjectId, fpsHint = null, options = {}) {
@@ -4674,6 +4856,11 @@
       s._fullFramesFileName = info.fileName || '';
       s._fullFramesFromCache = Boolean(info.fromCache);
 
+      const usePad = Boolean(document.getElementById('chkReplayUsePad')?.checked ?? true);
+      const trimMode = document.getElementById('qaTrimModeSelect')?.value || 'trimmed';
+      const trimInfo = resolveSampleTrimInfo(s, fullFrames);
+      const replayFrames = usePad ? sliceFramesForPad(s, fullFrames) : fullFrames;
+      const aiFrames = trimMode === 'trimmed' ? sliceFramesForTrim(s, fullFrames) : fullFrames;
       const newMeta = {
         sample: s,
         sampleId: s.id,
@@ -4687,16 +4874,19 @@
         putOnly: false,
         isFullSkeleton: true,
         hasAnyRealFace,
+        trimInfo,
+        aiFrames,
         title: `[${s.signerId || 'D01'}] ${s.label} [完整骨架${hasAnyRealFace ? `·含臉 ${facePct}%` : '·無臉部'}]`
       };
+      updateRecogTrimBadgeUI(s, fullFrames);
 
       // 若目前已經在播放同一筆的影片疊圖，無縫切換骨架資料而不中斷影片播放
       if (state.overlayVideoActive && state.overlayVideoSampleId === s.id) {
-        state.recogFrames = fullFrames;
+        state.recogFrames = replayFrames;
         state.recogMeta = newMeta;
         const mode = document.getElementById('recogAspectSelect')?.value || getSavedAspectMode();
         const arInfo = resolveSampleAspectRatio(s, mode);
-        state.recogLastResult = analyzeLandmarkSequence(fullFrames, newMeta.objectId, newMeta.fps, {
+        state.recogLastResult = analyzeLandmarkSequence(aiFrames, newMeta.objectId, newMeta.fps, {
           excludeSampleId: newMeta.sampleId || null,
           handedness: newMeta.handedness || 'right',
           aspectRatio: arInfo.ratio,
@@ -4709,7 +4899,7 @@
         return;
       }
 
-      startRecognitionPlayback(fullFrames, newMeta);
+      startRecognitionPlayback(replayFrames, newMeta);
       updateFullSkeletonButtonUI(s);
     }
 
@@ -5062,13 +5252,30 @@
       const scr = document.getElementById('recogScrubber');
       if (scr) scr.dataset.mode = 'video_ms';
 
+      const padUseEnabled = () => Boolean(document.getElementById('chkReplayUsePad')?.checked ?? true);
+      const getActivePadBoundsSec = () => {
+        if (!padUseEnabled() || !sample) return null;
+        const ti = resolveSampleTrimInfo(sample, sample._fullFramesLoaded ? sample._fullFrames : null);
+        if (!ti || ti.pad_end_ms <= ti.pad_start_ms) return null;
+        return { startS: Math.max(0, ti.pad_start_ms / 1000), endS: Math.max(0, ti.pad_end_ms / 1000) };
+      };
+
       const syncOnce = () => {
         if (!state.overlayVideoActive) return;
+        const pb = getActivePadBoundsSec();
+        if (pb && !ovVid.paused && ovVid.currentTime >= pb.endS + 0.04) {
+          try { ovVid.pause(); } catch (e) {}
+          try { ovVid.currentTime = pb.endS; } catch (e) {}
+        }
         renderOverlayForVideoTime();
       };
 
       ovVid.onloadedmetadata = () => {
         if (!state.overlayVideoActive) return;
+        const pb = getActivePadBoundsSec();
+        if (pb && pb.startS > 0 && (!isFinite(ovVid.duration) || pb.startS < ovVid.duration)) {
+          try { ovVid.currentTime = pb.startS; } catch (e) {}
+        }
         updateOverlayVideoStatusMessage();
         syncOnce();
       };
@@ -5735,6 +5942,22 @@
       const obj = state.objects.find(o => o.id === id) || state.objects[0];
       startRecognitionPlayback(synthesizeSequence({ objectId: id, isNegative: neg, negativeType: negType }, 15, 2.5), { objectId: id, title: neg ? '非放置對照組' : `${obj.name}放在桌子上` });
     }
+    function updateRecogTrimBadgeUI(sample, framesOverride = null) {
+      const badge = document.getElementById('recogTrimBadge');
+      if (!badge) return;
+      if (!sample || (!sample.frames?.length && !framesOverride?.length)) {
+        badge.classList.add('hidden');
+        return;
+      }
+      const ti = resolveSampleTrimInfo(sample, framesOverride);
+      const tS = (ti.trim_start_ms / 1000).toFixed(2);
+      const tE = (ti.trim_end_ms / 1000).toFixed(2);
+      const pS = (ti.pad_start_ms / 1000).toFixed(2);
+      const pE = (ti.pad_end_ms / 1000).toFixed(2);
+      badge.classList.remove('hidden');
+      badge.textContent = `有效主手 ${ti.dh_rate_trimmed}%（原始 ${ti.dh_rate_raw}%）· 有效 ${tS}–${tE}s｜重播 ${pS}–${pE}s`;
+    }
+
     function runDbSampleRecognition(putOnly = false) {
       const effectivePutOnly = isMarkOnlyMode() ? false : Boolean(putOnly);
       const s = state.samples.find(x => x.id === document.getElementById('recogDbSelect').value);
@@ -5748,10 +5971,19 @@
       const arInfo = resolveSampleAspectRatio(s, document.getElementById('recogAspectSelect')?.value || getSavedAspectMode());
       const useFull = Boolean(s._fullFramesLoaded && s._fullFrames?.length);
       const baseFrames = useFull ? s._fullFrames : s.frames;
-      let framesToPlay = baseFrames;
+      const usePad = Boolean(document.getElementById('chkReplayUsePad')?.checked ?? true);
+      const trimMode = document.getElementById('qaTrimModeSelect')?.value || 'trimmed';
+      const trimInfo = resolveSampleTrimInfo(s, useFull ? s._fullFrames : null);
+      const aiFrames = trimMode === 'trimmed' ? sliceFramesForTrim(s, baseFrames) : baseFrames;
+      updateRecogTrimBadgeUI(s, useFull ? s._fullFrames : null);
+
+      let framesToPlay = usePad ? sliceFramesForPad(s, baseFrames) : baseFrames;
       let titleSuffix = useFull ? ` [完整骨架${s._fullFramesHasFace ? `·含臉 ${s._fullFramesFacePct ?? 100}%` : '·無臉部'}]` : '';
+      if (usePad && !effectivePutOnly) {
+        titleSuffix += ` [留1秒 ${(trimInfo.pad_start_ms / 1000).toFixed(1)}–${(trimInfo.pad_end_ms / 1000).toFixed(1)}s]`;
+      }
       if (effectivePutOnly) {
-        const step1 = analyzeLandmarkSequence(baseFrames, null, s.fps, {
+        const step1 = analyzeLandmarkSequence(aiFrames, null, s.fps, {
           forceBlind: true, skipPlacement: true, skipWordMatch: true, aspectRatio: arInfo.ratio, sample: s
         });
         if (step1.putEndMs > step1.putStartMs) {
@@ -5775,6 +6007,8 @@
         putOnly: effectivePutOnly,
         isFullSkeleton: useFull,
         hasAnyRealFace: Boolean(s._fullFramesHasFace),
+        trimInfo,
+        aiFrames,
         title: `[${s.signerId || 'D01'}] ${s.label}${titleSuffix}`
       });
     }
@@ -5782,9 +6016,11 @@
       if (state.overlayVideoActive) {
         const ovVid = document.getElementById('recogOverlayVideo');
         if (ovVid) {
-          ovVid.currentTime = 0;
+          const usePad = Boolean(document.getElementById('chkReplayUsePad')?.checked ?? true);
+          const padStartMs = (usePad && state.recogMeta?.trimInfo) ? Math.max(0, state.recogMeta.trimInfo.pad_start_ms || 0) : 0;
+          ovVid.currentTime = padStartMs / 1000;
           ovVid.play().catch(() => {});
-          renderOverlayForVideoTime(0);
+          renderOverlayForVideoTime(padStartMs);
           return;
         }
       }
@@ -5835,7 +6071,8 @@
       if (btn) btn.textContent = '⏸ 暫停';
       const mode = document.getElementById('recogAspectSelect')?.value || getSavedAspectMode();
       const arInfo = resolveSampleAspectRatio(meta.sample || meta, mode);
-      const res = analyzeLandmarkSequence(frames, meta.objectId, meta.fps, {
+      const aiInputFrames = (Array.isArray(meta.aiFrames) && meta.aiFrames.length >= 4) ? meta.aiFrames : frames;
+      const res = analyzeLandmarkSequence(aiInputFrames, meta.objectId, meta.fps, {
         excludeSampleId: meta.sampleId || null,
         handedness: meta.handedness || 'right',
         aspectRatio: arInfo.ratio,
@@ -6432,6 +6669,13 @@
             put_end_ms: it.putRes.putEndMs,
             actual_fps: it.actual_fps,
             frame_count: it.frame_count,
+            trim_mode: it.trim_mode || 'trimmed',
+            trim_start_ms: it.trimInfo ? it.trimInfo.trim_start_ms : '',
+            trim_end_ms: it.trimInfo ? it.trimInfo.trim_end_ms : '',
+            pad_start_ms: it.trimInfo ? it.trimInfo.pad_start_ms : '',
+            pad_end_ms: it.trimInfo ? it.trimInfo.pad_end_ms : '',
+            dh_rate_raw: it.trimInfo ? it.trimInfo.dh_rate_raw : '',
+            dh_rate_trimmed: it.trimInfo ? it.trimInfo.dh_rate_trimmed : '',
             signer_normalized: (signerNorm && !unnormSet.has(it.person_group)) ? '是' : '否',
             feature_set: featureSetId,
             aspect_ratio: it.aspectCsv,
@@ -6463,6 +6707,7 @@
     }
 
     function runQuickPresentationAnalysis() {
+      const trimMode = document.getElementById('qaTrimModeSelect')?.value || 'trimmed';
       const onlyP = Boolean(document.getElementById('qaOnlyPBatch')?.checked);
       const includeOldD = Boolean(document.getElementById('qaIncludeOldD')?.checked);
       const method = document.getElementById('qaMethodSelect')?.value || 'prototype';
@@ -6471,13 +6716,12 @@
       const emptyEl = document.getElementById('qaEmptyHint');
       const wrapEl = document.getElementById('qaResultWrap');
 
-      const isPilotEva = (s) => /^PILOT[-_]?EVA$/i.test(String(s?.signerId || '').trim());
       const isOldD = (s) => /^D\d*/i.test(String(s?.signerId || '').trim());
 
-      // 只取真實正面句子語料（data_source=real、排除 duplicate、排除 PILOT-EVA、預設排除 D 開頭、排除 camera_view=side、clip_type=sentence、屬於 5 類空間）
+      // 只取真實正面句子語料（data_source=real、排除 duplicate、排除所有 PILOT- 開頭、預設排除 D 開頭、排除 camera_view=side、clip_type=sentence、屬於 5 類空間）
       const eligible = state.samples.filter(s => {
         if (!s || s.dataSource === 'demo' || s.reviewStatus === 'duplicate') return false;
-        if (isPilotEva(s)) return false;
+        if (isPilotSigner(s)) return false;
         if (!includeOldD && isOldD(s)) return false;
         if ((s.cameraView || 'front') === 'side') return false;
         if ((s.clipType || 'sentence') !== 'sentence') return false;
@@ -6496,16 +6740,16 @@
       const getPersonGroup = (s) => String(s.personKey || '').trim() || String(s.signerId || '').trim();
       const signers = [...new Set(eligible.map(getPersonGroup))].sort();
       if (!eligible.length || signers.length < 2) {
-        const aiManualRes = computeAiVsManualSpaceEval(method, featureSetId, signerNorm);
+        const aiManualRes = computeAiVsManualSpaceEval(method, featureSetId, signerNorm, trimMode);
         state.lastAiVsManualSpace = aiManualRes;
         renderAiVsManualSpaceSection(aiManualRes);
-        const s1Res = computeStage1Analysis();
+        const s1Res = computeStage1Analysis(trimMode);
         state.lastStage1Analysis = s1Res;
         renderStage1Section(s1Res);
-        const manualRes = computeManualPutEval();
+        const manualRes = computeManualPutEval(trimMode);
         state.lastManualPutEval = manualRes;
         renderManualEvalSection(manualRes);
-        const sideRes = computeSideDepthAnalysis(method, featureSetId, signerNorm);
+        const sideRes = computeSideDepthAnalysis(method, featureSetId, signerNorm, trimMode);
         state.lastSideDepthAnalysis = sideRes;
         renderSideDepthSection(sideRes);
         if (emptyEl) {
@@ -6523,47 +6767,59 @@
         return;
       }
 
-      // Step 1（嚴格盲測＋第 3b.3 節長寬比校正）：對每段句子算 putScore、putStartMs、putEndMs 與兩種切法的特徵
-      const prepared = [];
-      for (const s of eligible) {
-        const arInfo = resolveSampleAspectRatio(s, 'auto');
-        const putRes = analyzeLandmarkSequence(s.frames, null, s.fps, {
-          forceBlind: true, skipPlacement: true, skipWordMatch: true,
-          handedness: s.handedness || 'right', aspectRatio: arInfo.ratio, sample: s
-        });
-        const featFull = extractPlacementFeatures(s.frames, putRes, s.handedness || 'right', arInfo.ratio);
-        let putOnlyFrames = s.frames;
-        if (putRes.putEndMs > putRes.putStartMs) {
-          const sliced = s.frames.filter(f => typeof f.timestampMs === 'number' && f.timestampMs >= putRes.putStartMs && f.timestampMs <= putRes.putEndMs);
-          if (sliced.length >= 2) putOnlyFrames = sliced;
-        }
-        const featPutOnly = extractPlacementFeatures(putOnlyFrames, putRes, s.handedness || 'right', arInfo.ratio);
-        if (!featFull || !featPutOnly) continue;
+      // Helper: build prepared dataset under 'trimmed' (effective segment, no ±1s pad) or 'raw' (full original frames)
+      const prepareQuickItems = (list, modeKey) => {
+        const out = [];
+        for (const s of list) {
+          const arInfo = resolveSampleAspectRatio(s, 'auto');
+          const trimInfo = resolveSampleTrimInfo(s);
+          const evalFrames = modeKey === 'trimmed' ? sliceFramesForTrim(s) : s.frames;
+          const putRes = analyzeLandmarkSequence(evalFrames, null, s.fps, {
+            forceBlind: true, skipPlacement: true, skipWordMatch: true,
+            handedness: s.handedness || 'right', aspectRatio: arInfo.ratio, sample: s
+          });
+          const featFull = extractPlacementFeatures(evalFrames, putRes, s.handedness || 'right', arInfo.ratio);
+          let putOnlyFrames = evalFrames;
+          if (putRes.putEndMs > putRes.putStartMs) {
+            const sliced = evalFrames.filter(f => typeof f.timestampMs === 'number' && f.timestampMs >= putRes.putStartMs && f.timestampMs <= putRes.putEndMs);
+            if (sliced.length >= 2) putOnlyFrames = sliced;
+          }
+          const featPutOnly = extractPlacementFeatures(putOnlyFrames, putRes, s.handedness || 'right', arInfo.ratio);
+          if (!featFull || !featPutOnly) continue;
 
-        const objInfo = state.objects.find(o => o.id === s.objectId);
-        const personKey = String(s.personKey || '').trim();
-        const signerIdClean = String(s.signerId || '').trim();
-        prepared.push({
-          sample: s,
-          sample_id: s.id,
-          signer_id: signerIdClean,
-          person_key: personKey,
-          person_group: personKey || signerIdClean,
-          camera_view: String(s.cameraView || 'front').trim() || 'front',
-          pair_id: String(s.pairId || '').trim(),
-          object_id: s.objectId || '',
-          object_name: objInfo?.name || s.objectId || '',
-          actual: s.placementLabel,
-          putRes,
-          featFull,
-          featPutOnly,
-          putOnlyFrames,
-          aspectRatio: arInfo.ratio,
-          aspectCsv: arInfo.csvText,
-          actual_fps: putRes.effectiveFps || s.fps || 0,
-          frame_count: s.frames.length
-        });
-      }
+          const objInfo = state.objects.find(o => o.id === s.objectId);
+          const personKey = String(s.personKey || '').trim();
+          const signerIdClean = String(s.signerId || '').trim();
+          out.push({
+            sample: s,
+            sample_id: s.id,
+            signer_id: signerIdClean,
+            person_key: personKey,
+            person_group: personKey || signerIdClean,
+            camera_view: String(s.cameraView || 'front').trim() || 'front',
+            pair_id: String(s.pairId || '').trim(),
+            object_id: s.objectId || '',
+            object_name: objInfo?.name || s.objectId || '',
+            actual: s.placementLabel,
+            trim_mode: modeKey,
+            trimInfo,
+            putRes,
+            featFull,
+            featPutOnly,
+            putOnlyFrames,
+            aspectRatio: arInfo.ratio,
+            aspectCsv: arInfo.csvText,
+            actual_fps: putRes.effectiveFps || s.fps || 0,
+            frame_count: evalFrames.length
+          });
+        }
+        return out;
+      };
+
+      // Step 1（嚴格盲測＋長寬比校正）：同時準備「原始整段」與「有效片段（不含前後 1 秒）」以於報告對照
+      const preparedTrimmed = prepareQuickItems(eligible, 'trimmed');
+      const preparedRaw = prepareQuickItems(eligible, 'raw');
+      const prepared = trimMode === 'trimmed' ? preparedTrimmed : preparedRaw;
 
       // Step 2（第 1 & 2 節）：同時跑完 3 種特徵組合 ×（有／沒有每人標準化）的 LOSO 盲測比較矩陣！
       const featureSetOrder = ['all', 'height_only', 'height_ndh'];
@@ -6578,10 +6834,18 @@
       const activeEval = signerNorm ? comparisonMatrix[featureSetId].norm : comparisonMatrix[featureSetId].raw;
       const altEval = signerNorm ? comparisonMatrix[featureSetId].raw : comparisonMatrix[featureSetId].norm;
 
-      // Step 3（第 3 節）：「不是放」測試 — 用地點單詞（clip_type = word_loc，排除 PILOT-EVA、預設排除 D 開頭、排除 side 鏡頭）測試誤報率！
+      // Part 2 §6: Evaluate BOTH raw and trimmed under the active (method, featureSetId, signerNorm) for side-by-side comparison
+      const evalTrimmedActive = trimMode === 'trimmed'
+        ? activeEval
+        : evaluateLosoConfig(preparedTrimmed, signers, { method, featureSetId, signerNorm });
+      const evalRawActive = trimMode === 'raw'
+        ? activeEval
+        : evaluateLosoConfig(preparedRaw, signers, { method, featureSetId, signerNorm });
+
+      // Step 3（第 3 節）：「不是放」測試 — 用地點單詞（clip_type = word_loc，排除所有 PILOT- 開頭、預設排除 D 開頭、排除 side 鏡頭）
       const wordLocSamples = state.samples.filter(s => {
         if (!s || s.dataSource === 'demo' || s.reviewStatus === 'duplicate') return false;
-        if (isPilotEva(s)) return false;
+        if (isPilotSigner(s)) return false;
         if (!includeOldD && isOldD(s)) return false;
         if ((s.cameraView || 'front') === 'side') return false;
         if (s.clipType !== 'word_loc') return false;
@@ -6595,9 +6859,10 @@
         return true;
       }).sort((a, b) => String(a.signerId || '').localeCompare(String(b.signerId || '')) || String(a.label || '').localeCompare(String(b.label || '')));
 
-      const nonPutResults = wordLocSamples.map(s => {
+      const evalNonPutForMode = (modeKey) => wordLocSamples.map(s => {
         const arInfo = resolveSampleAspectRatio(s, 'auto');
-        const pr = analyzeLandmarkSequence(s.frames, null, s.fps, {
+        const evalFrames = modeKey === 'trimmed' ? sliceFramesForTrim(s) : s.frames;
+        const pr = analyzeLandmarkSequence(evalFrames, null, s.fps, {
           forceBlind: true, skipPlacement: true, skipWordMatch: true,
           handedness: s.handedness || 'right', aspectRatio: arInfo.ratio, sample: s
         });
@@ -6612,9 +6877,17 @@
           aspect_ratio: arInfo.csvText
         };
       });
+      const nonPutResultsTrimmed = evalNonPutForMode('trimmed');
+      const nonPutResultsRaw = evalNonPutForMode('raw');
+      const nonPutResults = trimMode === 'trimmed' ? nonPutResultsTrimmed : nonPutResultsRaw;
       const nonPutTotal = nonPutResults.length;
       const nonPutFpCnt = nonPutResults.filter(x => x.is_put).length;
       const nonPutFpRate = nonPutTotal ? r1((nonPutFpCnt / nonPutTotal) * 100) : 0;
+      const nonPutFpCntRaw = nonPutResultsRaw.filter(x => x.is_put).length;
+      const nonPutFpRateRaw = nonPutTotal ? r1((nonPutFpCntRaw / nonPutTotal) * 100) : 0;
+      const nonPutFpCntTrim = nonPutResultsTrimmed.filter(x => x.is_put).length;
+      const nonPutFpRateTrim = nonPutTotal ? r1((nonPutFpCntTrim / nonPutTotal) * 100) : 0;
+
       const sentScores = prepared.map(x => x.putRes.putScore);
       const wordScores = nonPutResults.map(x => x.put_score);
       const meanOf = (arr) => arr.length ? r3(arr.reduce((a, b) => a + b, 0) / arr.length) : 0;
@@ -6630,6 +6903,42 @@
         items: nonPutResults
       };
 
+      // DH capture rate comparison across eligible sentences (raw vs trimmed)
+      const dhRawList = preparedTrimmed.map(x => x.trimInfo?.dh_rate_raw ?? 0);
+      const dhTrimList = preparedTrimmed.map(x => x.trimInfo?.dh_rate_trimmed ?? 0);
+      const avgDhRaw = dhRawList.length ? r1(dhRawList.reduce((a, b) => a + b, 0) / dhRawList.length) : 0;
+      const avgDhTrim = dhTrimList.length ? r1(dhTrimList.reduce((a, b) => a + b, 0) / dhTrimList.length) : 0;
+      const lowDhRawCnt = dhRawList.filter(v => v < 80).length;
+      const lowDhTrimCnt = dhTrimList.filter(v => v < 80).length;
+
+      // 7b. 任務 1：AI 時段 vs 人工時段 空間正確率比較（同時算 raw 與 trimmed 方便列入比較總表）
+      const aiManualResTrim = computeAiVsManualSpaceEval(method, featureSetId, signerNorm, 'trimmed');
+      const aiManualResRaw = computeAiVsManualSpaceEval(method, featureSetId, signerNorm, 'raw');
+      const aiManualRes = trimMode === 'trimmed' ? aiManualResTrim : aiManualResRaw;
+
+      const trimCompare = {
+        activeMode: trimMode,
+        avgDhRaw, avgDhTrim, lowDhRawCnt, lowDhTrimCnt,
+        raw: {
+          ...evalRawActive,
+          nonPutFpCnt: nonPutFpCntRaw,
+          nonPutFpRate: nonPutFpRateRaw,
+          nonPutTotal,
+          aiManualA: aiManualResRaw.aAcc,
+          aiManualB: aiManualResRaw.bAcc,
+          aiManualN: aiManualResRaw.N
+        },
+        trimmed: {
+          ...evalTrimmedActive,
+          nonPutFpCnt: nonPutFpCntTrim,
+          nonPutFpRate: nonPutFpRateTrim,
+          nonPutTotal,
+          aiManualA: aiManualResTrim.aAcc,
+          aiManualB: aiManualResTrim.bAcc,
+          aiManualN: aiManualResTrim.N
+        }
+      };
+
       const {
         N, fullOk, fullAcc, putOnlyOk, putOnlyAcc, baseOk, baseAcc,
         putDetectedCnt, putDetPct, underTotal, underPutCnt, underPutPct,
@@ -6638,6 +6947,8 @@
 
       state.lastQuickAnalysis = {
         ...activeEval,
+        trimMode,
+        trimCompare,
         altEval,
         comparisonMatrix,
         nonPutSummary,
@@ -6649,11 +6960,79 @@
       if (emptyEl) emptyEl.classList.add('hidden');
       if (wrapEl) wrapEl.classList.remove('hidden');
 
+      const trimModeZh = trimMode === 'trimmed' ? '有效片段（不含前後 1 秒）' : '原始整段';
       const fsetLabel = PLACEMENT_FEATURE_SETS[featureSetId]?.shortLabel || featureSetId;
       const methodZh = method === 'knn3' ? 'k=3 最近鄰' : '最近原型';
       const activePill = document.getElementById('qaActiveConfigPill');
       if (activePill) {
-        activePill.textContent = `目前檢視：${methodZh} · ${fsetLabel} · ${signerNorm ? '有每人標準化' : '無每人標準化'} · ${includeOldD ? '含舊 D' : '已排除 D'} · 已做長寬比校正`;
+        activePill.textContent = `目前檢視：${trimModeZh} · ${methodZh} · ${fsetLabel} · ${signerNorm ? '有每人標準化' : '無每人標準化'} · ${includeOldD ? '含舊 D' : '已排除 D'}`;
+      }
+
+      // Render Part 2 §6: 原始整段 vs 有效片段比較總表
+      const trimBadgeEl = document.getElementById('qaTrimCompareBadge');
+      if (trimBadgeEl) {
+        trimBadgeEl.textContent = `目前切換：${trimModeZh}｜主手抓取率 ${avgDhRaw}% → ${avgDhTrim}%`;
+      }
+      const trimBoxEl = document.getElementById('qaTrimCompareBox');
+      if (trimBoxEl) {
+        const fmtDiff = (a, b, unit = '%') => {
+          const d = r1(a - b);
+          const sign = d > 0 ? '+' : '';
+          return `${sign}${d}${unit}`;
+        };
+        const hlRawCol = trimMode === 'raw' ? 'background:#fff4ed;font-weight:800;' : '';
+        const hlTrimCol = trimMode === 'trimmed' ? 'background:#e5f5f0;font-weight:800;' : '';
+        const rM = trimCompare.raw;
+        const tM = trimCompare.trimmed;
+        trimBoxEl.innerHTML = `
+          <table style="width:100%;font-size:12px;">
+            <thead>
+              <tr>
+                <th>比較指標（同批 ${N} 句 · ${methodZh} · ${fsetLabel} · ${signerNorm ? '有每人標準化' : '無標準化'}）</th>
+                <th style="text-align:center;${hlRawCol}">原始整段（raw）</th>
+                <th style="text-align:center;${hlTrimCol}">有效片段（trimmed，預設）</th>
+                <th style="text-align:center;">差異（有效 − 原始）</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><b>平均主手抓取率</b>（&lt;80% 題數）</td>
+                <td style="text-align:center;${hlRawCol}">${avgDhRaw}%（${lowDhRawCnt}/${N} 題 &lt;80%）</td>
+                <td style="text-align:center;${hlTrimCol}">${avgDhTrim}%（${lowDhTrimCnt}/${N} 題 &lt;80%）</td>
+                <td style="text-align:center;font-weight:700;color:${avgDhTrim >= avgDhRaw ? 'var(--sage)' : '#c95238'};">${fmtDiff(avgDhTrim, avgDhRaw)}（低於 80% ${lowDhTrimCnt - lowDhRawCnt >= 0 ? '+' : ''}${lowDhTrimCnt - lowDhRawCnt} 題）</td>
+              </tr>
+              <tr>
+                <td><b>「放」偵測率</b>（含桌下）</td>
+                <td style="text-align:center;${hlRawCol}">${rM.putDetPct}% (${rM.putDetectedCnt}/${rM.N})</td>
+                <td style="text-align:center;${hlTrimCol}">${tM.putDetPct}% (${tM.putDetectedCnt}/${tM.N})</td>
+                <td style="text-align:center;font-weight:700;">${fmtDiff(tM.putDetPct, rM.putDetPct)}</td>
+              </tr>
+              <tr>
+                <td><b>完整句子 5 類空間 LOSO 正確率</b></td>
+                <td style="text-align:center;${hlRawCol}">${rM.fullAcc}% (${rM.fullOk}/${rM.N})</td>
+                <td style="text-align:center;${hlTrimCol}">${tM.fullAcc}% (${tM.fullOk}/${tM.N})</td>
+                <td style="text-align:center;font-weight:700;color:${tM.fullAcc >= rM.fullAcc ? 'var(--sage)' : '#c95238'};">${fmtDiff(tM.fullAcc, rM.fullAcc)}</td>
+              </tr>
+              <tr>
+                <td><b>只剩放片段 5 類空間 LOSO 正確率</b></td>
+                <td style="text-align:center;${hlRawCol}">${rM.putOnlyAcc}% (${rM.putOnlyOk}/${rM.N})</td>
+                <td style="text-align:center;${hlTrimCol}">${tM.putOnlyAcc}% (${tM.putOnlyOk}/${tM.N})</td>
+                <td style="text-align:center;font-weight:700;color:${tM.putOnlyAcc >= rM.putOnlyAcc ? 'var(--sage)' : '#c95238'};">${fmtDiff(tM.putOnlyAcc, rM.putOnlyAcc)}</td>
+              </tr>
+              <tr>
+                <td><b>「不是放」地點單詞誤報率</b>（越低越好）</td>
+                <td style="text-align:center;${hlRawCol}">${nonPutTotal ? `${rM.nonPutFpRate}% (${rM.nonPutFpCnt}/${nonPutTotal})` : '無單詞'}</td>
+                <td style="text-align:center;${hlTrimCol}">${nonPutTotal ? `${tM.nonPutFpRate}% (${tM.nonPutFpCnt}/${nonPutTotal})` : '無單詞'}</td>
+                <td style="text-align:center;font-weight:700;color:${tM.nonPutFpRate <= rM.nonPutFpRate ? 'var(--sage)' : '#c95238'};">${nonPutTotal ? fmtDiff(tM.nonPutFpRate, rM.nonPutFpRate) : '—'}</td>
+              </tr>
+              ${tM.aiManualN > 0 ? `<tr>
+                <td><b>AI 時段空間 LOSO 正確率</b>（有人工標記 ${tM.aiManualN} 句）</td>
+                <td style="text-align:center;${hlRawCol}">${rM.aiManualA}%（人工時段 ${rM.aiManualB}%）</td>
+                <td style="text-align:center;${hlTrimCol}">${tM.aiManualA}%（人工時段 ${tM.aiManualB}%）</td>
+                <td style="text-align:center;font-weight:700;">${fmtDiff(tM.aiManualA, rM.aiManualA)}</td>
+              </tr>` : ''}
+            </tbody>
+          </table>`;
       }
 
       // 任務 2：顯示「未標準化的受試者」（空間種類 < 3 種者不做每人標準化）
@@ -6669,7 +7048,7 @@
         }
       }
 
-      // 1. KPI Cards（同時呈現「有／沒有每人標準化」對比＋非放誤報率）
+      // 1. KPI Cards（同時呈現「有效片段 vs 原始整段」與「有／沒有每人標準化」對比＋非放誤報率）
       const kpiEl = document.getElementById('qaKpiGrid');
       const kpiCard = (label, val, sub, color = 'var(--fg)') =>
         `<div class="subcard" style="background:#fff;border-left:4px solid ${color};">
@@ -6678,11 +7057,13 @@
           <div class="muted" style="font-size:11px;">${sub}</div>
         </div>`;
       const altTag = signerNorm ? '無標準化' : '有標準化';
+      const otherTrimTag = trimMode === 'trimmed' ? '原始整段' : '有效片段';
+      const otherTrimRes = trimMode === 'trimmed' ? trimCompare.raw : trimCompare.trimmed;
       kpiEl.innerHTML = [
-        kpiCard('分析樣本／受試者', `${N} 句 / ${signers.length} 人`, `${signers.join('、')}（${includeOldD ? '含舊 D' : '已排除 D'}・已做長寬比校正）`, '#2b6cb0'),
+        kpiCard(`分析樣本／受試者（${trimMode === 'trimmed' ? '有效片段' : '原始'}）`, `${N} 句 / ${signers.length} 人`, `主手平均 ${avgDhRaw}% → 有效 ${avgDhTrim}%（${includeOldD ? '含舊 D' : '已排除 D'}・排除 PILOT-）`, '#2b6cb0'),
         kpiCard('「放」偵測率（含桌下）', `${putDetPct}% (${putDetectedCnt}/${N})`, `桌下：${underPutCnt}/${underTotal} (${underPutPct}%)｜非放誤報：${nonPutFpCnt}/${nonPutTotal} (${nonPutFpRate}%)`, '#247a68'),
-        kpiCard(`完整句子 LOSO（${signerNorm ? '有標準化' : '無標準化'}）`, `${fullAcc}% (${fullOk}/${N})`, `${altTag}：${altEval.fullAcc}%｜基準線 ${baseAcc}%（+${r1(fullAcc - baseAcc)}%）`, '#c95238'),
-        kpiCard(`只剩放片段 LOSO（${signerNorm ? '有標準化' : '無標準化'}）`, `${putOnlyAcc}% (${putOnlyOk}/${N})`, `${altTag}：${altEval.putOnlyAcc}%｜基準線 ${baseAcc}%`, '#805ad5')
+        kpiCard(`完整句子 LOSO（${trimMode === 'trimmed' ? '有效' : '原始'}）`, `${fullAcc}% (${fullOk}/${N})`, `${otherTrimTag}：${otherTrimRes.fullAcc}%｜${altTag}：${altEval.fullAcc}%｜基準 ${baseAcc}%`, '#c95238'),
+        kpiCard(`只剩放片段 LOSO（${trimMode === 'trimmed' ? '有效' : '原始'}）`, `${putOnlyAcc}% (${putOnlyOk}/${N})`, `${otherTrimTag}：${otherTrimRes.putOnlyAcc}%｜${altTag}：${altEval.putOnlyAcc}%｜基準 ${baseAcc}%`, '#805ad5')
       ].join('');
 
       // 2. 特徵組合 × 每人標準化比較總表（第 1 & 2 節）
@@ -6692,7 +7073,7 @@
           <table style="width:100%;font-size:12px;">
             <thead>
               <tr>
-                <th rowspan="2">特徵組合</th>
+                <th rowspan="2">特徵組合（目前：${trimModeZh}）</th>
                 <th colspan="2" style="text-align:center;background:#f8fafc;">無每人標準化</th>
                 <th colspan="2" style="text-align:center;background:#eefaf6;">有每人標準化（空間 ≥ 3 類才做）</th>
               </tr>
@@ -6811,25 +7192,24 @@
       }
 
       // 7b. 任務 1：AI 時段 vs 人工時段 空間正確率比較（LOSO 盲測）
-      const aiManualRes = computeAiVsManualSpaceEval(method, featureSetId, signerNorm);
       state.lastAiVsManualSpace = aiManualRes;
       if (state.lastQuickAnalysis) state.lastQuickAnalysis.aiVsManualSpace = aiManualRes;
       renderAiVsManualSpaceSection(aiManualRes);
 
       // 8. 階段一分析（signer_id 開頭為 G1，不看 batch：桌上放偵測、停住位置、代形詞放 vs 詞彙放）
-      const s1Res = computeStage1Analysis();
+      const s1Res = computeStage1Analysis(trimMode);
       state.lastStage1Analysis = s1Res;
       if (state.lastQuickAnalysis) state.lastQuickAnalysis.stage1 = s1Res;
       renderStage1Section(s1Res);
 
       // 8b. 放偵測 vs 人工標記（命中率、誤報率含 word_loc，分代形詞放與詞彙放；不自動改門檻）
-      const manualRes = computeManualPutEval();
+      const manualRes = computeManualPutEval(trimMode);
       state.lastManualPutEval = manualRes;
       if (state.lastQuickAnalysis) state.lastQuickAnalysis.manualPutEval = manualRes;
       renderManualEvalSection(manualRes);
 
       // 9. 側面影片深度比較（§2–§3：只用有配對 A/B 的真實句子，不影響上方純正面分析）
-      const sideRes = computeSideDepthAnalysis(method, featureSetId, signerNorm);
+      const sideRes = computeSideDepthAnalysis(method, featureSetId, signerNorm, trimMode);
       state.lastSideDepthAnalysis = sideRes;
       if (state.lastQuickAnalysis) {
         state.lastQuickAnalysis.sideDepth = sideRes;
@@ -6849,14 +7229,13 @@
     // =========================================================================
     state.lastAiVsManualSpace = null;
 
-    function computeAiVsManualSpaceEval(method = 'prototype', featureSetId = 'all', signerNorm = true) {
-      const isPilotEva = (s) => /^PILOT[-_]?EVA$/i.test(String(s?.signerId || '').trim());
+    function computeAiVsManualSpaceEval(method = 'prototype', featureSetId = 'all', signerNorm = true, trimMode = 'trimmed') {
       const isOldD = (s) => /^D\d*/i.test(String(s?.signerId || '').trim());
       const parseMs = (v) => (v !== '' && v !== null && v !== undefined && !isNaN(Number(v))) ? Math.round(Number(v)) : null;
 
       const eligible = state.samples.filter(s => {
         if (!s || s.dataSource === 'demo' || s.reviewStatus === 'duplicate') return false;
-        if (isPilotEva(s) || isOldD(s)) return false;
+        if (isPilotSigner(s) || isOldD(s)) return false;
         if ((s.clipType || 'sentence') !== 'sentence') return false; // 排除 word_loc
         if ((s.cameraView || 'front') === 'side') return false;
         if (!s.frames || s.frames.length < 4) return false;
@@ -6871,14 +7250,15 @@
       const prepared = [];
       for (const s of eligible) {
         const arInfo = resolveSampleAspectRatio(s, 'auto');
+        const evalFrames = trimMode === 'trimmed' ? sliceFramesForTrim(s) : s.frames;
         const mStart = parseMs(s.putStartMsManual);
         const mEnd = parseMs(s.putEndMsManual);
-        const putResA = analyzeLandmarkSequence(s.frames, null, s.fps, {
+        const putResA = analyzeLandmarkSequence(evalFrames, null, s.fps, {
           forceBlind: true, skipPlacement: true, skipWordMatch: true,
           handedness: s.handedness || 'right', aspectRatio: arInfo.ratio, sample: s
         });
         const putResB = { putStartMs: mStart, putEndMs: mEnd, contactTs: mEnd };
-        const featA = extractPlacementFeatures(s.frames, putResA, s.handedness || 'right', arInfo.ratio);
+        const featA = extractPlacementFeatures(evalFrames, putResA, s.handedness || 'right', arInfo.ratio);
         const featB = extractPlacementFeatures(s.frames, putResB, s.handedness || 'right', arInfo.ratio);
         if (!featA || !featB) continue;
 
@@ -7185,9 +7565,10 @@
     }
 
     // 階段一分析：只用 signer_id 開頭為 G1 的真實正面句子，比較「代形詞放」（蘋果、杯子）與「詞彙放」（書、衣服）
-    function computeStage1Analysis() {
+    function computeStage1Analysis(trimMode = 'trimmed') {
       const g1All = state.samples.filter(s => {
         if (!s || s.dataSource === 'demo' || s.reviewStatus === 'duplicate') return false;
+        if (isPilotSigner(s)) return false;
         if ((s.clipType || 'sentence') !== 'sentence') return false;
         return /^G1/i.test(String(s.signerId || '').trim());
       });
@@ -7228,11 +7609,12 @@
       const rows = [];
       for (const s of g1Front) {
         const arInfo = resolveSampleAspectRatio(s, 'auto');
-        const putRes = analyzeLandmarkSequence(s.frames, null, s.fps, {
+        const evalFrames = trimMode === 'trimmed' ? sliceFramesForTrim(s) : s.frames;
+        const putRes = analyzeLandmarkSequence(evalFrames, null, s.fps, {
           forceBlind: true, skipPlacement: true, skipWordMatch: true,
           handedness: s.handedness || 'right', aspectRatio: arInfo.ratio, sample: s
         });
-        const feat = extractPlacementFeatures(s.frames, putRes, s.handedness || 'right', arInfo.ratio);
+        const feat = extractPlacementFeatures(evalFrames, putRes, s.handedness || 'right', arInfo.ratio);
 
         const objKey = resolveG1ObjectKey(s);
         const meta = OBJ_META_G1[objKey] || { name: s.label || objKey, coreGroup: 'other_g1', broadGroup: 'other', tag: '其他' };
@@ -7601,10 +7983,11 @@
     }
 
     // 放偵測 vs 人工標記對照（列出命中率、誤報率含地點單詞 word_loc，分代形詞放 A1/A2/B/D/C、詞彙放 L1/L2/L3 與難以分類；舊「操弄」併入代形詞放 D；絕不自動改門檻！）
-    function computeManualPutEval() {
+    function computeManualPutEval(trimMode = 'trimmed') {
       const POSITIVE_TYPES = new Set(['代形詞放', '詞彙放']);
       const candidates = state.samples.filter(s => {
         if (!s || s.dataSource === 'demo' || s.reviewStatus === 'duplicate') return false;
+        if (isPilotSigner(s)) return false;
         if ((s.cameraView || 'front') === 'side') return false;
         if (!s.frames || s.frames.length < 4) return false;
         const mType = String(s.putTypeManual || '').trim();
@@ -7629,7 +8012,8 @@
               : (isManualNotPut && isWordLoc ? '不是放＋word_loc' : (isManualNotPut ? '人工標記：不是放' : '地點單詞 (word_loc)')));
 
         const arInfo = resolveSampleAspectRatio(s, 'auto');
-        const pr = analyzeLandmarkSequence(s.frames, null, s.fps, {
+        const evalFrames = trimMode === 'trimmed' ? sliceFramesForTrim(s) : s.frames;
+        const pr = analyzeLandmarkSequence(evalFrames, null, s.fps, {
           forceBlind: true, skipPlacement: true, skipWordMatch: true,
           handedness: s.handedness || 'right', aspectRatio: arInfo.ratio, sample: s
         });
@@ -7930,9 +8314,10 @@
     }
 
     // 側面影片深度 §3：配對 A/B 句子，計算「只用正面 A」vs「正面 A ＋ 側面深度 B」比較與 dh_forward 統計
-    function computeSideDepthAnalysis(method = 'prototype', featureSetId = 'all', signerNorm = true) {
+    function computeSideDepthAnalysis(method = 'prototype', featureSetId = 'all', signerNorm = true, trimMode = 'trimmed') {
       const realSentences = state.samples.filter(s =>
         s && s.dataSource !== 'demo' && s.reviewStatus !== 'duplicate' &&
+        !isPilotSigner(s) &&
         (s.clipType || 'sentence') === 'sentence' &&
         String(s.pairId || '').trim() !== ''
       );
@@ -7961,11 +8346,12 @@
         }
 
         const arA = resolveSampleAspectRatio(frontS, 'auto');
-        const putResA = analyzeLandmarkSequence(frontS.frames, null, frontS.fps, {
+        const evalFrontFrames = trimMode === 'trimmed' ? sliceFramesForTrim(frontS) : frontS.frames;
+        const putResA = analyzeLandmarkSequence(evalFrontFrames, null, frontS.fps, {
           forceBlind: true, skipPlacement: true, skipWordMatch: true,
           handedness: frontS.handedness || 'right', aspectRatio: arA.ratio, sample: frontS
         });
-        const featA = extractPlacementFeatures(frontS.frames, putResA, frontS.handedness || 'right', arA.ratio);
+        const featA = extractPlacementFeatures(evalFrontFrames, putResA, frontS.handedness || 'right', arA.ratio);
         const depth = extractSideDepthFeatures(frontS, putResA, sideS);
         if (!featA || !depth) {
           skippedPairs.push({ pairId, reason: '無法抽取有效深度特徵' });
@@ -8798,6 +9184,7 @@
         'actual_placement', 'pred_full', 'pred_put_only', 'correct_full', 'correct_put_only',
         'put_score', 'is_put', 'put_status', 'put_start_ms', 'put_end_ms',
         'actual_fps', 'frame_count',
+        'trim_mode', 'trim_start_ms', 'trim_end_ms', 'pad_start_ms', 'pad_end_ms', 'dh_rate_raw', 'dh_rate_trimmed',
         'signer_normalized', 'feature_set', 'aspect_ratio',
         'dhX_rel_shoulder', 'dhY_rel_shoulder', 'dhY_rel_nose',
         'dh_minus_ndh_y', 'dh_minus_ndh_x', 'ndh_y_rel_shoulder', 'ndh_x_rel_shoulder',
@@ -8816,6 +9203,7 @@
           r.actual_placement, r.pred_full, r.pred_put_only, r.correct_full, r.correct_put_only,
           r.put_score, r.is_put, r.put_status, r.put_start_ms, r.put_end_ms,
           r.actual_fps, r.frame_count,
+          r.trim_mode || qa.trimMode || 'trimmed', r.trim_start_ms ?? '', r.trim_end_ms ?? '', r.pad_start_ms ?? '', r.pad_end_ms ?? '', r.dh_rate_raw ?? '', r.dh_rate_trimmed ?? '',
           r.signer_normalized, r.feature_set, r.aspect_ratio,
           f.dhX_rel_shoulder, f.dhY_rel_shoulder, f.dhY_rel_nose,
           f.dh_minus_ndh_y, f.dh_minus_ndh_x, f.ndh_y_rel_shoulder, f.ndh_x_rel_shoulder,
@@ -9477,7 +9865,18 @@
         put_start_ms_manual: s.putStartMsManual !== undefined ? s.putStartMsManual : '',
         put_end_ms_manual: s.putEndMsManual !== undefined ? s.putEndMsManual : '',
         put_type_manual: s.putTypeManual || '',
-        put_subtype_manual: s.putSubtypeManual || ''
+        put_subtype_manual: s.putSubtypeManual || '',
+        ...(() => {
+          const ti = resolveSampleTrimInfo(s);
+          return {
+            trim_start_ms: ti.trim_start_ms,
+            trim_end_ms: ti.trim_end_ms,
+            pad_start_ms: ti.pad_start_ms,
+            pad_end_ms: ti.pad_end_ms,
+            dh_rate_raw: ti.dh_rate_raw,
+            dh_rate_trimmed: ti.dh_rate_trimmed
+          };
+        })()
       };
     }
 
@@ -9808,6 +10207,15 @@
             putSubtypeManual: String(r.put_subtype_manual || '').trim(),
             appVersion: String(r.app_version || '').trim(),
             faceDetectPct: r.face_detect_pct !== undefined && r.face_detect_pct !== '' ? Number(r.face_detect_pct) : '',
+            dhDetectPct: r.dh_detect_pct !== undefined && r.dh_detect_pct !== '' ? Number(r.dh_detect_pct) : '',
+            clipDurationMs: r.clip_duration_ms !== undefined && r.clip_duration_ms !== '' ? Number(r.clip_duration_ms) : '',
+            endMs: r.end_ms !== undefined && r.end_ms !== '' ? Number(r.end_ms) : '',
+            trimStartMs: r.trim_start_ms !== undefined && r.trim_start_ms !== '' ? Number(r.trim_start_ms) : '',
+            trimEndMs: r.trim_end_ms !== undefined && r.trim_end_ms !== '' ? Number(r.trim_end_ms) : '',
+            padStartMs: r.pad_start_ms !== undefined && r.pad_start_ms !== '' ? Number(r.pad_start_ms) : '',
+            padEndMs: r.pad_end_ms !== undefined && r.pad_end_ms !== '' ? Number(r.pad_end_ms) : '',
+            dhRateRaw: r.dh_rate_raw !== undefined && r.dh_rate_raw !== '' ? Number(r.dh_rate_raw) : '',
+            dhRateTrimmed: r.dh_rate_trimmed !== undefined && r.dh_rate_trimmed !== '' ? Number(r.dh_rate_trimmed) : '',
             frames
           });
           state.samples = state.samples.filter(x => x.id !== smp.id);
@@ -9825,6 +10233,162 @@
         document.getElementById('gsSyncMessage').textContent = `✅ 已從 Google 試算表同步 ${merged} 筆語料與 ${(data.evaluations || []).length} 筆評估！`;
       } catch (err) {
         document.getElementById('gsSyncMessage').textContent = `下載同步失敗：${err.message}`;
+      }
+    }
+
+    // Part 2 §7: Recalculate effective segment (trim/pad + dh_rate_raw/trimmed) for all existing real samples and backfill sheet
+    async function recalculateAllSamplesTrimFields() {
+      const msgEl = document.getElementById('gsSyncMessage');
+      const btn = document.getElementById('btnRecalcTrimFields');
+      const realSamples = state.samples.filter(s => {
+        if (!s) return false;
+        const ds = s.dataSource || (String(s.id || '').startsWith('demo_') || String(s.id || '').startsWith('ms_') ? 'demo' : 'real');
+        return ds === 'real';
+      });
+      if (!realSamples.length) {
+        if (msgEl) msgEl.textContent = '⚠️ 目前沒有已載入的真實語料，請先按「⬇️ 同步下載」載入試算表資料後再執行「重新計算有效片段」。';
+        return;
+      }
+
+      const url = getGsEndpoint();
+      const confirmTxt = `即將對 ${realSamples.length} 筆真實語料重新計算「有效片段」（主手 21 點離邊緣 ≥ 5% 連續 3 格）與前後留 1 秒範圍：\n` +
+        `• 只補寫最後 6 個新欄（trim_start_ms、trim_end_ms、pad_start_ms、pad_end_ms、dh_rate_raw、dh_rate_trimmed）\n` +
+        `• 絕不刪除任何原始影格、不更動原本的 dh_detect_pct 與舊欄位\n` +
+        (url ? '• 算完後自動批次寫回 Google 試算表 Samples' : '• 目前未綁定 Apps Script 網址，僅更新本機快取') +
+        '\n\n確認開始重新計算？';
+      if (!confirm(confirmTxt)) return;
+
+      if (btn) { btn.disabled = true; btn.textContent = '⏳ 重新計算中...'; }
+      if (msgEl) msgEl.textContent = `✂️ 正在重新計算 ${realSamples.length} 筆真實語料的有效片段...`;
+
+      try {
+        const updates = [];
+        let usedFullCache = 0;
+        let usedFullCloud = 0;
+        let usedCompact = 0;
+        let sumRaw = 0, sumTrim = 0, lowRaw = 0, lowTrim = 0;
+
+        for (let i = 0; i < realSamples.length; i++) {
+          const s = realSamples[i];
+          let srcFrames = null;
+          let fpsHint = Number(s.fps) || 30;
+
+          // 1. Prefer full frames already cached in IndexedDB (from .json.gz)
+          try {
+            const cached = await idbGet('full_frames', s.id);
+            if (cached && Array.isArray(cached.frames) && cached.frames.length) {
+              srcFrames = cached.frames;
+              fpsHint = Number(cached.fps || s.fps) || 30;
+              usedFullCache++;
+            }
+          } catch (e) {}
+
+          // 2. Otherwise use compact_landmarks frames (already contain all 21 hand landmarks)
+          if (!srcFrames && Array.isArray(s.frames) && s.frames.length) {
+            srcFrames = s.frames;
+            usedCompact++;
+          }
+
+          // 3. Fallback: if compact frames missing but landmarks_file_url exists, fetch .json.gz via get_file
+          if (!srcFrames && url && s.landmarksFileUrl) {
+            try {
+              const fileId = extractDriveFileId(s.landmarksFileUrl);
+              if (fileId) {
+                const res = await fetch(url, {
+                  method: 'POST',
+                  headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+                  body: JSON.stringify({ action: 'get_file', file_id: fileId, file_url: s.landmarksFileUrl })
+                });
+                const d = await res.json();
+                if (d?.ok && d.base64_data) {
+                  const isGz = d.encoding === 'gzip_base64' || /\.gz$/i.test(String(d.file_name || ''));
+                  const jsonStr = isGz
+                    ? await gunzipBase64ToString(d.base64_data)
+                    : await base64ToBlob(d.base64_data, 'application/json').text();
+                  const parsed = JSON.parse(jsonStr);
+                  if (Array.isArray(parsed?.frames) && parsed.frames.length) {
+                    srcFrames = parsed.frames;
+                    fpsHint = Number(parsed.fps || s.fps) || 30;
+                    usedFullCloud++;
+                  }
+                }
+              }
+            } catch (e) {}
+          }
+
+          if (!srcFrames || !srcFrames.length) continue;
+
+          const ti = computeEffectiveTrimRange(srcFrames, {
+            fpsHint,
+            clipDurationMs: Number(s.clipDurationMs || s.endMs || 0)
+          });
+
+          s.trimStartMs = ti.trim_start_ms;
+          s.trimEndMs = ti.trim_end_ms;
+          s.padStartMs = ti.pad_start_ms;
+          s.padEndMs = ti.pad_end_ms;
+          s.dhRateRaw = ti.dh_rate_raw;
+          s.dhRateTrimmed = ti.dh_rate_trimmed;
+          await idbPut('samples', s);
+
+          sumRaw += ti.dh_rate_raw;
+          sumTrim += ti.dh_rate_trimmed;
+          if (ti.dh_rate_raw < 80) lowRaw++;
+          if (ti.dh_rate_trimmed < 80) lowTrim++;
+
+          updates.push({
+            sample_id: s.id,
+            trim_start_ms: ti.trim_start_ms,
+            trim_end_ms: ti.trim_end_ms,
+            pad_start_ms: ti.pad_start_ms,
+            pad_end_ms: ti.pad_end_ms,
+            dh_rate_raw: ti.dh_rate_raw,
+            dh_rate_trimmed: ti.dh_rate_trimmed
+          });
+        }
+
+        const cnt = updates.length;
+        const avgRaw = cnt ? r1(sumRaw / cnt) : 0;
+        const avgTrim = cnt ? r1(sumTrim / cnt) : 0;
+        const srcSummary = `compact ${usedCompact} 筆` +
+          (usedFullCache ? `、完整骨架快取 ${usedFullCache} 筆` : '') +
+          (usedFullCloud ? `、雲端 .json.gz ${usedFullCloud} 筆` : '');
+
+        if (!url) {
+          if (msgEl) msgEl.textContent = `✅ 已於本機重新計算 ${cnt} 筆（${srcSummary}）：主手抓取率平均 ${avgRaw}% → ${avgTrim}%（<80%：${lowRaw} → ${lowTrim} 題）。綁定 Apps Script 網址後可補寫回試算表。`;
+        } else {
+          let totalSynced = 0;
+          const BATCH = 80;
+          for (let start = 0; start < updates.length; start += BATCH) {
+            const chunk = updates.slice(start, start + BATCH);
+            if (msgEl) msgEl.textContent = `☁️ 正在寫回 Google 試算表新欄位（${Math.min(updates.length, start + chunk.length)} / ${updates.length} 筆）...`;
+            const res = await fetch(url, {
+              method: 'POST',
+              headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+              body: JSON.stringify({ action: 'bulk_update_trim_fields', updates: chunk })
+            });
+            const d = await res.json();
+            if (!d?.ok) {
+              const errStr = String(d?.error || '批次更新失敗');
+              if (errStr.includes('Unknown action')) {
+                throw new Error('Apps Script 尚未更新至 v2.11（缺少 bulk_update_trim_fields），請貼上 v2.11 並用「管理部署作業 → 建立新版本」重新部署後再按一次！');
+              }
+              throw new Error(errStr);
+            }
+            totalSynced += Number(d.updated || chunk.length);
+          }
+          if (msgEl) {
+            msgEl.textContent = `✅ 有效片段重算並寫回試算表完成！共計算 ${cnt} 筆（${srcSummary}），已補寫 ${totalSynced} 列（6 個新欄）；主手抓取率平均 ${avgRaw}% → ${avgTrim}%（低於 80%：${lowRaw} 題 → ${lowTrim} 題）。`;
+          }
+        }
+
+        if (state.lastQuickAnalysis) {
+          runQuickPresentationAnalysis();
+        }
+      } catch (err) {
+        if (msgEl) msgEl.textContent = `❌ 重新計算有效片段失敗：${err?.message || err}`;
+      } finally {
+        if (btn) { btn.disabled = false; btn.textContent = '✂️ 重新計算有效片段'; }
       }
     }
 

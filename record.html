@@ -869,6 +869,8 @@
       replayUrl: null,
       replayFrameIdx: 0,
       replayLastTick: 0,
+      trimInfo: null,
+      replayPadFrames: [],
       uploadedRows: 0,
       uploadedVideos: 0,
       localBackup: [],
@@ -1463,6 +1465,103 @@
       };
     }
 
+    // Part 2: Effective segment auto-trimming (dominant hand 21 pts inside >= 5% margin for 3 consecutive frames)
+    const TRIM_CONSECUTIVE_FRAMES = 3;
+    const TRIM_PAD_MS = 1000;
+
+    function isDominantHandInSafeBox(frame, margin = EDGE_SAFE_MARGIN) {
+      const dh = frame?.dominant;
+      if (!dh || dh.occluded || !Array.isArray(dh.landmarks) || dh.landmarks.length < 21) return false;
+      const pts = dh.landmarks;
+      for (let i = 0; i < pts.length; i++) {
+        const x = Number(pts[i]?.x), y = Number(pts[i]?.y);
+        if (isNaN(x) || isNaN(y) || x < margin || x > (1 - margin) || y < margin || y > (1 - margin)) {
+          return false;
+        }
+      }
+      return true;
+    }
+
+    function computeEffectiveTrimRange(frames, opts = {}) {
+      const margin = typeof opts.margin === 'number' ? opts.margin : EDGE_SAFE_MARGIN;
+      const consec = Math.max(1, Number(opts.consecutive || TRIM_CONSECUTIVE_FRAMES));
+      const padMs = Math.max(0, Number(opts.padMs ?? TRIM_PAD_MS));
+      const fpsHint = Math.max(5, Number(opts.fpsHint) || TARGET_FPS);
+      const stepMs = 1000 / fpsHint;
+      const list = Array.isArray(frames) ? frames : [];
+
+      const getTs = (f, idx) => (f && typeof f.timestampMs === 'number' && !isNaN(f.timestampMs))
+        ? Math.round(f.timestampMs)
+        : Math.round(idx * stepMs);
+
+      const st = opts.recTickStats || null;
+      const dhRateRaw = (st && st.total > 0)
+        ? Math.round((st.dh / st.total) * 100)
+        : (list.length > 0 ? Math.round((list.filter(f => f?.dominant && !f.dominant.occluded).length / list.length) * 100) : 0);
+
+      if (!list.length) {
+        const endMs = Math.max(0, Math.round(Number(opts.clipDurationMs) || 0));
+        return {
+          trimFound: false,
+          trimStartIdx: 0,
+          trimEndIdx: 0,
+          trim_start_ms: 0,
+          trim_end_ms: endMs,
+          pad_start_ms: 0,
+          pad_end_ms: endMs,
+          dh_rate_raw: dhRateRaw,
+          dh_rate_trimmed: dhRateRaw
+        };
+      }
+
+      const firstTs = getTs(list[0], 0);
+      const lastTs = getTs(list[list.length - 1], list.length - 1);
+      const clipEndMs = Math.max(lastTs, Math.round(Number(opts.clipDurationMs) || 0));
+
+      const safeFlags = list.map(f => isDominantHandInSafeBox(f, margin));
+      let trimStartIdx = -1;
+      let trimEndIdx = -1;
+      let run = 0;
+      for (let i = 0; i < safeFlags.length; i++) {
+        if (safeFlags[i]) {
+          run++;
+          if (run >= consec) {
+            if (trimStartIdx < 0) trimStartIdx = i - consec + 1;
+            trimEndIdx = i;
+          }
+        } else {
+          run = 0;
+        }
+      }
+
+      const trimFound = trimStartIdx >= 0 && trimEndIdx >= trimStartIdx;
+      const effStartIdx = trimFound ? trimStartIdx : 0;
+      const effEndIdx = trimFound ? trimEndIdx : (list.length - 1);
+      const trimStartMs = getTs(list[effStartIdx], effStartIdx);
+      const trimEndMs = getTs(list[effEndIdx], effEndIdx);
+      const padStartMs = Math.max(0, trimStartMs - padMs);
+      const padEndMs = Math.min(clipEndMs, trimEndMs + padMs);
+
+      let dhRateTrimmed = dhRateRaw;
+      if (trimFound) {
+        const sub = list.slice(effStartIdx, effEndIdx + 1);
+        const subDh = sub.filter(f => f?.dominant && !f.dominant.occluded).length;
+        dhRateTrimmed = Math.round((subDh / Math.max(1, sub.length)) * 100);
+      }
+
+      return {
+        trimFound,
+        trimStartIdx: effStartIdx,
+        trimEndIdx: effEndIdx,
+        trim_start_ms: trimStartMs,
+        trim_end_ms: trimEndMs,
+        pad_start_ms: padStartMs,
+        pad_end_ms: padEndMs,
+        dh_rate_raw: dhRateRaw,
+        dh_rate_trimmed: dhRateTrimmed
+      };
+    }
+
     function estimateHeadTopY(frame) {
       if (frame?.faceLandmarks && frame.faceLandmarks.length > 10) {
         let minY = Infinity;
@@ -1844,12 +1943,13 @@
       const cv = document.getElementById('liveCanvas');
       const ctx = cv.getContext('2d');
       if (app.phase === 'review' && app.skeletonOnly && app.frames.length > 0) {
+        const replayList = (app.replayPadFrames && app.replayPadFrames.length) ? app.replayPadFrames : app.frames;
         const now = performance.now();
         const stepMs = 1000 / Math.max(10, Math.min(30, app.actualFps || TARGET_FPS));
         if (now - app.replayLastTick >= stepMs) {
           app.replayLastTick = now;
-          drawSkeletonReplayFrame(ctx, cv.width, cv.height, app.frames[app.replayFrameIdx % app.frames.length]);
-          app.replayFrameIdx = (app.replayFrameIdx + 1) % app.frames.length;
+          drawSkeletonReplayFrame(ctx, cv.width, cv.height, replayList[app.replayFrameIdx % replayList.length]);
+          app.replayFrameIdx = (app.replayFrameIdx + 1) % replayList.length;
         }
       } else if (app.phase !== 'review' && app.stream && vid.readyState >= 2) {
         if (app.privacyBlackBg) {
@@ -2002,6 +2102,8 @@
       app.taskIdx = idx;
       app.phase = 'idle';
       app.frames = [];
+      app.trimInfo = null;
+      app.replayPadFrames = [];
       app.videoBlob = null;
       setHandOutAlert(false, '');
       if (!isRetake) {
@@ -2046,6 +2148,8 @@
 
       document.getElementById('liveCanvas').classList.remove('hidden');
       const rv = document.getElementById('replayVideo');
+      rv.onloadedmetadata = null;
+      rv.ontimeupdate = null;
       rv.pause(); rv.classList.add('hidden'); rv.removeAttribute('src');
       document.getElementById('controlsRecord').classList.remove('hidden');
       document.getElementById('controlsReview').classList.add('hidden');
@@ -2197,42 +2301,76 @@
       setHandOutAlert(false, '');
       document.getElementById('stageGuideTip')?.classList.add('hidden');
 
+      // Part 2: Automatically compute effective segment (trim) and ±1s padded segment (pad)
+      const trimInfo = computeEffectiveTrimRange(app.frames, {
+        clipDurationMs: app.clipDurationMs,
+        recTickStats: app.recTickStats,
+        fpsHint: app.actualFps || TARGET_FPS
+      });
+      app.trimInfo = trimInfo;
+
+      // Skeleton & video replay use ±1s padded range (pad_start_ms .. pad_end_ms)
+      const padFrames = app.frames.filter(f => {
+        const ts = typeof f?.timestampMs === 'number' ? f.timestampMs : 0;
+        return ts >= trimInfo.pad_start_ms && ts <= trimInfo.pad_end_ms;
+      });
+      app.replayPadFrames = padFrames.length >= 2 ? padFrames : app.frames;
+
+      const padStartSec = (trimInfo.pad_start_ms / 1000).toFixed(2);
+      const padEndSec = (trimInfo.pad_end_ms / 1000).toFixed(2);
+      const trimStartSec = (trimInfo.trim_start_ms / 1000).toFixed(2);
+      const trimEndSec = (trimInfo.trim_end_ms / 1000).toFixed(2);
+
       const rv = document.getElementById('replayVideo');
       const cv = document.getElementById('liveCanvas');
       const revNotice = document.getElementById('reviewNoticeText');
+      rv.onloadedmetadata = null;
+      rv.ontimeupdate = null;
       if (!app.skeletonOnly && app.videoBlob && app.videoBlob.size > 0) {
         cv.classList.add('hidden');
         app.replayUrl = URL.createObjectURL(app.videoBlob);
         rv.src = app.replayUrl;
         rv.classList.remove('hidden');
+        const pStartS = Math.max(0, trimInfo.pad_start_ms / 1000);
+        const pEndS = Math.max(pStartS, trimInfo.pad_end_ms / 1000);
+        rv.onloadedmetadata = () => {
+          if (pStartS > 0 && (!isFinite(rv.duration) || pStartS < rv.duration)) {
+            try { rv.currentTime = pStartS; } catch (e) {}
+          }
+        };
+        rv.ontimeupdate = () => {
+          if (pEndS > pStartS + 0.15 && rv.currentTime >= pEndS) {
+            try { rv.currentTime = pStartS; } catch (e) {}
+          }
+        };
         rv.play().catch(() => {});
-        if (revNotice) revNotice.textContent = '👀 上方正在重播您剛剛錄製的真人影片，請確認畫面與手語內容是否滿意：';
+        if (revNotice) revNotice.textContent = `👀 上方正在重播您剛剛錄製的真人影片（含前後各留 1 秒：${padStartSec}s–${padEndSec}s），請確認是否滿意：`;
       } else {
         rv.pause(); rv.classList.add('hidden'); rv.removeAttribute('src');
         cv.classList.remove('hidden');
-        if (revNotice) revNotice.textContent = '👀 上方正在重播您剛剛錄製的骨架動作（只錄骨架模式，不存真人影像），確認無誤後即可送出：';
+        if (revNotice) revNotice.textContent = `👀 上方正在重播您剛剛錄製的骨架動作（只錄骨架模式，含前後各留 1 秒：${padStartSec}s–${padEndSec}s），確認無誤後即可送出：`;
       }
 
-      // Compute & display dominant-hand capture rate (suggest retake if < 80%, non-mandatory)
-      const st = app.recTickStats || { total: 0, dh: 0 };
-      const dhPct = st.total > 0
-        ? Math.round((st.dh / st.total) * 100)
-        : Math.round((app.frames.filter(f => f?.dominant).length / Math.max(1, app.frames.length)) * 100);
-      const lowDh = dhPct < 80;
+      // Part 2 §5: Big display for dh_rate_trimmed, small display for dh_rate_raw; <80% alert uses trimmed!
+      const dhTrim = trimInfo.dh_rate_trimmed;
+      const dhRaw = trimInfo.dh_rate_raw;
+      const lowDh = dhTrim < 80;
       const qBox = document.getElementById('reviewQualityBox');
       const retakeBtn = document.getElementById('btnRetake');
       if (qBox) {
         qBox.classList.remove('hidden');
         qBox.className = lowDh ? 'quality-banner warn' : 'quality-banner ok';
-        qBox.textContent = lowDh
-          ? `⚠️ 本題主手抓取率：${dhPct}%（低於 80%），建議重錄一次並確認雙手保持在框內（不強制，仍可勾選同意直接送出）。`
-          : `✅ 本題主手抓取率：${dhPct}%（良好，確認重播無誤後即可送出）`;
+        qBox.innerHTML = lowDh
+          ? `<div style="font-size:21px;font-weight:900;line-height:1.3;">⚠️ 有效片段主手抓取率：${dhTrim}%（低於 80%）</div>
+             <div style="font-size:12px;font-weight:600;margin-top:4px;opacity:0.88;">原始整段：${dhRaw}% · 有效片段 ${trimStartSec}s–${trimEndSec}s（重播留前後 1 秒：${padStartSec}s–${padEndSec}s）｜建議重錄一次並確認雙手保持在框內（不強制，仍可勾選同意送出）</div>`
+          : `<div style="font-size:21px;font-weight:900;line-height:1.3;">✅ 有效片段主手抓取率：${dhTrim}%</div>
+             <div style="font-size:12px;font-weight:600;margin-top:4px;opacity:0.88;">原始整段：${dhRaw}% · 有效片段 ${trimStartSec}s–${trimEndSec}s（重播留前後 1 秒：${padStartSec}s–${padEndSec}s）｜良好，確認重播無誤後即可送出</div>`;
       }
       if (retakeBtn) retakeBtn.classList.toggle('btn-retake-suggest', lowDh);
 
       document.getElementById('stageDot').className = 'dot ready';
       const fpsLabel = app.actualFps ? ` · ${app.actualFps} fps` : '';
-      document.getElementById('stageBadgeText').textContent = `重播確認中（已擷取 ${app.frames.length} 影格${fpsLabel} · 主手 ${dhPct}%）`;
+      document.getElementById('stageBadgeText').textContent = `重播確認中（已擷取 ${app.frames.length} 影格${fpsLabel} · 有效主手 ${dhTrim}%｜原始 ${dhRaw}%）`;
       document.getElementById('controlsRecord').classList.add('hidden');
       document.getElementById('controlsReview').classList.remove('hidden');
       document.getElementById('chkClipConsent').checked = false;
@@ -2240,7 +2378,7 @@
       setMsg(
         app.frames.length < 5
           ? '⚠️ 偵測到的手部畫面較少，建議重錄一次並確認雙手有完整入鏡。'
-          : (lowDh ? `⚠️ 本題主手抓取率 ${dhPct}% 偏低，建議點「🔄 不滿意，重錄這一題」（不強制，確認無誤亦可直接勾選同意送出）。` : '請看重播確認；若滿意請勾選下方「同意」後送出！'),
+          : (lowDh ? `⚠️ 本題有效片段主手抓取率 ${dhTrim}%（原始 ${dhRaw}%）偏低，建議點「🔄 不滿意，重錄這一題」（不強制，確認無誤亦可直接勾選同意送出）。` : '請看重播確認；若滿意請勾選下方「同意」後送出！'),
         app.frames.length < 5 || lowDh
       );
     }
@@ -2462,6 +2600,19 @@
       row.range_hand_top_y = (typeof rtRes.handTopY === 'number' && !isNaN(rtRes.handTopY)) ? r3(rtRes.handTopY) : '';
       row.range_hand_bottom_y = (typeof rtRes.handBottomY === 'number' && !isNaN(rtRes.handBottomY)) ? r3(rtRes.handBottomY) : '';
 
+      // Part 2 §4: Attach auto-trim fields (keep raw frames & dh_detect_pct completely untouched!)
+      const trimInfo = app.trimInfo || computeEffectiveTrimRange(app.frames, {
+        clipDurationMs: app.clipDurationMs,
+        recTickStats: app.recTickStats,
+        fpsHint: app.actualFps || TARGET_FPS
+      });
+      row.trim_start_ms = trimInfo.trim_start_ms;
+      row.trim_end_ms = trimInfo.trim_end_ms;
+      row.pad_start_ms = trimInfo.pad_start_ms;
+      row.pad_end_ms = trimInfo.pad_end_ms;
+      row.dh_rate_raw = trimInfo.dh_rate_raw;
+      row.dh_rate_trimmed = trimInfo.dh_rate_trimmed;
+
       // 4 & 3e: Raw video filename adds _raw (when recording raw video)
       const prevCnt = Number(app.submitCounts[task.sentenceId] || 0);
       const curCnt = prevCnt + 1;
@@ -2488,6 +2639,14 @@
           shoulder_y: row.range_shoulder_y,
           hand_top_y: row.range_hand_top_y,
           hand_bottom_y: row.range_hand_bottom_y
+        },
+        trim_info: {
+          trim_start_ms: row.trim_start_ms,
+          trim_end_ms: row.trim_end_ms,
+          pad_start_ms: row.pad_start_ms,
+          pad_end_ms: row.pad_end_ms,
+          dh_rate_raw: row.dh_rate_raw,
+          dh_rate_trimmed: row.dh_rate_trimmed
         },
         fps: row.actual_fps,
         video_width: row.video_width,
