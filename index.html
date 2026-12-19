@@ -2182,47 +2182,53 @@
       const effEndIdx = trimFound ? trimEndIdx : (list.length - 1);
       const trimStartMs = getTs(list[effStartIdx], effStartIdx);
       const trimEndMs = getTs(list[effEndIdx], effEndIdx);
-      const padStartMs = Math.max(0, trimStartMs - padMs);
-      const padEndMs = Math.min(clipEndMs, trimEndMs + padMs);
 
-      // Part 4 §1 & §5: sign_start_ms (ready_gate pos if available; else legacy first move > shW * 0.15, fallback trim_start_ms)
-      const medianShW = estimateClipShoulderWidth(list);
-      const hasReadyPos = opts.readyGateDhPos &&
-        typeof opts.readyGateDhPos.x === 'number' && !isNaN(opts.readyGateDhPos.x) &&
-        typeof opts.readyGateDhPos.y === 'number' && !isNaN(opts.readyGateDhPos.y);
-      let anchor = hasReadyPos ? opts.readyGateDhPos : null;
-      const scanStartIdx = hasReadyPos ? 0 : effStartIdx;
+      // Part 5 §4: sign_start_ms = max(0, triggerMs - 200) when invisible trigger line fired;
+      // fallback to Part 4 §5 legacy first-move (> shW * 0.15) estimation when triggerMs is absent
+      const hasTriggerMs = opts.triggerMs !== null && opts.triggerMs !== undefined && opts.triggerMs !== '' && !isNaN(Number(opts.triggerMs));
       let signStartMs = trimStartMs;
-      for (let i = scanStartIdx; i < list.length; i++) {
-        const c = getDominantHandCenter(list[i]);
-        if (!c) continue;
-        if (!anchor) {
-          anchor = c;
-          continue;
-        }
-        const shW = (typeof list[i]?.pose?.shWidth === 'number' && list[i].pose.shWidth > 0.08)
-          ? list[i].pose.shWidth
-          : medianShW;
-        if (Math.hypot(c.x - anchor.x, c.y - anchor.y) > shW * SIGN_START_DISP_SH_MULT) {
-          signStartMs = Math.max(0, getTs(list[i], i) - SIGN_START_PRE_MS);
-          break;
+      if (hasTriggerMs) {
+        signStartMs = Math.max(0, Math.round(Number(opts.triggerMs) - SIGN_START_PRE_MS));
+      } else {
+        const medianShW = estimateClipShoulderWidth(list);
+        let anchor = null;
+        for (let i = effStartIdx; i < list.length; i++) {
+          const c = getDominantHandCenter(list[i]);
+          if (!c) continue;
+          if (!anchor) {
+            anchor = c;
+            continue;
+          }
+          const shW = (typeof list[i]?.pose?.shWidth === 'number' && list[i].pose.shWidth > 0.08)
+            ? list[i].pose.shWidth
+            : medianShW;
+          if (Math.hypot(c.x - anchor.x, c.y - anchor.y) > shW * SIGN_START_DISP_SH_MULT) {
+            signStartMs = Math.max(0, getTs(list[i], i) - SIGN_START_PRE_MS);
+            break;
+          }
         }
       }
 
-      // Part 4 §2: sign_end_ms (for auto_rest use stored restStartAt / trailing rest; else trim_end_ms)
+      // Part 4 §2 + Part 5 §5: sign_end_ms (for auto_rest use stored restStartAt / dual-hand trailing rest; else trim_end_ms)
       let signEndMs = trimEndMs;
       if (opts.stopMode === 'auto_rest') {
         if (opts.existingSignEndMs !== undefined && opts.existingSignEndMs !== '' && opts.existingSignEndMs !== null && !isNaN(Number(opts.existingSignEndMs)) && Number(opts.existingSignEndMs) > 0) {
           signEndMs = Math.min(clipEndMs, Math.round(Number(opts.existingSignEndMs)));
         } else {
-          // Estimate trailing rest start if recalculating an auto_rest clip without stored sign_end_ms
+          // Estimate dual-hand trailing rest start if recalculating an auto_rest clip without stored sign_end_ms
           let restIdx = list.length;
           for (let i = list.length - 1; i >= 0; i--) {
-            const c = getDominantHandCenter(list[i]);
-            if (!c) { restIdx = i; continue; }
-            const prevC = i > 0 ? getDominantHandCenter(list[i - 1]) : null;
-            const stepD = prevC ? Math.hypot(c.x - prevC.x, c.y - prevC.y) : 0;
-            if (c.y > 0.85 && stepD < 0.015) {
+            const dhC = getDominantHandCenter(list[i]);
+            const ndh = list[i]?.nonDominant;
+            let ndhY = null;
+            if (ndh && !ndh.occluded && Array.isArray(ndh.landmarks) && ndh.landmarks.length >= 21) {
+              let sy = 0;
+              for (let k = 0; k < ndh.landmarks.length; k++) sy += Number(ndh.landmarks[k]?.y || 0);
+              ndhY = sy / ndh.landmarks.length;
+            }
+            const dhDown = !dhC || dhC.y > 0.85;
+            const ndhDown = ndhY === null || ndhY > 0.85;
+            if (dhDown && ndhDown) {
               restIdx = i;
             } else {
               break;
@@ -2237,13 +2243,20 @@
         }
       }
 
-      // Part 4 §3: AI effective analysis range = [max(trim_start, sign_start), min(trim_end, sign_end)]
+      // Part 4 §3 & Part 5 §4: AI effective analysis range = [max(trim_start, sign_start), min(trim_end, sign_end)]
       let effectiveStartMs = Math.max(trimStartMs, signStartMs);
       let effectiveEndMs = Math.min(trimEndMs, signEndMs);
       if (effectiveEndMs <= effectiveStartMs) {
         effectiveStartMs = trimStartMs;
         effectiveEndMs = trimEndMs;
       }
+
+      const padStartMs = hasTriggerMs
+        ? Math.max(0, Math.min(effectiveStartMs, Math.round(Number(opts.triggerMs))) - padMs)
+        : Math.max(0, trimStartMs - padMs);
+      const padEndMs = hasTriggerMs
+        ? Math.min(clipEndMs, effectiveEndMs + padMs)
+        : Math.min(clipEndMs, trimEndMs + padMs);
 
       let dhRateTrimmed = dhRateRaw;
       const effFrames = list.filter((f, idx) => {
@@ -2313,6 +2326,7 @@
       return computeEffectiveTrimRange(frames, {
         fpsHint: sample?.fps || 30,
         clipDurationMs: Number(sample?.clipDurationMs || sample?.endMs || 0),
+        triggerMs: sample?.triggerMs,
         stopMode: sample?.stopMode || '',
         existingSignEndMs: sample?.signEndMs
       });
@@ -10004,7 +10018,10 @@
             ready_gate_timeout: s.readyGateTimeout !== undefined ? s.readyGateTimeout : '',
             stop_mode: s.stopMode || '',
             sign_start_ms: ti.sign_start_ms,
-            sign_end_ms: ti.sign_end_ms
+            sign_end_ms: ti.sign_end_ms,
+            trigger_mode: s.triggerMode || '',
+            trigger_ms: s.triggerMs !== undefined ? s.triggerMs : '',
+            trigger_line_y: s.triggerLineY !== undefined ? s.triggerLineY : ''
           };
         })()
       };
@@ -10351,6 +10368,9 @@
             stopMode: String(r.stop_mode || '').trim(),
             signStartMs: r.sign_start_ms !== undefined && r.sign_start_ms !== '' ? Number(r.sign_start_ms) : '',
             signEndMs: r.sign_end_ms !== undefined && r.sign_end_ms !== '' ? Number(r.sign_end_ms) : '',
+            triggerMode: String(r.trigger_mode || '').trim(),
+            triggerMs: r.trigger_ms !== undefined && r.trigger_ms !== '' ? Number(r.trigger_ms) : '',
+            triggerLineY: r.trigger_line_y !== undefined && r.trigger_line_y !== '' ? Number(r.trigger_line_y) : '',
             frames
           });
           state.samples = state.samples.filter(x => x.id !== smp.id);
@@ -10371,7 +10391,7 @@
       }
     }
 
-    // Part 2 §7 + Part 4 §5: Recalculate effective segment (trim/pad + sign_start_ms/sign_end_ms + dh_rate_raw/trimmed) for all existing real samples and backfill sheet
+    // Part 2 §7 + Part 4 §5 + Part 5 §4: Recalculate effective segment (trim/pad + sign_start_ms/sign_end_ms + dh_rate_raw/trimmed) for all existing real samples and backfill sheet
     async function recalculateAllSamplesTrimFields() {
       const msgEl = document.getElementById('gsSyncMessage');
       const btn = document.getElementById('btnRecalcTrimFields');
@@ -10386,7 +10406,7 @@
       }
 
       const url = getGsEndpoint();
-      const confirmTxt = `即將對 ${realSamples.length} 筆真實語料重新計算「有效片段」（trim 邊緣裁切 + 去掉開始前胸前靜止 sign_start_ms 與結束後手放下靜止 sign_end_ms）：\n` +
+      const confirmTxt = `即將對 ${realSamples.length} 筆真實語料重新計算「有效片段」（trim 邊緣裁切 + sign_start_ms 與 sign_end_ms）：\n` +
         `• 只補寫 8 個新欄（trim_start_ms、trim_end_ms、pad_start_ms、pad_end_ms、dh_rate_raw、dh_rate_trimmed、sign_start_ms、sign_end_ms）\n` +
         `• 絕不刪除任何原始影格、不更動原本的 dh_detect_pct 與舊欄位\n` +
         (url ? '• 算完後自動批次寫回 Google 試算表 Samples' : '• 目前未綁定 Apps Script 網址，僅更新本機快取') +
@@ -10407,7 +10427,7 @@
           const s = realSamples[i];
           let srcFrames = null;
           let fpsHint = Number(s.fps) || 30;
-          let readyGateDhPos = null;
+          let triggerMs = (s.triggerMs !== undefined && s.triggerMs !== '') ? Number(s.triggerMs) : null;
 
           // 1. Prefer full frames already cached in IndexedDB (from .json.gz)
           try {
@@ -10415,7 +10435,9 @@
             if (cached && Array.isArray(cached.frames) && cached.frames.length) {
               srcFrames = cached.frames;
               fpsHint = Number(cached.fps || s.fps) || 30;
-              readyGateDhPos = cached.recording_control?.ready_gate_dh_pos || null;
+              if (triggerMs === null && cached.recording_control?.trigger_ms !== undefined && cached.recording_control?.trigger_ms !== '') {
+                triggerMs = Number(cached.recording_control.trigger_ms);
+              }
               usedFullCache++;
             }
           } catch (e) {}
@@ -10446,7 +10468,9 @@
                   if (Array.isArray(parsed?.frames) && parsed.frames.length) {
                     srcFrames = parsed.frames;
                     fpsHint = Number(parsed.fps || s.fps) || 30;
-                    readyGateDhPos = parsed.recording_control?.ready_gate_dh_pos || null;
+                    if (triggerMs === null && parsed.recording_control?.trigger_ms !== undefined && parsed.recording_control?.trigger_ms !== '') {
+                      triggerMs = Number(parsed.recording_control.trigger_ms);
+                    }
                     usedFullCloud++;
                   }
                 }
@@ -10459,7 +10483,7 @@
           const ti = computeEffectiveTrimRange(srcFrames, {
             fpsHint,
             clipDurationMs: Number(s.clipDurationMs || s.endMs || 0),
-            readyGateDhPos,
+            triggerMs,
             stopMode: s.stopMode || '',
             existingSignEndMs: s.signEndMs
           });
@@ -10516,7 +10540,7 @@
             if (!d?.ok) {
               const errStr = String(d?.error || '批次更新失敗');
               if (errStr.includes('Unknown action')) {
-                throw new Error('Apps Script 尚未更新至 v2.13（缺少 bulk_update_trim_fields），請貼上 v2.13 並用「管理部署作業 → 建立新版本」重新部署後再按一次！');
+                throw new Error('Apps Script 尚未更新至 v2.14（缺少 bulk_update_trim_fields），請貼上 v2.14 並用「管理部署作業 → 建立新版本」重新部署後再按一次！');
               }
               throw new Error(errStr);
             }

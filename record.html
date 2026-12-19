@@ -698,11 +698,11 @@
         <div id="stageTimer" class="stage-timer">00:00 · 0f</div>
         <div id="stageGuideTip" class="stage-guide-tip">請坐遠一點，頭到腰都在框內</div>
         <div id="handOutAlert" class="hand-out-alert hidden" role="alert">⚠️ 手超出鏡頭</div>
-        <div id="readyGateBanner" class="ready-gate-banner hidden" role="status" aria-live="polite">⏳ 手放進框內就會自動開始</div>
+        <div id="readyGateBanner" class="ready-gate-banner hidden" role="status" aria-live="polite">✋ 開始比手語，就會自動錄影</div>
 
         <div id="countdownOverlay" class="countdown-overlay hidden">
-          <div id="countdownPromptText" class="countdown-prompt">請把雙手放回胸前</div>
           <div id="countdownNum" class="countdown-num">5</div>
+          <div id="countdownPromptText" class="countdown-prompt">倒數結束後，開始比就會自動錄影</div>
         </div>
       </div>
 
@@ -892,16 +892,18 @@
     // 指標計算 (computePutMetrics / packFramesForSheet / buildIdenticalSheetRow) 皆由 shared_frame.js 共用提供。
     const QUEUE_DB_NAME = 'TSL_RECORD_QUEUE_DB_V1';
 
-    // Part 3: 免按鍵開始／停止常數（方便調整）
+    // Part 3 & Part 5: 免按鍵開始／停止與隱形觸發線常數（方便調整）
     const COUNTDOWN_SEC = 5;
     const COUNTDOWN_STEP_MS = 1000;
-    const READY_GATE_HOLD_MS = 500;
-    const READY_GATE_TIMEOUT_MS = 8000;
+    const TRIGGER_LINE_Y = 0.80;               // 隱形觸發線高度（0=頂端, 1=底端；手抬起超過此線即觸發）
+    const TRIGGER_CONSEC_FRAMES = 3;           // 連續幾格在線上方才觸發
+    const TRIGGER_ALREADY_UP_TIMEOUT_MS = 3000;// 倒數結束時手已在線上方，最多等 3 秒直接開始
+    const TRIGGER_TIMEOUT_MS = 8000;           // 最多等 8 秒逾時直接開始
+    const PRE_ROLL_MS = 1000;                  // 觸發前預錄 1 秒（只給重播與人工標記，不進 AI）
     const AUTO_STOP_REST_MS = 1200;
     const AUTO_STOP_LOW_Y = 0.85;
-    const AUTO_STOP_STILL_DIST = 0.015;
     const AUTO_STOP_STARTED_SH_MULT = 0.5;
-    // Part 4: 去掉「開始前手放胸前」和「結束後手放下」靜止時間常數
+    // Part 4 & Part 5: 開始比／比完切點常數
     const SIGN_START_DISP_SH_MULT = 0.15;
     const SIGN_START_PRE_MS = 200;
 
@@ -936,12 +938,25 @@
       countdownTimer: null,
       readyGateTimer: null,
       readyGateStartedAt: 0,
-      readyGateHoldStartAt: null,
       readyGateWaitMs: 0,
       readyGateTimeout: false,
-      readyGateDhPos: null, // Part 4: chest rest position { x, y } when ready_gate passes
+      triggerMode: '', // rise | already_up | timeout
+      triggerMs: null,
+      triggerLineY: TRIGGER_LINE_Y,
+      triggerState: {
+        initialized: false,
+        sawBelowLine: false,
+        startedAlreadyUp: false,
+        aboveConsec: 0,
+        lastEvaluatedFrame: null
+      },
+      preRollFrames: [],
+      lastPreRollPushAt: 0,
+      preRollMediaRecorderActive: false,
+      mediaRecStartTime: 0,
+      recordingActiveStartTime: 0,
       stopMode: 'button', // auto_rest | button | timeout_12s
-      autoStopRestStartMs: null, // Part 4: restStartAt relative to recStartTime when auto_rest triggers
+      autoStopRestStartMs: null, // Part 4/5: restStartAt relative to recStartTime when auto_rest triggers
       autoStop: {
         signingStarted: false,
         cumDist: 0,
@@ -1242,7 +1257,7 @@
       }
     }
 
-    function clearHandsFreeTimers() {
+    function clearHandsFreeTimers(discardPreRollMedia = true) {
       if (app.countdownTimer) {
         clearInterval(app.countdownTimer);
         app.countdownTimer = null;
@@ -1250,6 +1265,19 @@
       if (app.readyGateTimer) {
         clearInterval(app.readyGateTimer);
         app.readyGateTimer = null;
+      }
+      if (discardPreRollMedia && app.preRollMediaRecorderActive) {
+        if (app.mediaRecorder && app.mediaRecorder.state !== 'inactive') {
+          try {
+            app.mediaRecorder.onstop = null;
+            app.mediaRecorder.ondataavailable = null;
+            app.mediaRecorder.stop();
+          } catch (_) {}
+        }
+        app.mediaRecorder = null;
+        app.videoChunks = [];
+        app.preRollMediaRecorderActive = false;
+        app.mediaRecStartTime = 0;
       }
       document.getElementById('countdownOverlay')?.classList.add('hidden');
       document.getElementById('readyGateBanner')?.classList.add('hidden');
@@ -1712,31 +1740,30 @@
       const effEndIdx = trimFound ? trimEndIdx : (list.length - 1);
       const trimStartMs = getTs(list[effStartIdx], effStartIdx);
       const trimEndMs = getTs(list[effEndIdx], effEndIdx);
-      const padStartMs = Math.max(0, trimStartMs - padMs);
-      const padEndMs = Math.min(clipEndMs, trimEndMs + padMs);
 
-      // Part 4 §1: sign_start_ms — first frame where dominant hand leaves chest rest pos by > shW * 0.15, minus 200ms
-      const medianShW = estimateClipShoulderWidth(list, st);
-      const hasReadyPos = opts.readyGateDhPos &&
-        typeof opts.readyGateDhPos.x === 'number' && !isNaN(opts.readyGateDhPos.x) &&
-        typeof opts.readyGateDhPos.y === 'number' && !isNaN(opts.readyGateDhPos.y);
-      let anchor = hasReadyPos ? opts.readyGateDhPos : null;
-      const scanStartIdx = hasReadyPos ? 0 : effStartIdx;
+      // Part 5 §4: sign_start_ms = max(0, triggerMs - 200) when invisible trigger line fired;
+      // fallback to Part 4 §5 legacy first-move (> shW * 0.15) estimation when triggerMs is absent
+      const hasTriggerMs = opts.triggerMs !== null && opts.triggerMs !== undefined && opts.triggerMs !== '' && !isNaN(Number(opts.triggerMs));
       let signStartMs = trimStartMs;
-      for (let i = scanStartIdx; i < list.length; i++) {
-        const c = getDominantHandCenter(list[i]);
-        if (!c) continue;
-        if (!anchor) {
-          anchor = c;
-          continue;
-        }
-        const shW = (typeof list[i]?.pose?.shWidth === 'number' && list[i].pose.shWidth > 0.08)
-          ? list[i].pose.shWidth
-          : medianShW;
-        const disp = Math.hypot(c.x - anchor.x, c.y - anchor.y);
-        if (disp > shW * SIGN_START_DISP_SH_MULT) {
-          signStartMs = Math.max(0, getTs(list[i], i) - SIGN_START_PRE_MS);
-          break;
+      if (hasTriggerMs) {
+        signStartMs = Math.max(0, Math.round(Number(opts.triggerMs) - SIGN_START_PRE_MS));
+      } else {
+        const medianShW = estimateClipShoulderWidth(list, st);
+        let anchor = null;
+        for (let i = effStartIdx; i < list.length; i++) {
+          const c = getDominantHandCenter(list[i]);
+          if (!c) continue;
+          if (!anchor) {
+            anchor = c;
+            continue;
+          }
+          const shW = (typeof list[i]?.pose?.shWidth === 'number' && list[i].pose.shWidth > 0.08)
+            ? list[i].pose.shWidth
+            : medianShW;
+          if (Math.hypot(c.x - anchor.x, c.y - anchor.y) > shW * SIGN_START_DISP_SH_MULT) {
+            signStartMs = Math.max(0, getTs(list[i], i) - SIGN_START_PRE_MS);
+            break;
+          }
         }
       }
 
@@ -1749,13 +1776,21 @@
         signEndMs = Math.min(clipEndMs, Math.round(opts.autoStopRestStartMs));
       }
 
-      // Part 4 §3: AI effective analysis range = [max(trim_start, sign_start), min(trim_end, sign_end)]
+      // Part 4 §3 & Part 5 §4: AI effective analysis range = [max(trim_start, sign_start), min(trim_end, sign_end)]
       let effectiveStartMs = Math.max(trimStartMs, signStartMs);
       let effectiveEndMs = Math.min(trimEndMs, signEndMs);
       if (effectiveEndMs <= effectiveStartMs) {
         effectiveStartMs = trimStartMs;
         effectiveEndMs = trimEndMs;
       }
+
+      // Part 2 & Part 5 §3: Replay & manual marking pad (±1s) includes the 1s pre-roll before trigger
+      const padStartMs = hasTriggerMs
+        ? Math.max(0, Math.min(effectiveStartMs, Math.round(Number(opts.triggerMs))) - padMs)
+        : Math.max(0, trimStartMs - padMs);
+      const padEndMs = hasTriggerMs
+        ? Math.min(clipEndMs, effectiveEndMs + padMs)
+        : Math.min(clipEndMs, trimEndMs + padMs);
 
       let dhRateTrimmed = dhRateRaw;
       const effFrames = list.filter((f, idx) => {
@@ -1938,24 +1973,7 @@
         ctx.strokeRect(5, 5, W - 10, H - 10);
       }
 
-      // Part 3: Chest target box visual cue during countdown & ready_gate (Deaf-friendly, no audio)
-      if (mode === 'countdown' || mode === 'ready_gate') {
-        const holding = Boolean(opts.readyGateHolding);
-        ctx.save();
-        ctx.strokeStyle = holding ? 'rgba(59, 224, 194, 0.95)' : 'rgba(245, 184, 65, 0.95)';
-        ctx.fillStyle = holding ? 'rgba(59, 224, 194, 0.14)' : 'rgba(245, 184, 65, 0.10)';
-        ctx.lineWidth = 3.2;
-        ctx.setLineDash([10, 6]);
-        const bx = W * 0.24, by = H * 0.42, bw = W * 0.52, bh = H * 0.38;
-        ctx.fillRect(bx, by, bw, bh);
-        ctx.strokeRect(bx, by, bw, bh);
-        ctx.setLineDash([]);
-        ctx.font = '800 15px -apple-system, BlinkMacSystemFont, "Noto Sans TC", sans-serif';
-        ctx.fillStyle = holding ? '#3be0c2' : '#fef08a';
-        ctx.textAlign = 'center';
-        ctx.fillText(holding ? '✅ 手已就位，即將自動開始...' : '請把雙手放進胸前框內', W * 0.5, by - 10);
-        ctx.restore();
-      }
+      // Part 5 §1: Trigger line is completely invisible — do NOT draw any chest box or prompt box!
 
       ctx.restore();
     }
@@ -2188,61 +2206,102 @@
       }
     }
 
-    // Part 3 §2: Ready Gate — start recording only after dominant hand stays safely inside box for 0.5s (or 8s timeout)
-    function evaluateReadyGate(frame, now = performance.now()) {
-      if (app.phase !== 'ready_gate') return;
-      const waitElapsed = Math.max(0, now - (app.readyGateStartedAt || now));
-      const bannerEl = document.getElementById('readyGateBanner');
-      const dhSafe = isDominantHandInSafeBox(frame, EDGE_SAFE_MARGIN);
-
-      if (dhSafe) {
-        if (app.readyGateHoldStartAt === null) {
-          app.readyGateHoldStartAt = now;
-        }
-        const heldMs = now - app.readyGateHoldStartAt;
-        if (bannerEl) {
-          bannerEl.classList.remove('hidden');
-          bannerEl.classList.add('holding');
-          const pct = Math.min(100, Math.round((heldMs / READY_GATE_HOLD_MS) * 100));
-          bannerEl.textContent = `🟢 手已放進框內，保持一下即可開始 (${pct}%)`;
-        }
-        if (heldMs >= READY_GATE_HOLD_MS) {
-          app.readyGateWaitMs = Math.round(waitElapsed);
-          app.readyGateTimeout = false;
-          app.readyGateDhPos = getDominantHandCenter(frame);
-          clearHandsFreeTimers();
-          startActualRecording();
-          return;
-        }
-      } else {
-        app.readyGateHoldStartAt = null;
-        if (bannerEl) {
-          bannerEl.classList.remove('hidden', 'holding');
-          bannerEl.textContent = '⏳ 手放進框內就會自動開始';
-        }
+    // Part 5 §3: Rolling 1-second pre-roll skeleton buffer during ready_gate
+    function pushPreRollFrame(frame, now = performance.now()) {
+      if (frame && (frame.dominant || frame.nonDominant || frame.face || frame.pose)) {
+        app.preRollFrames.push({ absTs: now, frame: JSON.parse(JSON.stringify(frame)) });
       }
-
-      if (waitElapsed >= READY_GATE_TIMEOUT_MS) {
-        app.readyGateWaitMs = Math.round(waitElapsed);
-        app.readyGateTimeout = true;
-        app.readyGateDhPos = getDominantHandCenter(frame);
-        clearHandsFreeTimers();
-        startActualRecording();
+      const cutoff = now - PRE_ROLL_MS;
+      while (app.preRollFrames.length > 0 && app.preRollFrames[0].absTs < cutoff) {
+        app.preRollFrames.shift();
       }
     }
 
-    // Part 3 §3: Auto-stop after signing has started (cumDist > shWidth * 0.5) and dominant hand rests/disappears for 1.2s
+    // Part 5 §2: Invisible Trigger Line — triggers immediately on rising edge (below/missing -> above TRIGGER_LINE_Y for 3 consecutive frames)
+    // - Already raised at end of countdown -> waits for hand to drop first; if still raised for 3s -> starts with trigger_mode = 'already_up'
+    // - 8s without trigger -> starts with trigger_mode = 'timeout'
+    function evaluateReadyGate(frame, now = performance.now(), opts = {}) {
+      if (app.phase !== 'ready_gate') return;
+      const st = app.triggerState;
+      const waitElapsed = Math.max(0, now - (app.readyGateStartedAt || now));
+      const fromPoll = Boolean(opts && opts.fromPoll);
+
+      // Push pre-roll skeleton frame (~30fps) so 1s before hand raise is preserved for replay/manual marking
+      if (frame && (app.lastPreRollPushAt === 0 || (now - app.lastPreRollPushAt) >= 25)) {
+        pushPreRollFrame(frame, now);
+        app.lastPreRollPushAt = now;
+      }
+
+      const isNewFrame = !fromPoll || (frame !== st.lastEvaluatedFrame);
+      if (isNewFrame) {
+        st.lastEvaluatedFrame = frame;
+        const dhCenter = getDominantHandCenter(frame);
+        const isAboveLine = Boolean(dhCenter && dhCenter.y < TRIGGER_LINE_Y);
+
+        if (!st.initialized) {
+          st.initialized = true;
+          if (isAboveLine) {
+            st.startedAlreadyUp = true;
+            st.sawBelowLine = false;
+            st.aboveConsec = 0;
+          } else {
+            st.startedAlreadyUp = false;
+            st.sawBelowLine = true;
+            st.aboveConsec = 0;
+          }
+        } else if (!isAboveLine) {
+          // Hand is below the invisible trigger line (y >= TRIGGER_LINE_Y) or absent -> armed for rising edge
+          st.sawBelowLine = true;
+          st.startedAlreadyUp = false;
+          st.aboveConsec = 0;
+        } else if (st.sawBelowLine) {
+          // Rising edge: hand moved from below/absent to above TRIGGER_LINE_Y
+          st.aboveConsec++;
+          if (st.aboveConsec >= TRIGGER_CONSEC_FRAMES) {
+            app.readyGateWaitMs = Math.round(waitElapsed);
+            app.readyGateTimeout = false;
+            app.triggerMode = 'rise';
+            app.triggerLineY = TRIGGER_LINE_Y;
+            clearHandsFreeTimers(false);
+            startActualRecording(now);
+            return;
+          }
+        }
+      }
+
+      // If hand was already raised above the line when countdown ended and stayed up >= 3s -> start directly ('already_up')
+      if (st.startedAlreadyUp && !st.sawBelowLine && waitElapsed >= TRIGGER_ALREADY_UP_TIMEOUT_MS) {
+        app.readyGateWaitMs = Math.round(waitElapsed);
+        app.readyGateTimeout = false;
+        app.triggerMode = 'already_up';
+        app.triggerLineY = TRIGGER_LINE_Y;
+        clearHandsFreeTimers(false);
+        startActualRecording(now);
+        return;
+      }
+
+      // Safety 8s timeout -> start anyway ('timeout')
+      if (waitElapsed >= TRIGGER_TIMEOUT_MS) {
+        app.readyGateWaitMs = Math.round(waitElapsed);
+        app.readyGateTimeout = true;
+        app.triggerMode = 'timeout';
+        app.triggerLineY = TRIGGER_LINE_Y;
+        clearHandsFreeTimers(false);
+        startActualRecording(now);
+      }
+    }
+
+    // Part 3 §3 + Part 5 §5: Auto-stop after signing has started (cumDist > shWidth * 0.5)
+    // and BOTH dominant & non-dominant hands drop below AUTO_STOP_LOW_Y (0.85) or disappear for 1.2s continuously
     function evaluateAutoStop(frame, now = performance.now()) {
       if (app.phase !== 'recording') return;
       const st = app.autoStop;
       const dhInfo = checkHandEdge(frame?.dominant, EDGE_SAFE_MARGIN);
       const ndhInfo = checkHandEdge(frame?.nonDominant, EDGE_SAFE_MARGIN);
 
-      let stepDist = 0;
       if (dhInfo.present) {
         if (st.prevDhCenter) {
-          stepDist = Math.hypot(dhInfo.centerX - st.prevDhCenter.x, dhInfo.centerY - st.prevDhCenter.y);
-          st.cumDist += stepDist;
+          st.cumDist += Math.hypot(dhInfo.centerX - st.prevDhCenter.x, dhInfo.centerY - st.prevDhCenter.y);
         }
         st.prevDhCenter = { x: dhInfo.centerX, y: dhInfo.centerY };
       } else {
@@ -2261,19 +2320,16 @@
         return;
       }
 
-      // Protect mid-sentence low signs like 「放在桌子下面」:
-      // 1. Must be missing OR (y > 0.85 AND almost motionless < AUTO_STOP_STILL_DIST)
-      // 2. If non-dominant hand is still held up in signing space (y <= 0.78) while DH is visible, signer is still holding ground!
-      // 3. Must stay continuously resting for full AUTO_STOP_REST_MS (1200 ms)
-      const dhMissing = !dhInfo.present;
-      const ndhHeldHigh = ndhInfo.present && ndhInfo.centerY <= 0.78;
-      const dhLowAndStill = dhInfo.present && (dhInfo.centerY > AUTO_STOP_LOW_Y) && (stepDist < AUTO_STOP_STILL_DIST) && !ndhHeldHigh;
+      // Part 5 §5: BOTH hands must drop below AUTO_STOP_LOW_Y (0.85) or disappear.
+      // Only one hand dropping (e.g. 「放在桌子下面」 where NDH stays up as tabletop) does NOT stop!
+      const dhDownOrGone = !dhInfo.present || (dhInfo.centerY > AUTO_STOP_LOW_Y);
+      const ndhDownOrGone = !ndhInfo.present || (ndhInfo.centerY > AUTO_STOP_LOW_Y);
 
-      if (dhMissing || dhLowAndStill) {
+      if (dhDownOrGone && ndhDownOrGone) {
         if (st.restStartAt === null) st.restStartAt = now;
         const restMs = now - st.restStartAt;
         if (restMs >= 300) {
-          document.getElementById('stageBadgeText').textContent = '⏳ 偵測到手已放下，即將自動停止...';
+          document.getElementById('stageBadgeText').textContent = '⏳ 偵測到雙手已放下，即將自動停止...';
         }
         if (restMs >= AUTO_STOP_REST_MS) {
           app.autoStopRestStartMs = Math.max(0, Math.round(st.restStartAt - app.recStartTime));
@@ -2282,8 +2338,8 @@
       } else {
         if (st.restStartAt !== null) {
           document.getElementById('stageBadgeText').textContent = app.skeletonOnly
-            ? '骨架錄製中... 比完把手放下就會自動停止'
-            : '真人影片與骨架錄製中... 比完把手放下就會自動停止';
+            ? '骨架錄製中... 比完雙手放下就會自動停止'
+            : '真人影片與骨架錄製中... 比完雙手放下就會自動停止';
         }
         st.restStartAt = null;
       }
@@ -2347,8 +2403,7 @@
         drawBodyGuideOverlay(ctx, cv.width, cv.height, {
           mode: app.phase === 'calibrate' ? 'calibrate' : (app.phase === 'recording' ? 'recording' : (app.phase === 'countdown' || app.phase === 'ready_gate' ? app.phase : 'idle')),
           postureOk: app.rangeTest?.postureOk,
-          edgeAlert: app.edgeAlertActive,
-          readyGateHolding: app.phase === 'ready_gate' && app.readyGateHoldStartAt !== null
+          edgeAlert: app.edgeAlertActive
         });
       }
       app.loopId = requestAnimationFrame(runCameraLoop);
@@ -2456,17 +2511,24 @@
     }
 
     function loadTaskUI(idx, isRetake = false) {
-      clearHandsFreeTimers();
+      clearHandsFreeTimers(true);
       app.taskIdx = idx;
       app.phase = 'idle';
       app.frames = [];
       app.trimInfo = null;
       app.replayPadFrames = [];
       app.readyGateStartedAt = 0;
-      app.readyGateHoldStartAt = null;
       app.readyGateWaitMs = 0;
       app.readyGateTimeout = false;
-      app.readyGateDhPos = null;
+      app.triggerMode = '';
+      app.triggerMs = null;
+      app.triggerLineY = TRIGGER_LINE_Y;
+      app.triggerState = { initialized: false, sawBelowLine: false, startedAlreadyUp: false, aboveConsec: 0, lastEvaluatedFrame: null };
+      app.preRollFrames = [];
+      app.lastPreRollPushAt = 0;
+      app.preRollMediaRecorderActive = false;
+      app.mediaRecStartTime = 0;
+      app.recordingActiveStartTime = 0;
       app.stopMode = 'button';
       app.autoStopRestStartMs = null;
       app.autoStop = { signingStarted: false, cumDist: 0, prevDhCenter: null, restStartAt: null };
@@ -2546,10 +2608,10 @@
       else if (app.phase === 'recording') stopCurrentRecording('button');
     }
 
-    // Part 3 §1: 5s visual countdown (1000ms/step, Deaf-friendly visual cue, no audio) -> enterReadyGate()
+    // Part 3 §1 + Part 5 §1: 5s visual countdown (no chest box or chest wording) -> enterReadyGate()
     function startCountdownThenRecord() {
       if (app.phase !== 'idle') return;
-      clearHandsFreeTimers();
+      clearHandsFreeTimers(true);
       if (!app.promptToRecMs && app.taskShownAt) {
         app.promptToRecMs = Math.max(0, Math.round(performance.now() - app.taskShownAt));
       }
@@ -2560,12 +2622,12 @@
       const ov = document.getElementById('countdownOverlay');
       const promptEl = document.getElementById('countdownPromptText');
       const numEl = document.getElementById('countdownNum');
-      if (promptEl) promptEl.textContent = '請把雙手放回胸前';
+      if (promptEl) promptEl.textContent = '倒數結束後，開始比就會自動錄影';
       ov.classList.remove('hidden');
       let count = COUNTDOWN_SEC;
       numEl.textContent = String(count);
-      document.getElementById('stageBadgeText').textContent = '倒數準備中 · 請把雙手放回胸前';
-      setMsg('請把雙手放回胸前，倒數結束且手放進框內就會自動開始錄影！');
+      document.getElementById('stageBadgeText').textContent = '倒數準備中 · 準備開始比手語';
+      setMsg('倒數結束後，開始比手語就會自動錄影！');
 
       app.countdownTimer = setInterval(() => {
         count--;
@@ -2580,76 +2642,13 @@
       }, COUNTDOWN_STEP_MS);
     }
 
-    // Part 3 §2: Ready Gate state (wait until dominant hand is inside box >= 0.5s, or 8s timeout)
-    function enterReadyGate() {
-      clearHandsFreeTimers();
-      app.phase = 'ready_gate';
-      app.readyGateStartedAt = performance.now();
-      app.readyGateHoldStartAt = null;
-      app.readyGateWaitMs = 0;
-      app.readyGateTimeout = false;
-      app.readyGateDhPos = null;
-      app.autoStopRestStartMs = null;
-
-      const btn = document.getElementById('btnRecAction');
-      if (btn) {
-        btn.disabled = true;
-        btn.textContent = '⏳ 手放進框內就會自動開始';
-      }
-      const bannerEl = document.getElementById('readyGateBanner');
-      if (bannerEl) {
-        bannerEl.classList.remove('hidden', 'holding');
-        bannerEl.textContent = '⏳ 手放進框內就會自動開始';
-      }
-      document.getElementById('stageDot').className = 'dot ready';
-      document.getElementById('stageBadgeText').textContent = '⏳ 手放進框內就會自動開始';
-      setMsg('⏳ 手放進框內就會自動開始（主手在框內且不碰邊緣連續 0.5 秒即開錄）');
-
-      // Polling safety timer ensures ready_gate evaluates & triggers 8s timeout even if camera/MediaPipe pauses
-      app.readyGateTimer = setInterval(() => {
-        if (app.phase !== 'ready_gate') {
-          clearHandsFreeTimers();
-          return;
-        }
-        evaluateReadyGate(app.lastLiveFrame, performance.now());
-      }, 50);
-      evaluateReadyGate(app.lastLiveFrame, performance.now());
-    }
-
-    function startActualRecording() {
-      clearHandsFreeTimers();
-      app.phase = 'recording';
-      updateCurrentSignerBanner();
-      app.frames = [];
+    // Helper: start MediaRecorder for raw video mode (called at enterReadyGate for 1s pre-roll, or fallback in startActualRecording)
+    function startRawVideoMediaRecorder() {
       app.videoChunks = [];
       app.videoBlob = null;
-      app.clipDurationMs = 0;
-      app.stopMode = 'button';
-      app.autoStopRestStartMs = null;
-      app.autoStop = { signingStarted: false, cumDist: 0, prevDhCenter: null, restStartAt: null };
-      app.recTickStats = { total: 0, dh: 0, ndh: 0, face: 0, pose: 0, shWidths: [], lumaSamples: [] };
-      app.recStartTime = performance.now();
-      app.recLastDhSeenAt = app.recStartTime;
-      setHandOutAlert(false, '');
-      document.getElementById('stageGuideTip')?.classList.add('hidden');
-
-      const btn = document.getElementById('btnRecAction');
-      btn.disabled = false;
-      btn.textContent = '■ 比完了，停止錄影';
-      document.getElementById('stageDot').className = 'dot rec';
-      document.getElementById('stageBadgeText').textContent = app.skeletonOnly
-        ? '骨架錄製中... 比完把手放下就會自動停止'
-        : '真人影片與骨架錄製中... 比完把手放下就會自動停止';
-      setMsg('請自然比出手語，比完後把手放到腿上會自動停止（也可按「■ 比完了，停止錄影」）。');
-
-      const vid = document.getElementById('liveCamVideo');
-      if (vid && vid.videoWidth) {
-        app.videoWidth = vid.videoWidth;
-        app.videoHeight = vid.videoHeight;
-      }
-
-      // 3e: Record RAW camera stream (app.stream) ONLY when skeletonOnly is FALSE (unchecked)
       app.mediaRecorder = null;
+      app.preRollMediaRecorderActive = false;
+      app.mediaRecStartTime = 0;
       if (!app.skeletonOnly && app.stream && window.MediaRecorder) {
         try {
           const candidates = ['video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm', 'video/mp4'];
@@ -2663,19 +2662,133 @@
             app.videoBlob = new Blob(app.videoChunks, { type: app.videoMime || 'video/webm' });
             enterReplayReview();
           };
+          app.mediaRecStartTime = performance.now();
           app.mediaRecorder.start(200);
+          app.preRollMediaRecorderActive = true;
         } catch (e) {
           app.mediaRecorder = null;
+          app.preRollMediaRecorderActive = false;
+          app.mediaRecStartTime = 0;
+        }
+      }
+    }
+
+    // Part 5 §2–§3: Invisible trigger line + 1s pre-roll buffer (skeleton ring buffer + immediate real-video MediaRecorder)
+    function enterReadyGate() {
+      clearHandsFreeTimers(true);
+      app.phase = 'ready_gate';
+      app.readyGateStartedAt = performance.now();
+      app.readyGateWaitMs = 0;
+      app.readyGateTimeout = false;
+      app.triggerMode = '';
+      app.triggerMs = null;
+      app.triggerLineY = TRIGGER_LINE_Y;
+      app.triggerState = { initialized: false, sawBelowLine: false, startedAlreadyUp: false, aboveConsec: 0, lastEvaluatedFrame: null };
+      app.preRollFrames = [];
+      app.lastPreRollPushAt = 0;
+      app.autoStopRestStartMs = null;
+
+      // Part 5 §3: In real video mode, start MediaRecorder right when countdown ends so pre-roll video is never lost
+      if (!app.skeletonOnly) {
+        startRawVideoMediaRecorder();
+      }
+
+      const btn = document.getElementById('btnRecAction');
+      if (btn) {
+        btn.disabled = true;
+        btn.textContent = '✋ 開始比手語，就會自動錄影';
+      }
+      const bannerEl = document.getElementById('readyGateBanner');
+      if (bannerEl) {
+        bannerEl.classList.remove('hidden', 'holding');
+        bannerEl.textContent = '✋ 開始比手語，就會自動錄影';
+      }
+      document.getElementById('stageDot').className = 'dot ready';
+      document.getElementById('stageBadgeText').textContent = '✋ 開始比手語，就會自動錄影';
+      setMsg('✋ 開始比手語，就會自動錄影（抬手即刻開錄，比完雙手放下自動停止）');
+
+      // Polling safety timer (~30 FPS) ensures pre-roll sampling & already_up (3s) / 8s timeout fire even if MediaPipe pauses
+      app.readyGateTimer = setInterval(() => {
+        if (app.phase !== 'ready_gate') {
+          clearHandsFreeTimers(false);
+          return;
+        }
+        evaluateReadyGate(app.lastLiveFrame, performance.now(), { fromPoll: true });
+      }, Math.round(1000 / TARGET_FPS));
+
+      if (app.lastLiveFrame) {
+        evaluateReadyGate(app.lastLiveFrame, performance.now(), { fromPoll: false });
+      }
+    }
+
+    function startActualRecording(triggerNow = performance.now()) {
+      clearHandsFreeTimers(false);
+      app.phase = 'recording';
+      updateCurrentSignerBanner();
+      app.frames = [];
+      app.clipDurationMs = 0;
+      app.stopMode = 'button';
+      app.autoStopRestStartMs = null;
+      app.autoStop = { signingStarted: false, cumDist: 0, prevDhCenter: null, restStartAt: null };
+      app.recTickStats = { total: 0, dh: 0, ndh: 0, face: 0, pose: 0, shWidths: [], lumaSamples: [] };
+      app.recordingActiveStartTime = triggerNow;
+
+      // Part 5 §3: Prepend recent 1-second pre-roll skeleton frames before the trigger point
+      const cutoff = triggerNow - PRE_ROLL_MS;
+      const preSlice = (app.preRollFrames || []).filter(item => item.absTs >= cutoff && item.absTs <= triggerNow);
+      const usingPreRollVideo = Boolean(!app.skeletonOnly && app.preRollMediaRecorderActive && app.mediaRecorder && app.mediaRecorder.state !== 'inactive' && app.mediaRecStartTime > 0);
+
+      if (usingPreRollVideo) {
+        // Real video mode: timeline origin is MediaRecorder start so skeleton timestamps align 1:1 with video
+        app.recStartTime = app.mediaRecStartTime;
+        app.triggerMs = Math.max(0, Math.round(triggerNow - app.mediaRecStartTime));
+      } else {
+        // Skeleton-only mode (or direct call without pre-roll video): origin is first pre-roll frame (or triggerNow)
+        const baseTime = preSlice.length > 0 ? preSlice[0].absTs : triggerNow;
+        app.recStartTime = baseTime;
+        app.triggerMs = app.triggerMode ? Math.max(0, Math.round(triggerNow - baseTime)) : null;
+        if (!app.skeletonOnly) {
+          startRawVideoMediaRecorder();
+          if (app.preRollMediaRecorderActive && app.mediaRecStartTime > 0) {
+            app.recStartTime = app.mediaRecStartTime;
+            app.triggerMs = app.triggerMode ? 0 : null;
+          }
         }
       }
 
-      // 3g: 30 FPS skeleton sampling + 3d-B detection & brightness tracking + Part 3 auto-stop
       let idx = 0;
+      for (let i = 0; i < preSlice.length; i++) {
+        const tsMs = Math.max(0, Math.round(preSlice[i].absTs - app.recStartTime));
+        app.frames.push({ ...preSlice[i].frame, frameIndex: idx, timestampMs: tsMs });
+        idx++;
+      }
+      app.preRollFrames = [];
+      app.recLastDhSeenAt = triggerNow;
+      setHandOutAlert(false, '');
+      document.getElementById('stageGuideTip')?.classList.add('hidden');
+
+      const btn = document.getElementById('btnRecAction');
+      btn.disabled = false;
+      btn.textContent = '■ 比完了，停止錄影';
+      document.getElementById('stageDot').className = 'dot rec';
+      document.getElementById('stageBadgeText').textContent = app.skeletonOnly
+        ? '骨架錄製中... 比完雙手放下就會自動停止'
+        : '真人影片與骨架錄製中... 比完雙手放下就會自動停止';
+      setMsg('請自然比出手語，比完後雙手放下會自動停止（也可按「■ 比完了，停止錄影」）。');
+
+      const vid = document.getElementById('liveCamVideo');
+      if (vid && vid.videoWidth) {
+        app.videoWidth = vid.videoWidth;
+        app.videoHeight = vid.videoHeight;
+      }
+
+      // 3g: 30 FPS skeleton sampling + 3d-B detection & brightness tracking + Part 5 dual-hand auto-stop
       let tickNo = 0;
       app.recTimer = setInterval(() => {
         tickNo++;
         const now = performance.now();
-        const elapsed = now - app.recStartTime;
+        const elapsed = Math.max(0, now - app.recStartTime);
+        const activeElapsed = Math.max(0, now - app.recordingActiveStartTime);
         const lf = app.lastLiveFrame;
         app.recTickStats.total++;
         if (lf?.dominant) app.recTickStats.dh++;
@@ -2693,13 +2806,13 @@
           app.frames.push({ ...JSON.parse(JSON.stringify(lf)), frameIndex: idx, timestampMs: Math.round(elapsed) });
           idx++;
         }
-        const sec = Math.floor(elapsed / 1000);
+        const sec = Math.floor(activeElapsed / 1000);
         document.getElementById('stageTimer').textContent = `00:${String(sec).padStart(2, '0')} · ${idx}f`;
 
         evaluateAutoStop(lf, now);
         if (app.phase !== 'recording') return;
         evaluateRecordingHandAlert(lf, now);
-        if (elapsed >= 12000) stopCurrentRecording('timeout_12s'); // auto-stop safety at 12s
+        if (activeElapsed >= 12000) stopCurrentRecording('timeout_12s'); // auto-stop safety at 12s after trigger
       }, Math.round(1000 / TARGET_FPS));
     }
 
@@ -2708,8 +2821,10 @@
       app.stopMode = (mode === 'auto_rest' || mode === 'timeout_12s') ? mode : 'button';
       clearInterval(app.recTimer);
       app.recTimer = null;
+      app.preRollMediaRecorderActive = false;
       setHandOutAlert(false, '');
-      app.clipDurationMs = Math.max(1, Math.round(performance.now() - app.recStartTime));
+      const lastFrameTs = app.frames.length ? (Number(app.frames[app.frames.length - 1]?.timestampMs) || 0) : 0;
+      app.clipDurationMs = Math.max(1, Math.round(performance.now() - app.recStartTime), lastFrameTs);
       app.actualFps = app.frames.length > 0 ? r3(app.frames.length / (app.clipDurationMs / 1000)) : 0;
       document.getElementById('btnRecAction').disabled = true;
       document.getElementById('stageBadgeText').textContent = app.skeletonOnly ? '正在準備骨架重播...' : '正在產生重播影片...';
@@ -2776,19 +2891,19 @@
     }
 
     function enterReplayReview() {
-      clearHandsFreeTimers();
+      clearHandsFreeTimers(false);
       app.phase = 'review';
       app.replayFrameIdx = 0;
       app.replayLastTick = 0;
       setHandOutAlert(false, '');
       document.getElementById('stageGuideTip')?.classList.add('hidden');
 
-      // Part 2 + Part 4: Automatically compute effective segment (trim + sign_start/sign_end) and ±1s padded segment (pad)
+      // Part 2 + Part 4 + Part 5: Automatically compute effective segment (trim + sign_start/sign_end) and ±1s padded segment (pad)
       const trimInfo = computeEffectiveTrimRange(app.frames, {
         clipDurationMs: app.clipDurationMs,
         recTickStats: app.recTickStats,
         fpsHint: app.actualFps || TARGET_FPS,
-        readyGateDhPos: app.readyGateDhPos,
+        triggerMs: app.triggerMs,
         stopMode: app.stopMode,
         autoStopRestStartMs: app.autoStopRestStartMs
       });
@@ -2837,12 +2952,13 @@
         if (revNotice) revNotice.textContent = `👀 上方正在重播您剛剛錄製的骨架動作（只錄骨架模式，含前後各留 1 秒：${padStartSec}s–${padEndSec}s），確認無誤後即可送出：`;
       }
 
-      // Part 2 §5 + Part 4: Big display for dh_rate_trimmed (computed on [max(trim_start,sign_start), min(trim_end,sign_end)]), small display for raw
+      // Part 2 §5 + Part 4 + Part 5: Big display for dh_rate_trimmed, small display for raw + trigger/stop info
       const dhTrim = trimInfo.dh_rate_trimmed;
       const dhRaw = trimInfo.dh_rate_raw;
       const lowDh = dhTrim < 80;
       const stopModeZh = app.stopMode === 'auto_rest' ? '自動停止 (auto_rest)' : (app.stopMode === 'timeout_12s' ? '12 秒上限 (timeout_12s)' : '手動按鍵 (button)');
-      const gateTag = `就位等待 ${app.readyGateWaitMs}ms${app.readyGateTimeout ? ' (超時)' : ''} · ${stopModeZh}`;
+      const trigZh = app.triggerMode ? `觸發 ${app.triggerMode}${app.triggerMs !== null ? ` @${app.triggerMs}ms` : ''} · ` : '';
+      const gateTag = `${trigZh}等待 ${app.readyGateWaitMs}ms${app.readyGateTimeout ? ' (超時)' : ''} · ${stopModeZh}`;
       const qBox = document.getElementById('reviewQualityBox');
       const retakeBtn = document.getElementById('btnRetake');
       if (qBox) {
@@ -3089,12 +3205,12 @@
       row.range_hand_top_y = (typeof rtRes.handTopY === 'number' && !isNaN(rtRes.handTopY)) ? r3(rtRes.handTopY) : '';
       row.range_hand_bottom_y = (typeof rtRes.handBottomY === 'number' && !isNaN(rtRes.handBottomY)) ? r3(rtRes.handBottomY) : '';
 
-      // Part 2 §4 + Part 4 §4: Attach auto-trim & sign start/end fields (keep raw frames & dh_detect_pct completely untouched!)
+      // Part 2 §4 + Part 4 §4 + Part 5 §4: Attach auto-trim & sign start/end fields (keep raw frames & dh_detect_pct completely untouched!)
       const trimInfo = app.trimInfo || computeEffectiveTrimRange(app.frames, {
         clipDurationMs: app.clipDurationMs,
         recTickStats: app.recTickStats,
         fpsHint: app.actualFps || TARGET_FPS,
-        readyGateDhPos: app.readyGateDhPos,
+        triggerMs: app.triggerMs,
         stopMode: app.stopMode,
         autoStopRestStartMs: app.autoStopRestStartMs
       });
@@ -3105,7 +3221,7 @@
       row.dh_rate_raw = trimInfo.dh_rate_raw;
       row.dh_rate_trimmed = trimInfo.dh_rate_trimmed;
 
-      // Part 3 §2–§3: Attach ready_gate & stop_mode fields
+      // Part 3 §2–§3: Attach ready_gate & stop_mode fields (retained per Part 5 §6)
       row.ready_gate_wait_ms = Math.max(0, Math.round(Number(app.readyGateWaitMs) || 0));
       row.ready_gate_timeout = Boolean(app.readyGateTimeout);
       row.stop_mode = app.stopMode || 'button';
@@ -3113,6 +3229,13 @@
       // Part 4 §4: Attach sign_start_ms & sign_end_ms
       row.sign_start_ms = trimInfo.sign_start_ms;
       row.sign_end_ms = trimInfo.sign_end_ms;
+
+      // Part 5 §6: Attach trigger_mode, trigger_ms, trigger_line_y
+      row.trigger_mode = app.triggerMode || '';
+      row.trigger_ms = (app.triggerMs !== null && app.triggerMs !== undefined && !isNaN(Number(app.triggerMs)))
+        ? Math.max(0, Math.round(Number(app.triggerMs)))
+        : '';
+      row.trigger_line_y = Number(app.triggerLineY ?? TRIGGER_LINE_Y);
 
       // 4 & 3e: Raw video filename adds _raw (when recording raw video)
       const prevCnt = Number(app.submitCounts[task.sentenceId] || 0);
@@ -3156,7 +3279,9 @@
         recording_control: {
           ready_gate_wait_ms: row.ready_gate_wait_ms,
           ready_gate_timeout: row.ready_gate_timeout,
-          ready_gate_dh_pos: app.readyGateDhPos || null,
+          trigger_mode: row.trigger_mode,
+          trigger_ms: row.trigger_ms,
+          trigger_line_y: row.trigger_line_y,
           stop_mode: row.stop_mode
         },
         fps: row.actual_fps,
