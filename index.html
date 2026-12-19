@@ -2073,6 +2073,8 @@
     const TRIM_EDGE_MARGIN = 0.05;
     const TRIM_CONSECUTIVE_FRAMES = 3;
     const TRIM_PAD_MS = 1000;
+    const SIGN_START_DISP_SH_MULT = 0.15;
+    const SIGN_START_PRE_MS = 200;
 
     function isPilotSigner(sampleOrId) {
       const sid = typeof sampleOrId === 'string'
@@ -2092,6 +2094,33 @@
         }
       }
       return true;
+    }
+
+    function getDominantHandCenter(frame) {
+      const dh = frame?.dominant;
+      if (!dh || dh.occluded || !Array.isArray(dh.landmarks) || dh.landmarks.length < 21) return null;
+      let sx = 0, sy = 0, n = 0;
+      for (let i = 0; i < dh.landmarks.length; i++) {
+        const x = Number(dh.landmarks[i]?.x), y = Number(dh.landmarks[i]?.y);
+        if (!isNaN(x) && !isNaN(y)) { sx += x; sy += y; n++; }
+      }
+      return n > 0 ? { x: sx / n, y: sy / n } : null;
+    }
+
+    function estimateClipShoulderWidth(list) {
+      const widths = [];
+      for (let i = 0; i < list.length; i++) {
+        const po = list[i]?.pose;
+        if (po && typeof po.shWidth === 'number' && po.shWidth > 0.08) {
+          widths.push(po.shWidth);
+        } else if (po?.landmarks?.length > 12 && po.landmarks[11] && po.landmarks[12]) {
+          const w = Math.hypot(po.landmarks[11].x - po.landmarks[12].x, po.landmarks[11].y - po.landmarks[12].y);
+          if (w > 0.08) widths.push(w);
+        }
+      }
+      if (!widths.length) return 0.28;
+      widths.sort((a, b) => a - b);
+      return widths[Math.floor(widths.length / 2)];
     }
 
     function computeEffectiveTrimRange(frames, opts = {}) {
@@ -2118,6 +2147,10 @@
           trimEndIdx: 0,
           trim_start_ms: 0,
           trim_end_ms: endMs,
+          sign_start_ms: 0,
+          sign_end_ms: endMs,
+          effective_start_ms: 0,
+          effective_end_ms: endMs,
           pad_start_ms: 0,
           pad_end_ms: endMs,
           dh_rate_raw: dhRateRaw,
@@ -2152,8 +2185,75 @@
       const padStartMs = Math.max(0, trimStartMs - padMs);
       const padEndMs = Math.min(clipEndMs, trimEndMs + padMs);
 
+      // Part 4 §1 & §5: sign_start_ms (ready_gate pos if available; else legacy first move > shW * 0.15, fallback trim_start_ms)
+      const medianShW = estimateClipShoulderWidth(list);
+      const hasReadyPos = opts.readyGateDhPos &&
+        typeof opts.readyGateDhPos.x === 'number' && !isNaN(opts.readyGateDhPos.x) &&
+        typeof opts.readyGateDhPos.y === 'number' && !isNaN(opts.readyGateDhPos.y);
+      let anchor = hasReadyPos ? opts.readyGateDhPos : null;
+      const scanStartIdx = hasReadyPos ? 0 : effStartIdx;
+      let signStartMs = trimStartMs;
+      for (let i = scanStartIdx; i < list.length; i++) {
+        const c = getDominantHandCenter(list[i]);
+        if (!c) continue;
+        if (!anchor) {
+          anchor = c;
+          continue;
+        }
+        const shW = (typeof list[i]?.pose?.shWidth === 'number' && list[i].pose.shWidth > 0.08)
+          ? list[i].pose.shWidth
+          : medianShW;
+        if (Math.hypot(c.x - anchor.x, c.y - anchor.y) > shW * SIGN_START_DISP_SH_MULT) {
+          signStartMs = Math.max(0, getTs(list[i], i) - SIGN_START_PRE_MS);
+          break;
+        }
+      }
+
+      // Part 4 §2: sign_end_ms (for auto_rest use stored restStartAt / trailing rest; else trim_end_ms)
+      let signEndMs = trimEndMs;
+      if (opts.stopMode === 'auto_rest') {
+        if (opts.existingSignEndMs !== undefined && opts.existingSignEndMs !== '' && opts.existingSignEndMs !== null && !isNaN(Number(opts.existingSignEndMs)) && Number(opts.existingSignEndMs) > 0) {
+          signEndMs = Math.min(clipEndMs, Math.round(Number(opts.existingSignEndMs)));
+        } else {
+          // Estimate trailing rest start if recalculating an auto_rest clip without stored sign_end_ms
+          let restIdx = list.length;
+          for (let i = list.length - 1; i >= 0; i--) {
+            const c = getDominantHandCenter(list[i]);
+            if (!c) { restIdx = i; continue; }
+            const prevC = i > 0 ? getDominantHandCenter(list[i - 1]) : null;
+            const stepD = prevC ? Math.hypot(c.x - prevC.x, c.y - prevC.y) : 0;
+            if (c.y > 0.85 && stepD < 0.015) {
+              restIdx = i;
+            } else {
+              break;
+            }
+          }
+          if (restIdx < list.length) {
+            const restStartTs = getTs(list[restIdx], restIdx);
+            if (clipEndMs - restStartTs >= 800) {
+              signEndMs = restStartTs;
+            }
+          }
+        }
+      }
+
+      // Part 4 §3: AI effective analysis range = [max(trim_start, sign_start), min(trim_end, sign_end)]
+      let effectiveStartMs = Math.max(trimStartMs, signStartMs);
+      let effectiveEndMs = Math.min(trimEndMs, signEndMs);
+      if (effectiveEndMs <= effectiveStartMs) {
+        effectiveStartMs = trimStartMs;
+        effectiveEndMs = trimEndMs;
+      }
+
       let dhRateTrimmed = dhRateRaw;
-      if (trimFound) {
+      const effFrames = list.filter((f, idx) => {
+        const ts = getTs(f, idx);
+        return ts >= effectiveStartMs && ts <= effectiveEndMs;
+      });
+      if (effFrames.length > 0) {
+        const subDh = effFrames.filter(f => f?.dominant && !f.dominant.occluded).length;
+        dhRateTrimmed = Math.round((subDh / effFrames.length) * 100);
+      } else if (trimFound) {
         const sub = list.slice(effStartIdx, effEndIdx + 1);
         const subDh = sub.filter(f => f?.dominant && !f.dominant.occluded).length;
         dhRateTrimmed = Math.round((subDh / Math.max(1, sub.length)) * 100);
@@ -2165,6 +2265,10 @@
         trimEndIdx: effEndIdx,
         trim_start_ms: trimStartMs,
         trim_end_ms: trimEndMs,
+        sign_start_ms: signStartMs,
+        sign_end_ms: signEndMs,
+        effective_start_ms: effectiveStartMs,
+        effective_end_ms: effectiveEndMs,
         pad_start_ms: padStartMs,
         pad_end_ms: padEndMs,
         dh_rate_raw: dhRateRaw,
@@ -2180,11 +2284,26 @@
       if (!framesOverride && sample &&
           isNum(sample.trimStartMs) && isNum(sample.trimEndMs) &&
           isNum(sample.padStartMs) && isNum(sample.padEndMs) &&
-          isNum(sample.dhRateRaw) && isNum(sample.dhRateTrimmed)) {
+          isNum(sample.dhRateRaw) && isNum(sample.dhRateTrimmed) &&
+          isNum(sample.signStartMs) && isNum(sample.signEndMs)) {
+        const trimStartMs = Math.round(Number(sample.trimStartMs));
+        const trimEndMs = Math.round(Number(sample.trimEndMs));
+        const signStartMs = Math.round(Number(sample.signStartMs));
+        const signEndMs = Math.round(Number(sample.signEndMs));
+        let effStartMs = Math.max(trimStartMs, signStartMs);
+        let effEndMs = Math.min(trimEndMs, signEndMs);
+        if (effEndMs <= effStartMs) {
+          effStartMs = trimStartMs;
+          effEndMs = trimEndMs;
+        }
         return {
           trimFound: true,
-          trim_start_ms: Math.round(Number(sample.trimStartMs)),
-          trim_end_ms: Math.round(Number(sample.trimEndMs)),
+          trim_start_ms: trimStartMs,
+          trim_end_ms: trimEndMs,
+          sign_start_ms: signStartMs,
+          sign_end_ms: signEndMs,
+          effective_start_ms: effStartMs,
+          effective_end_ms: effEndMs,
           pad_start_ms: Math.round(Number(sample.padStartMs)),
           pad_end_ms: Math.round(Number(sample.padEndMs)),
           dh_rate_raw: Math.round(Number(sample.dhRateRaw)),
@@ -2193,7 +2312,9 @@
       }
       return computeEffectiveTrimRange(frames, {
         fpsHint: sample?.fps || 30,
-        clipDurationMs: Number(sample?.clipDurationMs || sample?.endMs || 0)
+        clipDurationMs: Number(sample?.clipDurationMs || sample?.endMs || 0),
+        stopMode: sample?.stopMode || '',
+        existingSignEndMs: sample?.signEndMs
       });
     }
 
@@ -2203,11 +2324,13 @@
         : (sample?.frames || []);
       if (frames.length < 4) return frames;
       const info = resolveSampleTrimInfo(sample, framesOverride);
-      if (info.trim_end_ms <= info.trim_start_ms) return frames;
+      const effS = Number(info.effective_start_ms ?? info.trim_start_ms ?? 0);
+      const effE = Number(info.effective_end_ms ?? info.trim_end_ms ?? 0);
+      if (effE <= effS) return frames;
       const stepMs = 1000 / Math.max(5, Number(sample?.fps) || 30);
       const sliced = frames.filter((f, idx) => {
         const ts = (f && typeof f.timestampMs === 'number' && !isNaN(f.timestampMs)) ? f.timestampMs : idx * stepMs;
-        return ts >= info.trim_start_ms && ts <= info.trim_end_ms;
+        return ts >= effS && ts <= effE;
       });
       return sliced.length >= 4 ? sliced : frames;
     }
@@ -5950,12 +6073,12 @@
         return;
       }
       const ti = resolveSampleTrimInfo(sample, framesOverride);
-      const tS = (ti.trim_start_ms / 1000).toFixed(2);
-      const tE = (ti.trim_end_ms / 1000).toFixed(2);
+      const effS = ((ti.effective_start_ms ?? ti.trim_start_ms) / 1000).toFixed(2);
+      const effE = ((ti.effective_end_ms ?? ti.trim_end_ms) / 1000).toFixed(2);
       const pS = (ti.pad_start_ms / 1000).toFixed(2);
       const pE = (ti.pad_end_ms / 1000).toFixed(2);
       badge.classList.remove('hidden');
-      badge.textContent = `有效主手 ${ti.dh_rate_trimmed}%（原始 ${ti.dh_rate_raw}%）· 有效 ${tS}–${tE}s｜重播 ${pS}–${pE}s`;
+      badge.textContent = `有效主手 ${ti.dh_rate_trimmed}%（原始 ${ti.dh_rate_raw}%）· AI 分析 ${effS}–${effE}s（sign ${ti.sign_start_ms}–${ti.sign_end_ms}ms）｜重播 ${pS}–${pE}s`;
     }
 
     function runDbSampleRecognition(putOnly = false) {
@@ -6672,6 +6795,8 @@
             trim_mode: it.trim_mode || 'trimmed',
             trim_start_ms: it.trimInfo ? it.trimInfo.trim_start_ms : '',
             trim_end_ms: it.trimInfo ? it.trimInfo.trim_end_ms : '',
+            sign_start_ms: it.trimInfo ? it.trimInfo.sign_start_ms : '',
+            sign_end_ms: it.trimInfo ? it.trimInfo.sign_end_ms : '',
             pad_start_ms: it.trimInfo ? it.trimInfo.pad_start_ms : '',
             pad_end_ms: it.trimInfo ? it.trimInfo.pad_end_ms : '',
             dh_rate_raw: it.trimInfo ? it.trimInfo.dh_rate_raw : '',
@@ -9184,7 +9309,7 @@
         'actual_placement', 'pred_full', 'pred_put_only', 'correct_full', 'correct_put_only',
         'put_score', 'is_put', 'put_status', 'put_start_ms', 'put_end_ms',
         'actual_fps', 'frame_count',
-        'trim_mode', 'trim_start_ms', 'trim_end_ms', 'pad_start_ms', 'pad_end_ms', 'dh_rate_raw', 'dh_rate_trimmed',
+        'trim_mode', 'trim_start_ms', 'trim_end_ms', 'sign_start_ms', 'sign_end_ms', 'pad_start_ms', 'pad_end_ms', 'dh_rate_raw', 'dh_rate_trimmed',
         'signer_normalized', 'feature_set', 'aspect_ratio',
         'dhX_rel_shoulder', 'dhY_rel_shoulder', 'dhY_rel_nose',
         'dh_minus_ndh_y', 'dh_minus_ndh_x', 'ndh_y_rel_shoulder', 'ndh_x_rel_shoulder',
@@ -9203,7 +9328,7 @@
           r.actual_placement, r.pred_full, r.pred_put_only, r.correct_full, r.correct_put_only,
           r.put_score, r.is_put, r.put_status, r.put_start_ms, r.put_end_ms,
           r.actual_fps, r.frame_count,
-          r.trim_mode || qa.trimMode || 'trimmed', r.trim_start_ms ?? '', r.trim_end_ms ?? '', r.pad_start_ms ?? '', r.pad_end_ms ?? '', r.dh_rate_raw ?? '', r.dh_rate_trimmed ?? '',
+          r.trim_mode || qa.trimMode || 'trimmed', r.trim_start_ms ?? '', r.trim_end_ms ?? '', r.sign_start_ms ?? '', r.sign_end_ms ?? '', r.pad_start_ms ?? '', r.pad_end_ms ?? '', r.dh_rate_raw ?? '', r.dh_rate_trimmed ?? '',
           r.signer_normalized, r.feature_set, r.aspect_ratio,
           f.dhX_rel_shoulder, f.dhY_rel_shoulder, f.dhY_rel_nose,
           f.dh_minus_ndh_y, f.dh_minus_ndh_x, f.ndh_y_rel_shoulder, f.ndh_x_rel_shoulder,
@@ -9874,7 +9999,12 @@
             pad_start_ms: ti.pad_start_ms,
             pad_end_ms: ti.pad_end_ms,
             dh_rate_raw: ti.dh_rate_raw,
-            dh_rate_trimmed: ti.dh_rate_trimmed
+            dh_rate_trimmed: ti.dh_rate_trimmed,
+            ready_gate_wait_ms: s.readyGateWaitMs !== undefined ? s.readyGateWaitMs : '',
+            ready_gate_timeout: s.readyGateTimeout !== undefined ? s.readyGateTimeout : '',
+            stop_mode: s.stopMode || '',
+            sign_start_ms: ti.sign_start_ms,
+            sign_end_ms: ti.sign_end_ms
           };
         })()
       };
@@ -10216,6 +10346,11 @@
             padEndMs: r.pad_end_ms !== undefined && r.pad_end_ms !== '' ? Number(r.pad_end_ms) : '',
             dhRateRaw: r.dh_rate_raw !== undefined && r.dh_rate_raw !== '' ? Number(r.dh_rate_raw) : '',
             dhRateTrimmed: r.dh_rate_trimmed !== undefined && r.dh_rate_trimmed !== '' ? Number(r.dh_rate_trimmed) : '',
+            readyGateWaitMs: r.ready_gate_wait_ms !== undefined && r.ready_gate_wait_ms !== '' ? Number(r.ready_gate_wait_ms) : '',
+            readyGateTimeout: r.ready_gate_timeout !== undefined && r.ready_gate_timeout !== '' ? (String(r.ready_gate_timeout).toLowerCase() === 'true' || r.ready_gate_timeout === true) : '',
+            stopMode: String(r.stop_mode || '').trim(),
+            signStartMs: r.sign_start_ms !== undefined && r.sign_start_ms !== '' ? Number(r.sign_start_ms) : '',
+            signEndMs: r.sign_end_ms !== undefined && r.sign_end_ms !== '' ? Number(r.sign_end_ms) : '',
             frames
           });
           state.samples = state.samples.filter(x => x.id !== smp.id);
@@ -10236,7 +10371,7 @@
       }
     }
 
-    // Part 2 §7: Recalculate effective segment (trim/pad + dh_rate_raw/trimmed) for all existing real samples and backfill sheet
+    // Part 2 §7 + Part 4 §5: Recalculate effective segment (trim/pad + sign_start_ms/sign_end_ms + dh_rate_raw/trimmed) for all existing real samples and backfill sheet
     async function recalculateAllSamplesTrimFields() {
       const msgEl = document.getElementById('gsSyncMessage');
       const btn = document.getElementById('btnRecalcTrimFields');
@@ -10251,15 +10386,15 @@
       }
 
       const url = getGsEndpoint();
-      const confirmTxt = `即將對 ${realSamples.length} 筆真實語料重新計算「有效片段」（主手 21 點離邊緣 ≥ 5% 連續 3 格）與前後留 1 秒範圍：\n` +
-        `• 只補寫最後 6 個新欄（trim_start_ms、trim_end_ms、pad_start_ms、pad_end_ms、dh_rate_raw、dh_rate_trimmed）\n` +
+      const confirmTxt = `即將對 ${realSamples.length} 筆真實語料重新計算「有效片段」（trim 邊緣裁切 + 去掉開始前胸前靜止 sign_start_ms 與結束後手放下靜止 sign_end_ms）：\n` +
+        `• 只補寫 8 個新欄（trim_start_ms、trim_end_ms、pad_start_ms、pad_end_ms、dh_rate_raw、dh_rate_trimmed、sign_start_ms、sign_end_ms）\n` +
         `• 絕不刪除任何原始影格、不更動原本的 dh_detect_pct 與舊欄位\n` +
         (url ? '• 算完後自動批次寫回 Google 試算表 Samples' : '• 目前未綁定 Apps Script 網址，僅更新本機快取') +
         '\n\n確認開始重新計算？';
       if (!confirm(confirmTxt)) return;
 
       if (btn) { btn.disabled = true; btn.textContent = '⏳ 重新計算中...'; }
-      if (msgEl) msgEl.textContent = `✂️ 正在重新計算 ${realSamples.length} 筆真實語料的有效片段...`;
+      if (msgEl) msgEl.textContent = `✂️ 正在重新計算 ${realSamples.length} 筆真實語料的有效片段與開始/結束時間...`;
 
       try {
         const updates = [];
@@ -10272,6 +10407,7 @@
           const s = realSamples[i];
           let srcFrames = null;
           let fpsHint = Number(s.fps) || 30;
+          let readyGateDhPos = null;
 
           // 1. Prefer full frames already cached in IndexedDB (from .json.gz)
           try {
@@ -10279,6 +10415,7 @@
             if (cached && Array.isArray(cached.frames) && cached.frames.length) {
               srcFrames = cached.frames;
               fpsHint = Number(cached.fps || s.fps) || 30;
+              readyGateDhPos = cached.recording_control?.ready_gate_dh_pos || null;
               usedFullCache++;
             }
           } catch (e) {}
@@ -10309,6 +10446,7 @@
                   if (Array.isArray(parsed?.frames) && parsed.frames.length) {
                     srcFrames = parsed.frames;
                     fpsHint = Number(parsed.fps || s.fps) || 30;
+                    readyGateDhPos = parsed.recording_control?.ready_gate_dh_pos || null;
                     usedFullCloud++;
                   }
                 }
@@ -10320,7 +10458,10 @@
 
           const ti = computeEffectiveTrimRange(srcFrames, {
             fpsHint,
-            clipDurationMs: Number(s.clipDurationMs || s.endMs || 0)
+            clipDurationMs: Number(s.clipDurationMs || s.endMs || 0),
+            readyGateDhPos,
+            stopMode: s.stopMode || '',
+            existingSignEndMs: s.signEndMs
           });
 
           s.trimStartMs = ti.trim_start_ms;
@@ -10329,6 +10470,8 @@
           s.padEndMs = ti.pad_end_ms;
           s.dhRateRaw = ti.dh_rate_raw;
           s.dhRateTrimmed = ti.dh_rate_trimmed;
+          s.signStartMs = ti.sign_start_ms;
+          s.signEndMs = ti.sign_end_ms;
           await idbPut('samples', s);
 
           sumRaw += ti.dh_rate_raw;
@@ -10343,7 +10486,9 @@
             pad_start_ms: ti.pad_start_ms,
             pad_end_ms: ti.pad_end_ms,
             dh_rate_raw: ti.dh_rate_raw,
-            dh_rate_trimmed: ti.dh_rate_trimmed
+            dh_rate_trimmed: ti.dh_rate_trimmed,
+            sign_start_ms: ti.sign_start_ms,
+            sign_end_ms: ti.sign_end_ms
           });
         }
 
@@ -10355,7 +10500,7 @@
           (usedFullCloud ? `、雲端 .json.gz ${usedFullCloud} 筆` : '');
 
         if (!url) {
-          if (msgEl) msgEl.textContent = `✅ 已於本機重新計算 ${cnt} 筆（${srcSummary}）：主手抓取率平均 ${avgRaw}% → ${avgTrim}%（<80%：${lowRaw} → ${lowTrim} 題）。綁定 Apps Script 網址後可補寫回試算表。`;
+          if (msgEl) msgEl.textContent = `✅ 已於本機重新計算 ${cnt} 筆（${srcSummary}）：主手抓取率平均 ${avgRaw}% → ${avgTrim}%（<80%：${lowRaw} → ${lowTrim} 題，含 sign_start_ms / sign_end_ms）。綁定 Apps Script 網址後可補寫回試算表。`;
         } else {
           let totalSynced = 0;
           const BATCH = 80;
@@ -10371,14 +10516,14 @@
             if (!d?.ok) {
               const errStr = String(d?.error || '批次更新失敗');
               if (errStr.includes('Unknown action')) {
-                throw new Error('Apps Script 尚未更新至 v2.11（缺少 bulk_update_trim_fields），請貼上 v2.11 並用「管理部署作業 → 建立新版本」重新部署後再按一次！');
+                throw new Error('Apps Script 尚未更新至 v2.13（缺少 bulk_update_trim_fields），請貼上 v2.13 並用「管理部署作業 → 建立新版本」重新部署後再按一次！');
               }
               throw new Error(errStr);
             }
             totalSynced += Number(d.updated || chunk.length);
           }
           if (msgEl) {
-            msgEl.textContent = `✅ 有效片段重算並寫回試算表完成！共計算 ${cnt} 筆（${srcSummary}），已補寫 ${totalSynced} 列（6 個新欄）；主手抓取率平均 ${avgRaw}% → ${avgTrim}%（低於 80%：${lowRaw} 題 → ${lowTrim} 題）。`;
+            msgEl.textContent = `✅ 有效片段與開始/結束時間重算並寫回試算表完成！共計算 ${cnt} 筆（${srcSummary}），已補寫 ${totalSynced} 列（8 個新欄含 sign_start_ms / sign_end_ms）；主手抓取率平均 ${avgRaw}% → ${avgTrim}%（低於 80%：${lowRaw} 題 → ${lowTrim} 題）。`;
           }
         }
 

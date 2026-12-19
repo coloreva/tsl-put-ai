@@ -174,6 +174,52 @@
       color: #dcfce7; border-color: #3be0c2; background: rgba(20, 83, 68, 0.92);
     }
 
+    /* Part 4: Review Timeline highlighting 「開始比 → 比完」 */
+    .review-timeline-card {
+      background: #fff; border: 1.5px solid var(--border); border-radius: 14px;
+      padding: 12px 14px;
+    }
+    .review-timeline-head {
+      display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap;
+      font-size: 13px; font-weight: 800; color: var(--ink); margin-bottom: 8px;
+    }
+    .review-timeline-track {
+      position: relative; height: 22px; border-radius: 999px;
+      background: #e5e7eb; overflow: hidden;
+      border: 1px solid #cbd5e1;
+    }
+    .review-timeline-pad {
+      position: absolute; top: 0; bottom: 0;
+      background: rgba(59, 130, 246, 0.22);
+      border-left: 1.5px dashed rgba(37, 99, 235, 0.55);
+      border-right: 1.5px dashed rgba(37, 99, 235, 0.55);
+    }
+    .review-timeline-sign {
+      position: absolute; top: 0; bottom: 0;
+      background: linear-gradient(90deg, #10b981, #059669);
+      border-left: 2.5px solid #065f46;
+      border-right: 2.5px solid #065f46;
+      box-shadow: inset 0 0 0 1px rgba(255,255,255,0.25);
+    }
+    .review-timeline-playhead {
+      position: absolute; top: -2px; bottom: -2px; width: 3px;
+      background: #111827; border-radius: 2px;
+      box-shadow: 0 0 4px rgba(255,255,255,0.9);
+      pointer-events: none; z-index: 3; left: 0%;
+    }
+    .review-timeline-ticks {
+      display: flex; justify-content: space-between; align-items: center;
+      font-size: 11px; font-weight: 700; color: var(--muted); margin-top: 5px;
+    }
+    .review-timeline-legend {
+      display: flex; flex-wrap: wrap; gap: 10px; align-items: center;
+      font-size: 12px; font-weight: 700; color: #374151; margin-top: 6px;
+    }
+    .rt-swatch {
+      display: inline-block; width: 12px; height: 12px; border-radius: 3px;
+      vertical-align: -2px; margin-right: 4px;
+    }
+
     /* Consent Check Box */
     .consent-box {
       display: flex; align-items: flex-start; gap: 10px;
@@ -705,6 +751,27 @@
           👀 上方正在重播您剛剛錄製的內容，請確認畫面與手語內容是否滿意：
         </div>
         <div id="reviewQualityBox" class="quality-banner ok hidden"></div>
+        <div id="reviewTimelineWrap" class="review-timeline-card hidden">
+          <div class="review-timeline-head">
+            <span>⏱️ 時間軸：開始比 → 比完（綠色為 AI 分析範圍）</span>
+            <span id="reviewTimelineRangeText" style="color:var(--sage);">—</span>
+          </div>
+          <div class="review-timeline-track">
+            <div id="reviewTimelinePad" class="review-timeline-pad" style="left:0%;width:100%;"></div>
+            <div id="reviewTimelineSign" class="review-timeline-sign" style="left:0%;width:100%;"></div>
+            <div id="reviewTimelinePlayhead" class="review-timeline-playhead" style="left:0%;"></div>
+          </div>
+          <div class="review-timeline-ticks">
+            <span>0.00s</span>
+            <span id="reviewTimelineMidText">—</span>
+            <span id="reviewTimelineEndText">0.00s</span>
+          </div>
+          <div id="reviewTimelineLegend" class="review-timeline-legend">
+            <span><i class="rt-swatch" style="background:#10b981;border:1px solid #065f46;"></i>開始比 → 比完（AI 分析）</span>
+            <span><i class="rt-swatch" style="background:rgba(59,130,246,0.28);border:1px dashed #2563eb;"></i>重播範圍（前後留 1 秒）</span>
+            <span><i class="rt-swatch" style="background:#e5e7eb;border:1px solid #cbd5e1;"></i>靜止／收手（不進 AI）</span>
+          </div>
+        </div>
 
         <label class="consent-box">
           <input id="chkClipConsent" type="checkbox" onchange="updateSubmitBtnState()" />
@@ -834,6 +901,9 @@
     const AUTO_STOP_LOW_Y = 0.85;
     const AUTO_STOP_STILL_DIST = 0.015;
     const AUTO_STOP_STARTED_SH_MULT = 0.5;
+    // Part 4: 去掉「開始前手放胸前」和「結束後手放下」靜止時間常數
+    const SIGN_START_DISP_SH_MULT = 0.15;
+    const SIGN_START_PRE_MS = 200;
 
     const app = {
       endpoint: '',
@@ -869,7 +939,9 @@
       readyGateHoldStartAt: null,
       readyGateWaitMs: 0,
       readyGateTimeout: false,
+      readyGateDhPos: null, // Part 4: chest rest position { x, y } when ready_gate passes
       stopMode: 'button', // auto_rest | button | timeout_12s
+      autoStopRestStartMs: null, // Part 4: restStartAt relative to recStartTime when auto_rest triggers
       autoStop: {
         signingStarted: false,
         cumDist: 0,
@@ -1546,6 +1618,40 @@
       return true;
     }
 
+    function getDominantHandCenter(frame) {
+      const dh = frame?.dominant;
+      if (!dh || dh.occluded || !Array.isArray(dh.landmarks) || dh.landmarks.length < 21) return null;
+      let sx = 0, sy = 0, n = 0;
+      for (let i = 0; i < dh.landmarks.length; i++) {
+        const x = Number(dh.landmarks[i]?.x), y = Number(dh.landmarks[i]?.y);
+        if (!isNaN(x) && !isNaN(y)) { sx += x; sy += y; n++; }
+      }
+      return n > 0 ? { x: sx / n, y: sy / n } : null;
+    }
+
+    function estimateClipShoulderWidth(list, recTickStats = null) {
+      const fromTicks = Array.isArray(recTickStats?.shWidths)
+        ? recTickStats.shWidths.filter(v => typeof v === 'number' && !isNaN(v) && v > 0.08)
+        : [];
+      if (fromTicks.length) {
+        const s = fromTicks.slice().sort((a, b) => a - b);
+        return s[Math.floor(s.length / 2)];
+      }
+      const widths = [];
+      for (let i = 0; i < list.length; i++) {
+        const po = list[i]?.pose;
+        if (po && typeof po.shWidth === 'number' && po.shWidth > 0.08) {
+          widths.push(po.shWidth);
+        } else if (po?.landmarks?.length > 12 && po.landmarks[11] && po.landmarks[12]) {
+          const w = Math.hypot(po.landmarks[11].x - po.landmarks[12].x, po.landmarks[11].y - po.landmarks[12].y);
+          if (w > 0.08) widths.push(w);
+        }
+      }
+      if (!widths.length) return 0.28;
+      widths.sort((a, b) => a - b);
+      return widths[Math.floor(widths.length / 2)];
+    }
+
     function computeEffectiveTrimRange(frames, opts = {}) {
       const margin = typeof opts.margin === 'number' ? opts.margin : EDGE_SAFE_MARGIN;
       const consec = Math.max(1, Number(opts.consecutive || TRIM_CONSECUTIVE_FRAMES));
@@ -1571,6 +1677,10 @@
           trimEndIdx: 0,
           trim_start_ms: 0,
           trim_end_ms: endMs,
+          sign_start_ms: 0,
+          sign_end_ms: endMs,
+          effective_start_ms: 0,
+          effective_end_ms: endMs,
           pad_start_ms: 0,
           pad_end_ms: endMs,
           dh_rate_raw: dhRateRaw,
@@ -1578,7 +1688,6 @@
         };
       }
 
-      const firstTs = getTs(list[0], 0);
       const lastTs = getTs(list[list.length - 1], list.length - 1);
       const clipEndMs = Math.max(lastTs, Math.round(Number(opts.clipDurationMs) || 0));
 
@@ -1606,8 +1715,57 @@
       const padStartMs = Math.max(0, trimStartMs - padMs);
       const padEndMs = Math.min(clipEndMs, trimEndMs + padMs);
 
+      // Part 4 §1: sign_start_ms — first frame where dominant hand leaves chest rest pos by > shW * 0.15, minus 200ms
+      const medianShW = estimateClipShoulderWidth(list, st);
+      const hasReadyPos = opts.readyGateDhPos &&
+        typeof opts.readyGateDhPos.x === 'number' && !isNaN(opts.readyGateDhPos.x) &&
+        typeof opts.readyGateDhPos.y === 'number' && !isNaN(opts.readyGateDhPos.y);
+      let anchor = hasReadyPos ? opts.readyGateDhPos : null;
+      const scanStartIdx = hasReadyPos ? 0 : effStartIdx;
+      let signStartMs = trimStartMs;
+      for (let i = scanStartIdx; i < list.length; i++) {
+        const c = getDominantHandCenter(list[i]);
+        if (!c) continue;
+        if (!anchor) {
+          anchor = c;
+          continue;
+        }
+        const shW = (typeof list[i]?.pose?.shWidth === 'number' && list[i].pose.shWidth > 0.08)
+          ? list[i].pose.shWidth
+          : medianShW;
+        const disp = Math.hypot(c.x - anchor.x, c.y - anchor.y);
+        if (disp > shW * SIGN_START_DISP_SH_MULT) {
+          signStartMs = Math.max(0, getTs(list[i], i) - SIGN_START_PRE_MS);
+          break;
+        }
+      }
+
+      // Part 4 §2: sign_end_ms — restStartAt on auto_rest; otherwise trim_end_ms
+      let signEndMs = trimEndMs;
+      if (opts.stopMode === 'auto_rest' &&
+          typeof opts.autoStopRestStartMs === 'number' &&
+          !isNaN(opts.autoStopRestStartMs) &&
+          opts.autoStopRestStartMs > 0) {
+        signEndMs = Math.min(clipEndMs, Math.round(opts.autoStopRestStartMs));
+      }
+
+      // Part 4 §3: AI effective analysis range = [max(trim_start, sign_start), min(trim_end, sign_end)]
+      let effectiveStartMs = Math.max(trimStartMs, signStartMs);
+      let effectiveEndMs = Math.min(trimEndMs, signEndMs);
+      if (effectiveEndMs <= effectiveStartMs) {
+        effectiveStartMs = trimStartMs;
+        effectiveEndMs = trimEndMs;
+      }
+
       let dhRateTrimmed = dhRateRaw;
-      if (trimFound) {
+      const effFrames = list.filter((f, idx) => {
+        const ts = getTs(f, idx);
+        return ts >= effectiveStartMs && ts <= effectiveEndMs;
+      });
+      if (effFrames.length > 0) {
+        const subDh = effFrames.filter(f => f?.dominant && !f.dominant.occluded).length;
+        dhRateTrimmed = Math.round((subDh / effFrames.length) * 100);
+      } else if (trimFound) {
         const sub = list.slice(effStartIdx, effEndIdx + 1);
         const subDh = sub.filter(f => f?.dominant && !f.dominant.occluded).length;
         dhRateTrimmed = Math.round((subDh / Math.max(1, sub.length)) * 100);
@@ -1619,6 +1777,10 @@
         trimEndIdx: effEndIdx,
         trim_start_ms: trimStartMs,
         trim_end_ms: trimEndMs,
+        sign_start_ms: signStartMs,
+        sign_end_ms: signEndMs,
+        effective_start_ms: effectiveStartMs,
+        effective_end_ms: effectiveEndMs,
         pad_start_ms: padStartMs,
         pad_end_ms: padEndMs,
         dh_rate_raw: dhRateRaw,
@@ -2047,6 +2209,7 @@
         if (heldMs >= READY_GATE_HOLD_MS) {
           app.readyGateWaitMs = Math.round(waitElapsed);
           app.readyGateTimeout = false;
+          app.readyGateDhPos = getDominantHandCenter(frame);
           clearHandsFreeTimers();
           startActualRecording();
           return;
@@ -2062,6 +2225,7 @@
       if (waitElapsed >= READY_GATE_TIMEOUT_MS) {
         app.readyGateWaitMs = Math.round(waitElapsed);
         app.readyGateTimeout = true;
+        app.readyGateDhPos = getDominantHandCenter(frame);
         clearHandsFreeTimers();
         startActualRecording();
       }
@@ -2112,6 +2276,7 @@
           document.getElementById('stageBadgeText').textContent = '⏳ 偵測到手已放下，即將自動停止...';
         }
         if (restMs >= AUTO_STOP_REST_MS) {
+          app.autoStopRestStartMs = Math.max(0, Math.round(st.restStartAt - app.recStartTime));
           stopCurrentRecording('auto_rest');
         }
       } else {
@@ -2135,7 +2300,9 @@
         const stepMs = 1000 / Math.max(10, Math.min(30, app.actualFps || TARGET_FPS));
         if (now - app.replayLastTick >= stepMs) {
           app.replayLastTick = now;
-          drawSkeletonReplayFrame(ctx, cv.width, cv.height, replayList[app.replayFrameIdx % replayList.length]);
+          const curFrame = replayList[app.replayFrameIdx % replayList.length];
+          drawSkeletonReplayFrame(ctx, cv.width, cv.height, curFrame);
+          updateReviewTimelinePlayhead(curFrame?.timestampMs || 0);
           app.replayFrameIdx = (app.replayFrameIdx + 1) % replayList.length;
         }
       } else if (app.phase !== 'review' && app.stream && vid.readyState >= 2) {
@@ -2299,7 +2466,9 @@
       app.readyGateHoldStartAt = null;
       app.readyGateWaitMs = 0;
       app.readyGateTimeout = false;
+      app.readyGateDhPos = null;
       app.stopMode = 'button';
+      app.autoStopRestStartMs = null;
       app.autoStop = { signingStarted: false, cumDist: 0, prevDhCenter: null, restStartAt: null };
       app.videoBlob = null;
       setHandOutAlert(false, '');
@@ -2318,6 +2487,7 @@
       document.getElementById('btnRedoRangeTest')?.classList.remove('hidden');
       document.getElementById('stageGuideTip')?.classList.remove('hidden');
       document.getElementById('reviewQualityBox')?.classList.add('hidden');
+      document.getElementById('reviewTimelineWrap')?.classList.add('hidden');
       document.getElementById('btnRetake')?.classList.remove('btn-retake-suggest');
 
       document.getElementById('taskCounterPill').textContent = `第 ${idx + 1} 題 ／ 共 ${total} 題`;
@@ -2418,6 +2588,8 @@
       app.readyGateHoldStartAt = null;
       app.readyGateWaitMs = 0;
       app.readyGateTimeout = false;
+      app.readyGateDhPos = null;
+      app.autoStopRestStartMs = null;
 
       const btn = document.getElementById('btnRecAction');
       if (btn) {
@@ -2453,6 +2625,7 @@
       app.videoBlob = null;
       app.clipDurationMs = 0;
       app.stopMode = 'button';
+      app.autoStopRestStartMs = null;
       app.autoStop = { signingStarted: false, cumDist: 0, prevDhCenter: null, restStartAt: null };
       app.recTickStats = { total: 0, dh: 0, ndh: 0, face: 0, pose: 0, shWidths: [], lumaSamples: [] };
       app.recStartTime = performance.now();
@@ -2547,6 +2720,61 @@
       }
     }
 
+    // Part 4 §6: Review confirmation timeline highlighting 「開始比 → 比完」
+    function renderReviewTimeline(trimInfo) {
+      const wrap = document.getElementById('reviewTimelineWrap');
+      if (!wrap || !trimInfo) return;
+      const lastFrameTs = app.frames.length
+        ? (Number(app.frames[app.frames.length - 1]?.timestampMs) || 0)
+        : 0;
+      const totalMs = Math.max(1, Number(app.clipDurationMs) || 0, Number(trimInfo.pad_end_ms) || 0, lastFrameTs);
+      app._reviewTimelineTotalMs = totalMs;
+
+      const effS = Number(trimInfo.effective_start_ms ?? trimInfo.trim_start_ms ?? 0);
+      const effE = Number(trimInfo.effective_end_ms ?? trimInfo.trim_end_ms ?? totalMs);
+      const padS = Number(trimInfo.pad_start_ms ?? 0);
+      const padE = Number(trimInfo.pad_end_ms ?? totalMs);
+
+      const clampPct = (v) => Math.max(0, Math.min(100, v));
+      const padEl = document.getElementById('reviewTimelinePad');
+      const signEl = document.getElementById('reviewTimelineSign');
+      if (padEl) {
+        const l = clampPct((padS / totalMs) * 100);
+        const w = clampPct(((padE - padS) / totalMs) * 100);
+        padEl.style.left = `${l.toFixed(2)}%`;
+        padEl.style.width = `${Math.max(1, Math.min(100 - l, w)).toFixed(2)}%`;
+      }
+      if (signEl) {
+        const l = clampPct((effS / totalMs) * 100);
+        const w = clampPct(((effE - effS) / totalMs) * 100);
+        signEl.style.left = `${l.toFixed(2)}%`;
+        signEl.style.width = `${Math.max(1.5, Math.min(100 - l, w)).toFixed(2)}%`;
+      }
+
+      const rangeEl = document.getElementById('reviewTimelineRangeText');
+      if (rangeEl) {
+        const effDurSec = Math.max(0, (effE - effS) / 1000).toFixed(2);
+        rangeEl.textContent = `開始比 ${(effS / 1000).toFixed(2)}s → 比完 ${(effE / 1000).toFixed(2)}s（長 ${effDurSec}s）`;
+      }
+      const midEl = document.getElementById('reviewTimelineMidText');
+      if (midEl) {
+        midEl.textContent = `sign: ${trimInfo.sign_start_ms}–${trimInfo.sign_end_ms}ms · trim: ${trimInfo.trim_start_ms}–${trimInfo.trim_end_ms}ms`;
+      }
+      const endEl = document.getElementById('reviewTimelineEndText');
+      if (endEl) endEl.textContent = `${(totalMs / 1000).toFixed(2)}s`;
+
+      updateReviewTimelinePlayhead(padS);
+      wrap.classList.remove('hidden');
+    }
+
+    function updateReviewTimelinePlayhead(currentMs) {
+      const ph = document.getElementById('reviewTimelinePlayhead');
+      const totalMs = app._reviewTimelineTotalMs || Math.max(1, Number(app.clipDurationMs) || 1);
+      if (!ph) return;
+      const pct = Math.max(0, Math.min(100, (Number(currentMs || 0) / totalMs) * 100));
+      ph.style.left = `${pct.toFixed(2)}%`;
+    }
+
     function enterReplayReview() {
       clearHandsFreeTimers();
       app.phase = 'review';
@@ -2555,11 +2783,14 @@
       setHandOutAlert(false, '');
       document.getElementById('stageGuideTip')?.classList.add('hidden');
 
-      // Part 2: Automatically compute effective segment (trim) and ±1s padded segment (pad)
+      // Part 2 + Part 4: Automatically compute effective segment (trim + sign_start/sign_end) and ±1s padded segment (pad)
       const trimInfo = computeEffectiveTrimRange(app.frames, {
         clipDurationMs: app.clipDurationMs,
         recTickStats: app.recTickStats,
-        fpsHint: app.actualFps || TARGET_FPS
+        fpsHint: app.actualFps || TARGET_FPS,
+        readyGateDhPos: app.readyGateDhPos,
+        stopMode: app.stopMode,
+        autoStopRestStartMs: app.autoStopRestStartMs
       });
       app.trimInfo = trimInfo;
 
@@ -2572,8 +2803,8 @@
 
       const padStartSec = (trimInfo.pad_start_ms / 1000).toFixed(2);
       const padEndSec = (trimInfo.pad_end_ms / 1000).toFixed(2);
-      const trimStartSec = (trimInfo.trim_start_ms / 1000).toFixed(2);
-      const trimEndSec = (trimInfo.trim_end_ms / 1000).toFixed(2);
+      const effStartSec = (trimInfo.effective_start_ms / 1000).toFixed(2);
+      const effEndSec = (trimInfo.effective_end_ms / 1000).toFixed(2);
 
       const rv = document.getElementById('replayVideo');
       const cv = document.getElementById('liveCanvas');
@@ -2593,6 +2824,7 @@
           }
         };
         rv.ontimeupdate = () => {
+          updateReviewTimelinePlayhead(rv.currentTime * 1000);
           if (pEndS > pStartS + 0.15 && rv.currentTime >= pEndS) {
             try { rv.currentTime = pStartS; } catch (e) {}
           }
@@ -2605,7 +2837,7 @@
         if (revNotice) revNotice.textContent = `👀 上方正在重播您剛剛錄製的骨架動作（只錄骨架模式，含前後各留 1 秒：${padStartSec}s–${padEndSec}s），確認無誤後即可送出：`;
       }
 
-      // Part 2 §5: Big display for dh_rate_trimmed, small display for dh_rate_raw; <80% alert uses trimmed!
+      // Part 2 §5 + Part 4: Big display for dh_rate_trimmed (computed on [max(trim_start,sign_start), min(trim_end,sign_end)]), small display for raw
       const dhTrim = trimInfo.dh_rate_trimmed;
       const dhRaw = trimInfo.dh_rate_raw;
       const lowDh = dhTrim < 80;
@@ -2618,10 +2850,11 @@
         qBox.className = lowDh ? 'quality-banner warn' : 'quality-banner ok';
         qBox.innerHTML = lowDh
           ? `<div style="font-size:21px;font-weight:900;line-height:1.3;">⚠️ 有效片段主手抓取率：${dhTrim}%（低於 80%）</div>
-             <div style="font-size:12px;font-weight:600;margin-top:4px;opacity:0.88;">原始整段：${dhRaw}% · 有效片段 ${trimStartSec}s–${trimEndSec}s（重播留前後 1 秒：${padStartSec}s–${padEndSec}s）· ${gateTag}｜建議重錄一次並確認雙手保持在框內（不強制，仍可勾選同意送出）</div>`
+             <div style="font-size:12px;font-weight:600;margin-top:4px;opacity:0.88;">原始整段：${dhRaw}% · AI 分析 ${effStartSec}s–${effEndSec}s（sign ${trimInfo.sign_start_ms}–${trimInfo.sign_end_ms}ms｜重播留前後 1 秒：${padStartSec}s–${padEndSec}s）· ${gateTag}｜建議重錄一次並確認雙手保持在框內（不強制，仍可勾選同意送出）</div>`
           : `<div style="font-size:21px;font-weight:900;line-height:1.3;">✅ 有效片段主手抓取率：${dhTrim}%</div>
-             <div style="font-size:12px;font-weight:600;margin-top:4px;opacity:0.88;">原始整段：${dhRaw}% · 有效片段 ${trimStartSec}s–${trimEndSec}s（重播留前後 1 秒：${padStartSec}s–${padEndSec}s）· ${gateTag}｜良好，確認重播無誤後即可送出</div>`;
+             <div style="font-size:12px;font-weight:600;margin-top:4px;opacity:0.88;">原始整段：${dhRaw}% · AI 分析 ${effStartSec}s–${effEndSec}s（sign ${trimInfo.sign_start_ms}–${trimInfo.sign_end_ms}ms｜重播留前後 1 秒：${padStartSec}s–${padEndSec}s）· ${gateTag}｜良好，確認重播無誤後即可送出</div>`;
       }
+      renderReviewTimeline(trimInfo);
       if (retakeBtn) retakeBtn.classList.toggle('btn-retake-suggest', lowDh);
 
       document.getElementById('stageDot').className = 'dot ready';
@@ -2856,11 +3089,14 @@
       row.range_hand_top_y = (typeof rtRes.handTopY === 'number' && !isNaN(rtRes.handTopY)) ? r3(rtRes.handTopY) : '';
       row.range_hand_bottom_y = (typeof rtRes.handBottomY === 'number' && !isNaN(rtRes.handBottomY)) ? r3(rtRes.handBottomY) : '';
 
-      // Part 2 §4: Attach auto-trim fields (keep raw frames & dh_detect_pct completely untouched!)
+      // Part 2 §4 + Part 4 §4: Attach auto-trim & sign start/end fields (keep raw frames & dh_detect_pct completely untouched!)
       const trimInfo = app.trimInfo || computeEffectiveTrimRange(app.frames, {
         clipDurationMs: app.clipDurationMs,
         recTickStats: app.recTickStats,
-        fpsHint: app.actualFps || TARGET_FPS
+        fpsHint: app.actualFps || TARGET_FPS,
+        readyGateDhPos: app.readyGateDhPos,
+        stopMode: app.stopMode,
+        autoStopRestStartMs: app.autoStopRestStartMs
       });
       row.trim_start_ms = trimInfo.trim_start_ms;
       row.trim_end_ms = trimInfo.trim_end_ms;
@@ -2873,6 +3109,10 @@
       row.ready_gate_wait_ms = Math.max(0, Math.round(Number(app.readyGateWaitMs) || 0));
       row.ready_gate_timeout = Boolean(app.readyGateTimeout);
       row.stop_mode = app.stopMode || 'button';
+
+      // Part 4 §4: Attach sign_start_ms & sign_end_ms
+      row.sign_start_ms = trimInfo.sign_start_ms;
+      row.sign_end_ms = trimInfo.sign_end_ms;
 
       // 4 & 3e: Raw video filename adds _raw (when recording raw video)
       const prevCnt = Number(app.submitCounts[task.sentenceId] || 0);
@@ -2904,6 +3144,10 @@
         trim_info: {
           trim_start_ms: row.trim_start_ms,
           trim_end_ms: row.trim_end_ms,
+          sign_start_ms: row.sign_start_ms,
+          sign_end_ms: row.sign_end_ms,
+          effective_start_ms: trimInfo.effective_start_ms,
+          effective_end_ms: trimInfo.effective_end_ms,
           pad_start_ms: row.pad_start_ms,
           pad_end_ms: row.pad_end_ms,
           dh_rate_raw: row.dh_rate_raw,
@@ -2912,6 +3156,7 @@
         recording_control: {
           ready_gate_wait_ms: row.ready_gate_wait_ms,
           ready_gate_timeout: row.ready_gate_timeout,
+          ready_gate_dh_pos: app.readyGateDhPos || null,
           stop_mode: row.stop_mode
         },
         fps: row.actual_fps,
