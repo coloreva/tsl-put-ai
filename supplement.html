@@ -1,0 +1,2377 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>臺灣手語空間表達補錄｜專屬補錄頁面</title>
+  <style>
+    :root {
+      --bg: #f6f3ee;
+      --surface: #ffffff;
+      --surface-alt: #f0ece4;
+      --fg: #1d2228;
+      --muted: #5d6673;
+      --border: #dfd9ce;
+      --primary: #c95238;
+      --primary-hover: #b2432b;
+      --sage: #247a68;
+      --warn: #c97a16;
+      --radius: 18px;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif;
+      background: var(--bg);
+      color: var(--fg);
+      line-height: 1.6;
+      min-height: 100vh;
+    }
+    .wrap {
+      max-width: 820px;
+      margin: 0 auto;
+      padding: 20px 16px 48px;
+    }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 22px;
+      box-shadow: 0 4px 18px rgba(25, 28, 34, 0.04);
+    }
+    .subcard {
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 14px 16px;
+    }
+    .hidden { display: none !important; }
+    .space-y > * + * { margin-top: 16px; }
+    .space-y-sm > * + * { margin-top: 10px; }
+    .row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+    .between { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
+    .grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+    @media (max-width: 640px) { .grid-2 { grid-template-columns: 1fr; } }
+
+    h1 { margin: 0; font-size: 22px; font-weight: 800; letter-spacing: -0.01em; }
+    h2 { margin: 0; font-size: 18px; font-weight: 700; }
+    .muted { color: var(--muted); font-size: 13px; }
+    .pill {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 4px 12px; border-radius: 999px; font-size: 12px; font-weight: 700;
+      background: var(--surface-alt); border: 1px solid var(--border);
+    }
+
+    input[type="text"], select, textarea {
+      width: 100%; padding: 10px 13px; border-radius: 12px;
+      border: 1px solid var(--border); background: #fff; color: var(--fg);
+      font-size: 15px; font-family: inherit;
+    }
+    label.field-label { display: block; font-size: 13px; font-weight: 700; margin-bottom: 5px; color: var(--fg); }
+
+    .btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 7px;
+      padding: 11px 20px; border-radius: 12px; border: 1px solid var(--border);
+      background: var(--surface); color: var(--fg); font-size: 15px; font-weight: 700;
+      cursor: pointer; transition: 0.15s; font-family: inherit;
+    }
+    .btn:hover:not(:disabled) { border-color: var(--primary); }
+    .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+    .btn-primary { background: var(--primary); color: #fff; border-color: var(--primary); }
+    .btn-primary:hover:not(:disabled) { background: var(--primary-hover); }
+    .btn-sage { background: var(--sage); color: #fff; border-color: var(--sage); }
+    .btn-sage:hover:not(:disabled) { opacity: 0.92; }
+    .btn-lg { padding: 13px 26px; font-size: 16px; border-radius: 14px; }
+
+    /* Supplement Welcome Hero & Error Card */
+    .supplement-hero {
+      text-align: center;
+      padding: 20px 18px;
+      border-radius: 16px;
+      background: #edf7f4;
+      border: 2px solid var(--sage);
+    }
+    .supplement-hero.is-pilot {
+      background: #fff9eb;
+      border-color: var(--warn);
+    }
+    .supplement-hero-title {
+      font-size: 26px;
+      font-weight: 900;
+      color: var(--fg);
+      line-height: 1.35;
+      margin: 0;
+    }
+    @media (max-width: 640px) { .supplement-hero-title { font-size: 21px; } }
+    .supplement-hero-sub {
+      margin-top: 6px;
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--sage);
+    }
+    .supplement-hero.is-pilot .supplement-hero-sub {
+      color: #b45309;
+    }
+    .resume-banner {
+      margin-top: 10px;
+      padding: 10px 14px;
+      border-radius: 12px;
+      background: #fff;
+      border: 1.5px solid var(--sage);
+      color: #1b6052;
+      font-size: 14px;
+      font-weight: 800;
+    }
+    .error-block-card {
+      text-align: center;
+      padding: 36px 24px;
+      border: 2.5px solid var(--primary);
+      background: #fff6f4;
+    }
+    .error-block-title {
+      font-size: 26px;
+      font-weight: 900;
+      color: var(--primary);
+      margin: 10px 0 8px;
+    }
+
+    /* Progress Bar */
+    .progress-track {
+      width: 100%; height: 10px; border-radius: 999px;
+      background: var(--surface-alt); overflow: hidden; border: 1px solid var(--border);
+    }
+    .progress-fill { height: 100%; background: var(--sage); transition: width 0.35s ease; }
+    .step-dots { display: flex; gap: 6px; flex-wrap: wrap; }
+    .step-dot {
+      padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: 700;
+      background: var(--surface-alt); color: var(--muted); border: 1px solid var(--border);
+    }
+    .step-dot.done { background: #e5f5f0; color: var(--sage); border-color: var(--sage); }
+    .step-dot.active { background: var(--primary); color: #fff; border-color: var(--primary); }
+
+    /* Task Prompt Banner */
+    .prompt-box {
+      background: #fff9f5;
+      border: 2px solid var(--primary);
+      border-radius: 16px;
+      padding: 16px 18px;
+      text-align: center;
+    }
+    .prompt-sentence {
+      font-size: 28px; font-weight: 900; color: var(--fg); margin: 4px 0 6px;
+      letter-spacing: 0.02em;
+    }
+
+    /* Camera / Replay Stage */
+    .stage {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 16 / 10;
+      background: #0f1417;
+      border-radius: 16px;
+      overflow: hidden;
+      border: 1px solid var(--border);
+    }
+    .stage canvas, .stage video { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .stage-badge {
+      position: absolute; top: 12px; left: 12px;
+      background: rgba(15, 20, 23, 0.82); color: #f8fafc;
+      border: 1px solid rgba(255,255,255,0.16);
+      padding: 5px 12px; border-radius: 999px; font-size: 12px; font-weight: 700;
+      display: inline-flex; align-items: center; gap: 7px;
+    }
+    .stage-timer {
+      position: absolute; top: 12px; right: 12px;
+      background: rgba(15, 20, 23, 0.82); color: #f8fafc;
+      border: 1px solid rgba(255,255,255,0.16);
+      padding: 5px 12px; border-radius: 999px; font-size: 12px; font-family: monospace; font-weight: 700;
+    }
+    .dot { width: 9px; height: 9px; border-radius: 999px; display: inline-block; background: #94a3b8; }
+    .dot.rec { background: #ef4444; box-shadow: 0 0 0 4px rgba(239,68,68,0.3); }
+    .dot.ready { background: #3be0c2; }
+
+    /* Visual Countdown Overlay */
+    .countdown-overlay {
+      position: absolute; inset: 0;
+      background: rgba(15, 20, 23, 0.58);
+      display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px;
+      color: #fff; z-index: 10; text-align: center; padding: 16px;
+    }
+    .countdown-prompt {
+      font-size: 32px; font-weight: 900; line-height: 1.25; letter-spacing: 0.03em;
+      text-shadow: 0 4px 18px rgba(0,0,0,0.65);
+    }
+    @media (max-width: 640px) { .countdown-prompt { font-size: 24px; } }
+    .countdown-num {
+      font-size: 96px; font-weight: 900; line-height: 1;
+      text-shadow: 0 6px 24px rgba(0,0,0,0.45);
+    }
+    .ready-gate-banner {
+      position: absolute; left: 50%; bottom: 18px; transform: translateX(-50%);
+      background: rgba(15, 20, 23, 0.88); color: #fef08a;
+      border: 2px solid #f5b841;
+      padding: 10px 20px; border-radius: 999px;
+      font-size: 18px; font-weight: 900; letter-spacing: 0.02em;
+      box-shadow: 0 6px 20px rgba(0,0,0,0.45);
+      z-index: 11; white-space: nowrap; pointer-events: none;
+    }
+
+    /* Review Timeline */
+    .review-timeline-card {
+      background: #fff; border: 1.5px solid var(--border); border-radius: 14px;
+      padding: 12px 14px;
+    }
+    .review-timeline-head {
+      display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap;
+      font-size: 13px; font-weight: 800; color: var(--fg); margin-bottom: 8px;
+    }
+    .review-timeline-track {
+      position: relative; height: 22px; border-radius: 999px;
+      background: #e5e7eb; overflow: hidden; border: 1px solid #cbd5e1;
+    }
+    .review-timeline-pad {
+      position: absolute; top: 0; bottom: 0;
+      background: rgba(59, 130, 246, 0.22);
+      border-left: 1.5px dashed rgba(37, 99, 235, 0.55);
+      border-right: 1.5px dashed rgba(37, 99, 235, 0.55);
+    }
+    .review-timeline-sign {
+      position: absolute; top: 0; bottom: 0;
+      background: linear-gradient(90deg, #10b981, #059669);
+      border-left: 2.5px solid #065f46;
+      border-right: 2.5px solid #065f46;
+      box-shadow: inset 0 0 0 1px rgba(255,255,255,0.25);
+    }
+    .review-timeline-playhead {
+      position: absolute; top: -2px; bottom: -2px; width: 3px;
+      background: #111827; border-radius: 2px;
+      box-shadow: 0 0 4px rgba(255,255,255,0.9);
+      pointer-events: none; z-index: 3; left: 0%;
+    }
+    .review-timeline-ticks {
+      display: flex; justify-content: space-between; align-items: center;
+      font-size: 11px; font-weight: 700; color: var(--muted); margin-top: 5px;
+    }
+    .review-timeline-legend {
+      display: flex; flex-wrap: wrap; gap: 10px; align-items: center;
+      font-size: 12px; font-weight: 700; color: #374151; margin-top: 6px;
+    }
+    .rt-swatch {
+      display: inline-block; width: 12px; height: 12px; border-radius: 3px;
+      vertical-align: -2px; margin-right: 4px;
+    }
+
+    /* Consent Check Box */
+    .consent-box {
+      display: flex; align-items: flex-start; gap: 10px;
+      padding: 14px 16px; border-radius: 14px;
+      background: #edf7f4; border: 1.5px solid var(--sage);
+      cursor: pointer; font-size: 14px; font-weight: 600;
+    }
+    .consent-box input { width: 20px; height: 20px; margin-top: 2px; accent-color: var(--sage); flex-shrink: 0; }
+
+    .stage.edge-alert {
+      border: 5px solid #ef4444;
+      box-shadow: 0 0 0 4px rgba(239, 68, 68, 0.35);
+    }
+    .hand-out-alert {
+      position: absolute; left: 50%; bottom: 16px; transform: translateX(-50%);
+      background: rgba(220, 38, 38, 0.94); color: #fff;
+      border: 1.5px solid rgba(255,255,255,0.4);
+      padding: 8px 18px; border-radius: 999px;
+      font-size: 16px; font-weight: 800; letter-spacing: 0.02em;
+      box-shadow: 0 6px 20px rgba(0,0,0,0.4);
+      z-index: 12; white-space: nowrap; pointer-events: none;
+    }
+    .stage-guide-tip {
+      position: absolute; left: 12px; bottom: 12px;
+      background: rgba(15, 20, 23, 0.78); color: #e2e8f0;
+      border: 1px solid rgba(255,255,255,0.18);
+      padding: 4px 11px; border-radius: 999px;
+      font-size: 12px; font-weight: 700; pointer-events: none; z-index: 6;
+    }
+    .framing-examples-grid {
+      display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 8px;
+    }
+    @media (max-width: 680px) { .framing-examples-grid { grid-template-columns: 1fr; } }
+    .framing-ex-card {
+      border: 1.5px solid var(--border); border-radius: 12px; padding: 8px;
+      background: var(--surface); text-align: center; font-size: 12px; font-weight: 700;
+    }
+    .framing-ex-card.ok { border-color: var(--sage); background: #f2faf7; color: #1c6354; }
+    .framing-ex-card.bad { border-color: #e07a68; background: #fff6f4; color: #a93b27; }
+    .framing-ex-card svg { width: 100%; max-width: 150px; height: auto; display: block; margin: 0 auto 6px; border-radius: 8px; }
+
+    .range-test-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+    @media (max-width: 640px) { .range-test-grid { grid-template-columns: 1fr; } }
+    .rt-card {
+      border: 2px solid var(--border); border-radius: 14px; padding: 12px;
+      background: var(--surface-alt); text-align: center; transition: 0.2s;
+    }
+    .rt-card.holding { border-color: var(--warn); background: #fffbeb; }
+    .rt-card.passed { border-color: var(--sage); background: #e5f5f0; }
+    .rt-card-title { font-size: 15px; font-weight: 800; color: var(--fg); }
+    .rt-card-status { font-size: 13px; font-weight: 700; margin-top: 4px; color: var(--muted); }
+    .rt-card.holding .rt-card-status { color: var(--warn); }
+    .rt-card.passed .rt-card-status { color: var(--sage); }
+
+    .posture-banner {
+      border-radius: 12px; padding: 10px 14px; font-size: 14px; font-weight: 800;
+      text-align: center; border: 1.5px solid var(--border); background: var(--surface-alt); color: var(--fg);
+    }
+    .posture-banner.ok { border-color: var(--sage); background: #e5f5f0; color: #1a5c4e; }
+    .posture-banner.warn { border-color: #ef4444; background: #fff2f0; color: #b91c1c; }
+
+    .quality-banner {
+      border-radius: 12px; padding: 11px 14px; font-size: 14px; font-weight: 700;
+      text-align: center; border: 1.5px solid var(--border);
+    }
+    .quality-banner.ok { border-color: var(--sage); background: #edf7f4; color: #1b6052; }
+    .quality-banner.warn { border-color: var(--warn); background: #fff8eb; color: #9a5b08; }
+    .btn-retake-suggest { border-color: var(--warn); color: #9a5b08; background: #fff8eb; }
+
+    .notice-list { margin: 8px 0 0; padding-left: 20px; font-size: 14px; color: var(--fg); }
+    .notice-list li { margin-bottom: 6px; }
+    .status-msg { font-size: 13px; font-weight: 600; color: var(--sage); text-align: center; min-height: 20px; }
+    .status-msg.err { color: var(--primary); }
+
+    /* Signer ID banner */
+    .signer-big-banner {
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px;
+      padding: 12px 16px; border-radius: 16px;
+      border: 2px solid var(--sage); background: #edf7f4;
+    }
+    .signer-big-banner.is-pilot { border-color: var(--warn); background: #fff9eb; }
+    .signer-big-main { display: flex; flex-wrap: wrap; align-items: baseline; gap: 10px; }
+    .signer-big-label { font-size: 14px; font-weight: 800; color: var(--muted); }
+    .signer-big-code { font-size: 28px; font-weight: 900; line-height: 1.1; letter-spacing: 0.05em; color: var(--sage); }
+    .signer-big-banner.is-pilot .signer-big-code { color: #b45309; }
+    .signer-big-note { font-size: 13px; font-weight: 700; color: var(--fg); }
+  </style>
+</head>
+<body>
+  <div class="wrap space-y">
+    <!-- Clean Header -->
+    <div class="between">
+      <div>
+        <h1>🤟 臺灣手語空間表達補錄</h1>
+        <div class="muted">《臺灣手語放置事件的空間表達》專屬補錄頁（西瓜、鳳梨、筆、雨傘）</div>
+      </div>
+      <div class="row" style="gap:6px;">
+        <span id="bgUploadBadge" class="pill hidden" style="color:var(--sage);border-color:var(--sage);">☁️ 已上傳 0/0</span>
+        <span id="connStatusBadge" class="pill">⏳ 驗證連結中...</span>
+        <span id="mpReadyBadge" class="pill">⏳ 載入手部追蹤模型中...</span>
+      </div>
+    </div>
+
+    <!-- ===================================================== -->
+    <!-- VERIFYING / INVALID LINK GATE                         -->
+    <!-- ===================================================== -->
+    <section id="view-verifying" class="card space-y" style="text-align:center;padding:34px 20px;">
+      <div style="font-size:38px;">⏳</div>
+      <h2 id="verifyingTitle">正在確認您的補錄連結與進度...</h2>
+      <div id="verifyingSub" class="muted">請稍候 1–2 秒，系統正在核對受試者編號與已完成的補錄題目。</div>
+    </section>
+
+    <section id="view-error" class="card error-block-card space-y hidden" role="alert">
+      <div style="font-size:46px;">🚫</div>
+      <div id="errorBlockTitle" class="error-block-title">這個連結有問題，請聯絡研究者</div>
+      <div id="errorBlockDetail" class="muted" style="font-size:15px;color:#7f1d1d;">
+        請確認您使用的是研究者提供給您的專屬補錄連結（例如 <code>supplement.html?signer=P05</code>）。
+      </div>
+    </section>
+
+    <!-- ===================================================== -->
+    <!-- STEP 0: SUPPLEMENT WELCOME (NO SURVEY, NO NEW ID)     -->
+    <!-- ===================================================== -->
+    <section id="view-welcome" class="card space-y hidden">
+      <div id="supplementHeroBox" class="supplement-hero">
+        <h2 id="supplementHeroTitle" class="supplement-hero-title">您好 —，這次只要補錄 16 題（約 5 分鐘）</h2>
+        <div id="supplementHeroSub" class="supplement-hero-sub">本次只補錄 4 個物品（西瓜、鳳梨、筆、雨傘）× 4 個空間位置，不需要重填背景問卷！</div>
+        <div id="supplementResumeBanner" class="resume-banner hidden"></div>
+      </div>
+
+      <div class="subcard">
+        <div style="font-weight:700;font-size:14px;">📌 補錄小提醒</div>
+        <ul class="notice-list">
+          <li><b>坐遠一點、頭到腰都在框內</b>：開啟鏡頭後會先做 3 個簡單範圍測試動作，通過後就開始錄製。</li>
+          <li><b>免按鍵自動開始與停止</b>：每題倒數 5 秒後，<b>只要抬起任一隻手開始比就會自動開錄</b>；比完<b>雙手放下約 1.2 秒自動停止</b>。</li>
+          <li><b>中途關掉可續錄</b>：若臨時中斷，之後點同一個連結進來，系統會自動從還沒錄的題目繼續。</li>
+        </ul>
+      </div>
+
+      <div class="grid-2">
+        <div>
+          <label class="field-label">您的受試者編號（由專屬連結鎖定）</label>
+          <input id="welcomeSignerId" type="text" value="" readonly style="background:var(--surface-alt);color:var(--sage);font-size:18px;font-weight:900;cursor:default;" />
+          <div id="welcomeSignerDisplay" class="muted" style="margin-top:4px;font-weight:700;">已驗證原有編號</div>
+        </div>
+        <div>
+          <label class="field-label">您的慣用手（主手）</label>
+          <select id="welcomeHandedness">
+            <option value="right">右撇子（右手為主手，左手為非主手）</option>
+            <option value="left">左撇子（左手為主手，右手為非主手）</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- Privacy & Skeleton-Only Default -->
+      <div class="subcard space-y-sm" style="border-color:var(--sage);background:#edf7f4;">
+        <div style="font-weight:800;font-size:14px;color:var(--sage);">🔒 隱私保護模式（預設只錄骨架，不存人臉影片）</div>
+        <label class="row" style="cursor:pointer;align-items:flex-start;font-size:14px;font-weight:700;">
+          <input id="chkSkeletonOnly" type="checkbox" checked onchange="syncPrivacyModeUI()" style="width:20px;height:20px;margin-top:2px;accent-color:var(--sage);" />
+          <span><b>只錄骨架，不存真人影片</b>（預設勾選；畫面以黑底骨架呈現，只上傳骨架座標資料）</span>
+        </label>
+        <div id="privacyModeNote" class="muted" style="font-size:12px;">
+          目前模式：✅ <b>只錄骨架（最保護隱私）</b>，上傳極快，不保留人臉影像。
+        </div>
+      </div>
+
+      <!-- Short Consent Re-confirmation (same consent_scope fields as record.html) -->
+      <div class="subcard space-y-sm">
+        <div style="font-weight:700;font-size:14px;">📝 補錄資料使用同意確認（至少須勾選第一項）</div>
+        <div class="space-y-sm" style="font-size:14px;">
+          <label class="row" style="cursor:pointer;">
+            <input id="consentScopeResearch" class="consent-scope-chk" type="checkbox" value="research" style="width:18px;height:18px;accent-color:var(--sage);" />
+            <span><b>本研究（期末報告與後續博士研究）使用</b>（必填）</span>
+          </label>
+          <label class="row" style="cursor:pointer;">
+            <input id="consentScopeAcademic" class="consent-scope-chk" type="checkbox" value="other_academic" style="width:18px;height:18px;accent-color:var(--sage);" />
+            <span>其他手語學術研究使用</span>
+          </label>
+          <label class="row" style="cursor:pointer;">
+            <input id="consentScopeTeaching" class="consent-scope-chk" type="checkbox" value="teaching" style="width:18px;height:18px;accent-color:var(--sage);" />
+            <span>教學使用（課堂展示）</span>
+          </label>
+          <label class="row" style="cursor:pointer;">
+            <input id="consentScopePublic" class="consent-scope-chk" type="checkbox" value="public_masked" style="width:18px;height:18px;accent-color:var(--sage);" />
+            <span>公開資料集（<b>臉部會遮蔽</b>）</span>
+          </label>
+        </div>
+      </div>
+
+      <div id="welcomeWarning" class="subcard hidden" style="border-color:var(--warn);font-size:13px;color:var(--warn);">
+        ⚠️ 目前網址未帶入研究者的回傳連結（僅作本機練習預覽）。正式補錄請使用研究者提供的完整連結。
+      </div>
+
+      <div style="text-align:center;padding-top:4px;">
+        <button id="btnBeginSession" class="btn btn-primary btn-lg" onclick="beginRecordingSession()">
+          🎥 我同意並開啟鏡頭，開始補錄
+        </button>
+      </div>
+    </section>
+
+    <!-- ===================================================== -->
+    <!-- STEP 1: GUIDED SUPPLEMENT RECORDER                    -->
+    <!-- ===================================================== -->
+    <section id="view-record" class="card space-y hidden">
+      <div id="currentSignerBanner" class="signer-big-banner" role="status" aria-live="polite">
+        <div class="signer-big-main">
+          <span class="signer-big-label">補錄編號：</span>
+          <span id="currentSignerBigCode" class="signer-big-code">—</span>
+          <span id="currentSignerBigNote" class="signer-big-note">批次：補錄_4物品_1220</span>
+        </div>
+      </div>
+
+      <!-- Progress Header -->
+      <div class="space-y-sm">
+        <div class="between">
+          <div class="row" style="gap:8px;">
+            <span id="taskCounterPill" class="pill" style="color:var(--primary);border-color:var(--primary);">錄製前範圍測試</span>
+            <button id="btnRedoRangeTest" type="button" class="btn hidden" style="padding:4px 10px;font-size:12px;" onclick="enterRangeTest(true)">🎯 重測範圍</button>
+          </div>
+          <span id="signerInfoBadge" class="muted">受試者：— · 右撇子</span>
+        </div>
+        <div class="progress-track"><div id="progressFill" class="progress-fill" style="width:0%;"></div></div>
+        <div id="stepDots" class="step-dots"></div>
+      </div>
+
+      <!-- Range Test Header -->
+      <div id="rangeTestHeaderBox" class="subcard space-y-sm" style="border-color:var(--sage);background:#f7fbf9;">
+        <div style="text-align:center;">
+          <div style="font-size:18px;font-weight:900;color:var(--fg);">🎯 錄製前範圍測試：請坐遠一點，頭到腰都在框內</div>
+          <div class="muted" style="font-size:13px;margin-top:2px;">對齊畫面人形框（頭在上 15%、肩膀約 35–45%、腰在底部），再做下方 3 個動作即可開始補錄。</div>
+        </div>
+
+        <div class="framing-examples-grid" aria-label="入鏡距離正確與錯誤示範圖">
+          <div class="framing-ex-card ok">
+            <svg viewBox="0 0 160 100" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="正確示範：頭到腰都在框內">
+              <rect x="1" y="1" width="158" height="98" rx="6" fill="#0f1417" stroke="#2a8572" stroke-width="2"/>
+              <rect x="8" y="6" width="144" height="88" rx="3" fill="none" stroke="#3be0c2" stroke-width="1" stroke-dasharray="3 3" opacity="0.55"/>
+              <line x1="10" y1="15" x2="150" y2="15" stroke="#3be0c2" stroke-width="0.8" stroke-dasharray="2 2" opacity="0.6"/>
+              <line x1="10" y1="40" x2="150" y2="40" stroke="#3be0c2" stroke-width="0.8" stroke-dasharray="2 2" opacity="0.6"/>
+              <circle cx="80" cy="24" r="9" fill="#3be0c2"/>
+              <path d="M56 42 Q80 35 104 42 L98 92 L62 92 Z" fill="#2a8572"/>
+              <path d="M56 44 L36 30 M104 44 L124 30" stroke="#f5b841" stroke-width="4" stroke-linecap="round"/>
+              <circle cx="34" cy="28" r="4" fill="#f5b841"/><circle cx="126" cy="28" r="4" fill="#f5b841"/>
+            </svg>
+            ✅ 正確：頭到腰在框內<br/><span style="font-weight:500;">頭上留白 15%，舉手不切邊</span>
+          </div>
+          <div class="framing-ex-card bad">
+            <svg viewBox="0 0 160 100" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="錯誤示範：坐太近手超出鏡頭">
+              <rect x="1" y="1" width="158" height="98" rx="6" fill="#0f1417" stroke="#ef4444" stroke-width="2"/>
+              <circle cx="80" cy="36" r="18" fill="#94a3b8"/>
+              <path d="M30 72 Q80 56 130 72 L134 100 L26 100 Z" fill="#64748b"/>
+              <path d="M32 76 L2 52 M128 76 L158 52" stroke="#ef4444" stroke-width="5" stroke-linecap="round"/>
+              <line x1="12" y1="12" x2="148" y2="88" stroke="#ef4444" stroke-width="2" opacity="0.65"/>
+            </svg>
+            ❌ 錯誤：坐太近<br/><span style="font-weight:500;">看不到腰、舉手容易切邊</span>
+          </div>
+          <div class="framing-ex-card bad">
+            <svg viewBox="0 0 160 100" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="錯誤示範：鏡頭偏低頭頂切邊">
+              <rect x="1" y="1" width="158" height="98" rx="6" fill="#0f1417" stroke="#ef4444" stroke-width="2"/>
+              <circle cx="80" cy="4" r="11" fill="#94a3b8"/>
+              <path d="M52 24 Q80 18 108 24 L102 74 L58 74 Z" fill="#64748b"/>
+              <path d="M54 26 L36 4 M106 26 L124 4" stroke="#ef4444" stroke-width="4" stroke-linecap="round"/>
+              <line x1="12" y1="8" x2="148" y2="8" stroke="#ef4444" stroke-width="1.5" stroke-dasharray="3 2"/>
+            </svg>
+            ❌ 錯誤：頭頂貼邊／切頭<br/><span style="font-weight:500;">請往後坐或把鏡頭往上調</span>
+          </div>
+        </div>
+
+        <div id="rangePostureHint" class="posture-banner">⏳ 正在偵測您的坐姿與位置，請坐遠一點讓頭到腰都在框內...</div>
+      </div>
+
+      <!-- Prompt Box -->
+      <div id="taskPromptBox" class="prompt-box hidden">
+        <div id="taskCategoryTag" class="muted" style="font-weight:700;">請用您平常最自然的台灣手語表達以下句意（不限語序或比法）</div>
+        <div id="taskSentenceText" class="prompt-sentence">西瓜放在桌子上</div>
+      </div>
+
+      <!-- Camera / Replay Stage -->
+      <div id="stageBox" class="stage">
+        <video id="liveCamVideo" class="hidden" playsinline muted></video>
+        <canvas id="liveCanvas" width="760" height="475"></canvas>
+        <video id="replayVideo" class="hidden" controls playsinline loop></video>
+
+        <div id="stageBadge" class="stage-badge"><span id="stageDot" class="dot ready"></span><span id="stageBadgeText">鏡頭準備就緒</span></div>
+        <div id="stageTimer" class="stage-timer">00:00 · 0f</div>
+        <div id="stageGuideTip" class="stage-guide-tip">請坐遠一點，頭到腰都在框內</div>
+        <div id="handOutAlert" class="hand-out-alert hidden" role="alert">⚠️ 手超出鏡頭</div>
+        <div id="readyGateBanner" class="ready-gate-banner hidden" role="status" aria-live="polite">✋ 開始比手語，就會自動錄影</div>
+
+        <div id="countdownOverlay" class="countdown-overlay hidden">
+          <div id="countdownNum" class="countdown-num">5</div>
+          <div id="countdownPromptText" class="countdown-prompt">倒數結束後，開始比就會自動錄影</div>
+        </div>
+      </div>
+
+      <!-- Controls 0: Range Test -->
+      <div id="controlsRangeTest" class="space-y-sm">
+        <div class="range-test-grid">
+          <div id="rtCardUp" class="rt-card">
+            <div class="rt-card-title">1. 🙌 雙手舉到頭上</div>
+            <div id="rtStatusUp" class="rt-card-status">⏳ 待測試（雙手勿碰邊緣）</div>
+          </div>
+          <div id="rtCardDown" class="rt-card">
+            <div class="rt-card-title">2. 👇 雙手放到腰部</div>
+            <div id="rtStatusDown" class="rt-card-status">⏳ 待測試（雙手勿碰邊緣）</div>
+          </div>
+          <div id="rtCardWide" class="rt-card">
+            <div class="rt-card-title">3. 👐 雙手左右張開</div>
+            <div id="rtStatusWide" class="rt-card-status">⏳ 待測試（雙手勿碰邊緣）</div>
+          </div>
+        </div>
+        <div id="rangeMetricsReadout" class="muted" style="text-align:center;font-size:12px;">
+          肩膀位置：偵測中 · 手最高／最低點：待測試
+        </div>
+        <div class="row" style="justify-content:center;">
+          <button id="btnResetRangeTest" type="button" class="btn" onclick="resetRangeTest()">🔄 重新測試</button>
+          <button id="btnStartAfterRange" type="button" class="btn btn-primary btn-lg" onclick="finishRangeTestAndStart()" disabled>
+            🎬 開始錄製（請先完成以上 3 個動作）
+          </button>
+        </div>
+      </div>
+
+      <!-- Controls A: Ready / Recording -->
+      <div id="controlsRecord" class="space-y-sm hidden" style="text-align:center;">
+        <div class="row" style="justify-content:center;">
+          <button id="btnRecAction" class="btn btn-primary btn-lg" onclick="handleRecButtonClick()">
+            ● 開始錄影（5 秒倒數）
+          </button>
+        </div>
+        <div id="assistHotkeyHint" class="hidden">
+          <span class="pill" style="color:var(--sage);border-color:var(--sage);background:#edf7f4;">⌨️ 協助者快捷鍵已啟用：按「空白鍵」可開始／停止錄影</span>
+        </div>
+      </div>
+
+      <!-- Controls B: Replay Review & Submit -->
+      <div id="controlsReview" class="space-y-sm hidden">
+        <div id="reviewNoticeText" class="subcard" style="text-align:center;font-size:14px;font-weight:700;">
+          👀 上方正在重播您剛剛錄製的內容，請確認畫面與手語內容是否滿意：
+        </div>
+        <div id="reviewQualityBox" class="quality-banner ok hidden"></div>
+        <div id="reviewTimelineWrap" class="review-timeline-card hidden">
+          <div class="review-timeline-head">
+            <span>⏱️ 時間軸：開始比 → 比完（綠色為 AI 分析範圍）</span>
+            <span id="reviewTimelineRangeText" style="color:var(--sage);">—</span>
+          </div>
+          <div class="review-timeline-track">
+            <div id="reviewTimelinePad" class="review-timeline-pad" style="left:0%;width:100%;"></div>
+            <div id="reviewTimelineSign" class="review-timeline-sign" style="left:0%;width:100%;"></div>
+            <div id="reviewTimelinePlayhead" class="review-timeline-playhead" style="left:0%;"></div>
+          </div>
+          <div class="review-timeline-ticks">
+            <span>0.00s</span>
+            <span id="reviewTimelineMidText">—</span>
+            <span id="reviewTimelineEndText">0.00s</span>
+          </div>
+          <div id="reviewTimelineLegend" class="review-timeline-legend">
+            <span><i class="rt-swatch" style="background:#10b981;border:1px solid #065f46;"></i>開始比 → 比完（AI 分析）</span>
+            <span><i class="rt-swatch" style="background:rgba(59,130,246,0.28);border:1px dashed #2563eb;"></i>重播範圍（前後留 1 秒）</span>
+            <span><i class="rt-swatch" style="background:#e5e7eb;border:1px solid #cbd5e1;"></i>靜止／收手（不進 AI）</span>
+          </div>
+        </div>
+
+        <label class="consent-box">
+          <input id="chkClipConsent" type="checkbox" onchange="updateSubmitBtnState()" />
+          <span>我已觀看重播並確認本段手語內容正確，<b>同意送出本段補錄資料</b>供本學術研究使用。</span>
+        </label>
+
+        <div class="row" style="justify-content:center;">
+          <button id="btnRetake" class="btn btn-lg" onclick="retakeCurrentTask()">
+            🔄 不滿意，重錄這一題
+          </button>
+          <button id="btnSubmitClip" class="btn btn-sage btn-lg" onclick="submitCurrentTask()" disabled>
+            ✅ 確認送出，進入下一題
+          </button>
+        </div>
+      </div>
+
+      <div id="taskStatusMsg" class="status-msg"></div>
+    </section>
+
+    <!-- ===================================================== -->
+    <!-- STEP 2: THANK YOU & COMPLETION                        -->
+    <!-- ===================================================== -->
+    <section id="view-done" class="card space-y hidden">
+      <div style="text-align:center;padding:8px 0;">
+        <div id="doneEmoji" style="font-size:52px;line-height:1.1;">🎉</div>
+        <h1 id="doneTitleHeading" style="margin-top:8px;">全部補錄完成！非常感謝您的幫忙！</h1>
+        <div class="pill" style="margin-top:10px;font-size:14px;color:var(--sage);border-color:var(--sage);">
+          您的編號：<b id="doneSignerCodeBanner">—</b> · 補錄批次：補錄_4物品_1220
+        </div>
+        <div id="doneUploadPendingBanner" class="subcard hidden" style="margin-top:12px;border-color:var(--primary);background:#fff5f2;color:var(--primary);font-weight:700;font-size:14px;">
+          ⏳ 資料上傳中，請不要關閉視窗（剩 <span id="donePendingCount">0</span> 筆）
+        </div>
+        <p id="doneSummaryText" class="muted" style="font-size:15px;margin-top:8px;">
+          您已順利完成全部 <b id="doneTotalCount">16</b> 題補錄（西瓜、鳳梨、筆、雨傘）並安全回傳給研究者。
+        </p>
+        <div id="offlineBackupBox" class="subcard hidden" style="margin-top:12px;border-color:var(--warn);text-align:center;">
+          <div id="offlineBackupTitle" style="color:var(--warn);font-weight:700;font-size:14px;">💾 您也可下載一份本機骨架備份檔留存：</div>
+          <div style="margin-top:8px;">
+            <button class="btn btn-primary" onclick="downloadOfflineBackupJson()">⬇️ 下載本次補錄骨架備份檔 (.json)</button>
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <!-- MediaPipe Holistic 553-point Loader -->
+  <script type="module">
+    const badge = document.getElementById('mpReadyBadge');
+    try {
+      const vision = await import('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/vision_bundle.mjs');
+      const { FilesetResolver, HandLandmarker, FaceLandmarker, PoseLandmarker } = vision;
+      const fileset = await FilesetResolver.forVisionTasks('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm');
+      const [handLandmarker, faceLandmarker, poseLandmarker] = await Promise.all([
+        HandLandmarker.createFromOptions(fileset, {
+          baseOptions: { modelAssetPath: 'https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task', delegate: 'GPU' },
+          runningMode: 'VIDEO', numHands: 2
+        }),
+        FaceLandmarker.createFromOptions(fileset, {
+          baseOptions: { modelAssetPath: 'https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task', delegate: 'GPU' },
+          runningMode: 'VIDEO', numFaces: 1, outputFaceBlendshapes: true, outputFacialTransformationMatrixes: true
+        }),
+        PoseLandmarker.createFromOptions(fileset, {
+          baseOptions: { modelAssetPath: 'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task', delegate: 'GPU' },
+          runningMode: 'VIDEO', numPoses: 1
+        })
+      ]);
+      window.realMediaPipe = { ready: true, detector: handLandmarker, faceDetector: faceLandmarker, poseDetector: poseLandmarker, FaceLandmarker };
+      badge.textContent = '✅ 追蹤模型已就緒';
+      badge.style.color = '#247a68';
+      badge.style.borderColor = '#247a68';
+    } catch (err) {
+      badge.textContent = '⚠️ 純錄影模式就緒';
+    }
+  </script>
+
+  <script src="shared_frame.js"></script>
+  <script src="record_core.js"></script>
+  <script>
+    // 共用模組：shared_frame.js（影格/指標/試算表列）+ record_core.js（第 2–6 部分觸發/停止/裁切/姿勢 + 第 7 部分 SUPPLEMENT_TASKS）
+    const QUEUE_DB_NAME = 'TSL_SUPPLEMENT_QUEUE_DB_V1';
+
+    const app = {
+      endpoint: '',
+      signerId: '',
+      signerVerified: false,
+      handedness: 'right',
+      skeletonOnly: true,
+      privacyBlackBg: true,
+      consentScope: '',
+      signerBg: {},
+      captureMode: 'web_live',
+      mirrored: '否',
+      uploadedBy: '',
+      assistedBy: '',
+      assistMode: '',
+      assistLockedFromUrl: false,
+      batch: SUPPLEMENT_BATCH_NAME,
+      take: 'T1',
+      sourceFile: 'supplement.html',
+      sourceNote: '補錄頁(supplement.html)',
+      tasks: [],
+      completedSentenceIds: new Set(),
+      submitCounts: {},
+      taskIdx: 0,
+      completed: new Set(),
+      stream: null,
+      loopId: null,
+      tick: 0,
+      phase: 'calibrate', // calibrate | idle | countdown | ready_gate | recording | review
+      lastLiveFrame: null,
+      frames: [],
+      countdownTimer: null,
+      readyGateTimer: null,
+      readyGateStartedAt: 0,
+      readyGateWaitMs: 0,
+      readyGateTimeout: false,
+      triggerMode: '',
+      triggerHand: '',
+      triggerMs: null,
+      triggerLineY: TRIGGER_LINE_Y,
+      triggerState: createInitialTriggerState(),
+      preRollFrames: [],
+      lastPreRollPushAt: 0,
+      preRollMediaRecorderActive: false,
+      mediaRecStartTime: 0,
+      recordingActiveStartTime: 0,
+      stopMode: 'button',
+      autoStopRestStartMs: null,
+      autoStop: createInitialAutoStopState(),
+      recTimer: null,
+      recStartTime: 0,
+      recLastDhSeenAt: 0,
+      edgeAlertActive: false,
+      edgeAlertReason: '',
+      rangeTest: {
+        up: false, down: false, wide: false,
+        holdCounts: { up: 0, down: 0, wide: 0 },
+        shoulderYSamples: [], shoulderWSamples: [], headTopYSamples: [],
+        handTopY: null, handBottomY: null,
+        postureOk: false, returnTaskIdx: 0
+      },
+      rangeTestResult: { passed: false, shoulderY: '', handTopY: '', handBottomY: '' },
+      taskShownAt: 0,
+      promptToRecMs: 0,
+      clipDurationMs: 0,
+      retakeCount: 0,
+      videoWidth: 0,
+      videoHeight: 0,
+      actualFps: TARGET_FPS,
+      recTickStats: { total: 0, dh: 0, ndh: 0, face: 0, pose: 0, shWidths: [], lumaSamples: [] },
+      mediaRecorder: null,
+      videoChunks: [],
+      videoBlob: null,
+      videoMime: 'video/webm',
+      replayUrl: null,
+      replayFrameIdx: 0,
+      replayLastTick: 0,
+      trimInfo: null,
+      replayPadFrames: [],
+      uploadedRows: 0,
+      uploadedVideos: 0,
+      localBackup: [],
+      queueDb: null,
+      queueRunning: false
+    };
+
+    function isAssistSpaceHotkeyEnabled() {
+      return app.assistLockedFromUrl && Boolean(app.assistedBy);
+    }
+
+    function decodeEndpoint(encoded) {
+      try {
+        const norm = encoded.replace(/-/g, '+').replace(/_/g, '/');
+        const pad = norm + '='.repeat((4 - (norm.length % 4)) % 4);
+        const url = atob(pad);
+        return /^https:\/\/script\.google\.com\/macros\/s\//.test(url) ? url : '';
+      } catch (e) {
+        return '';
+      }
+    }
+
+    function readConsentScopeFromUI() {
+      const checked = Array.from(document.querySelectorAll('.consent-scope-chk:checked')).map(el => el.value);
+      return checked.join(',');
+    }
+
+    function syncPrivacyModeUI() {
+      const chk = document.getElementById('chkSkeletonOnly');
+      const note = document.getElementById('privacyModeNote');
+      const skelOnly = chk ? chk.checked : true;
+      app.skeletonOnly = skelOnly;
+      app.privacyBlackBg = skelOnly;
+      if (note) {
+        note.innerHTML = skelOnly
+          ? '目前模式：✅ <b>只錄骨架（最保護隱私）</b>，上傳極快，不保留人臉影像。'
+          : '目前模式：🎬 <b>同時錄真人影片＋骨架</b>（影片會直接回傳至研究者的 Google Drive）。';
+      }
+    }
+
+    function showInvalidLinkScreen(detailMsg) {
+      app.signerVerified = false;
+      document.getElementById('view-verifying')?.classList.add('hidden');
+      document.getElementById('view-welcome')?.classList.add('hidden');
+      document.getElementById('view-record')?.classList.add('hidden');
+      document.getElementById('view-done')?.classList.add('hidden');
+      const errView = document.getElementById('view-error');
+      const detailEl = document.getElementById('errorBlockDetail');
+      if (errView) errView.classList.remove('hidden');
+      if (detailEl && detailMsg) detailEl.textContent = detailMsg;
+      const badge = document.getElementById('connStatusBadge');
+      if (badge) {
+        badge.textContent = '❌ 連結無效';
+        badge.style.color = '#b91c1c';
+        badge.style.borderColor = '#ef4444';
+      }
+    }
+
+    // Query Apps Script check_signer (fallback to pull if Apps Script < v2.15)
+    async function verifySignerWithSheet(endpoint, signerId) {
+      const targetUpper = String(signerId || '').trim().toUpperCase();
+      if (!endpoint) {
+        return { verified: false, exists: false, handedness: '', completedSentenceIds: [], offline: true };
+      }
+      try {
+        const sep = endpoint.includes('?') ? '&' : '?';
+        const res = await fetch(`${endpoint}${sep}action=check_signer&signer_id=${encodeURIComponent(signerId)}`);
+        const d = await res.json();
+        if (d && d.ok) {
+          return {
+            verified: true,
+            exists: Boolean(d.exists),
+            handedness: String(d.handedness || '').trim().toLowerCase(),
+            completedSentenceIds: Array.isArray(d.completed_sentence_ids) ? d.completed_sentence_ids : []
+          };
+        }
+        // Fallback when Apps Script hasn't been upgraded to v2.15 yet
+        if (d && /unknown action/i.test(String(d.error || ''))) {
+          const pullRes = await fetch(`${endpoint}${sep}action=pull`);
+          const pullData = await pullRes.json();
+          if (pullData && pullData.ok && Array.isArray(pullData.samples)) {
+            const matched = pullData.samples.filter(s => String(s.signer_id || '').trim().toUpperCase() === targetUpper);
+            const completedIds = Array.from(new Set(matched.map(s => String(s.sentence_id || '').trim()).filter(Boolean)));
+            const hand = matched.map(s => String(s.handedness || '').trim().toLowerCase()).find(h => h === 'left' || h === 'right') || '';
+            return {
+              verified: true,
+              exists: matched.length > 0,
+              handedness: hand,
+              completedSentenceIds: completedIds
+            };
+          }
+        }
+        return { verified: false, exists: false, handedness: '', completedSentenceIds: [], error: d?.error || '伺服器驗證失敗' };
+      } catch (err) {
+        return { verified: false, exists: false, handedness: '', completedSentenceIds: [], error: err.message || '連線失敗' };
+      }
+    }
+
+    function findFirstIncompleteTaskIndex() {
+      for (let i = 0; i < app.tasks.length; i++) {
+        if (!app.completed.has(i)) return i;
+      }
+      return -1;
+    }
+
+    // IndexedDB Upload Queue (dedicated DB so it never collides with record.html)
+    function openQueueDb() {
+      return new Promise((resolve) => {
+        if (!window.indexedDB) { resolve(null); return; }
+        const req = indexedDB.open(QUEUE_DB_NAME, 1);
+        req.onupgradeneeded = () => {
+          const db = req.result;
+          if (!db.objectStoreNames.contains('queue')) db.createObjectStore('queue', { keyPath: 'sample_id' });
+          if (!db.objectStoreNames.contains('backups')) db.createObjectStore('backups', { keyPath: 'sample_id' });
+        };
+        req.onsuccess = () => { app.queueDb = req.result; resolve(app.queueDb); };
+        req.onerror = () => resolve(null);
+      });
+    }
+
+    function qPut(storeName, value) {
+      return new Promise((resolve) => {
+        if (!app.queueDb) { resolve(false); return; }
+        const tx = app.queueDb.transaction(storeName, 'readwrite');
+        tx.objectStore(storeName).put(value);
+        tx.oncomplete = () => resolve(true);
+        tx.onerror = () => resolve(false);
+      });
+    }
+
+    function qGetAll(storeName) {
+      return new Promise((resolve) => {
+        if (!app.queueDb) { resolve([]); return; }
+        const tx = app.queueDb.transaction(storeName, 'readonly');
+        const req = tx.objectStore(storeName).getAll();
+        req.onsuccess = () => resolve(req.result || []);
+        req.onerror = () => resolve([]);
+      });
+    }
+
+    async function refreshUploadStatusUI() {
+      const all = await qGetAll('queue');
+      const total = all.length;
+      const done = all.filter(x => x.status === 'done').length;
+      const pending = all.filter(x => x.status === 'pending' || x.status === 'uploading').length;
+      const failed = all.filter(x => x.status === 'failed').length;
+
+      const badge = document.getElementById('bgUploadBadge');
+      if (badge) {
+        if (total > 0) {
+          badge.classList.remove('hidden');
+          if (!navigator.onLine && pending > 0) {
+            badge.textContent = `📴 離線暫存中（已傳 ${done}/${total}，待傳 ${pending}）`;
+            badge.style.color = '#c97a16'; badge.style.borderColor = '#c97a16';
+          } else if (pending > 0) {
+            badge.textContent = `☁️ 背景上傳中 ${done}/${total}（剩 ${pending}）`;
+            badge.style.color = '#c95238'; badge.style.borderColor = '#c95238';
+          } else if (failed > 0) {
+            badge.textContent = `⚠️ 已傳 ${done}/${total}（${failed} 筆重試失敗，點此重試）`;
+            badge.style.color = '#c97a16'; badge.style.borderColor = '#c97a16';
+            badge.style.cursor = 'pointer';
+            badge.onclick = () => processUploadQueue(true);
+          } else {
+            badge.textContent = `✅ 雲端已全數上傳 ${done}/${total}`;
+            badge.style.color = '#247a68'; badge.style.borderColor = '#247a68';
+            badge.onclick = null;
+          }
+        } else {
+          badge.classList.add('hidden');
+        }
+      }
+
+      const doneBanner = document.getElementById('doneUploadPendingBanner');
+      const doneCnt = document.getElementById('donePendingCount');
+      if (doneBanner && doneCnt) {
+        if (pending > 0) {
+          doneBanner.classList.remove('hidden');
+          doneCnt.textContent = String(pending);
+        } else {
+          doneBanner.classList.add('hidden');
+        }
+      }
+      return { total, done, pending, failed };
+    }
+
+    window.addEventListener('beforeunload', (e) => {
+      const doneBanner = document.getElementById('doneUploadPendingBanner');
+      if (app.queueRunning || (doneBanner && !doneBanner.classList.contains('hidden'))) {
+        e.preventDefault();
+        e.returnValue = '資料尚在上傳中，確定要離開嗎？';
+      }
+    });
+
+    // Boot & Signer Verification
+    (async function initSupplementPage() {
+      const params = new URLSearchParams(window.location.search);
+      const k = params.get('k');
+      const rawUrl = params.get('gs');
+      const videoParam = params.get('video');
+      const signerParam = (params.get('signer') || '').trim();
+      const assistParam = (params.get('assist') || '').trim();
+
+      if (k) {
+        const decoded = decodeEndpoint(k);
+        if (decoded) {
+          app.endpoint = decoded;
+          try { localStorage.setItem('TSL_GS_ENDPOINT', decoded); } catch (e) {}
+        }
+      } else if (rawUrl && /^https:\/\/script\.google\.com\/macros\/s\//.test(rawUrl)) {
+        app.endpoint = rawUrl;
+        try { localStorage.setItem('TSL_GS_ENDPOINT', rawUrl); } catch (e) {}
+      } else {
+        try {
+          const savedEp = localStorage.getItem('TSL_GS_ENDPOINT') || '';
+          if (/^https:\/\/script\.google\.com\/macros\/s\//.test(savedEp)) app.endpoint = savedEp;
+        } catch (e) {}
+      }
+
+      // Hide sensitive ?k= from URL bar while preserving ?signer= (and video/assist) so page refresh still works!
+      if (k && window.history?.replaceState) {
+        const cleanParams = new URLSearchParams();
+        if (signerParam) cleanParams.set('signer', signerParam);
+        if (videoParam) cleanParams.set('video', videoParam);
+        if (assistParam) cleanParams.set('assist', assistParam);
+        const qs = cleanParams.toString();
+        window.history.replaceState({}, '', `${window.location.pathname}${qs ? '?' + qs : ''}`);
+      }
+
+      // Assist hotkey support (&assist=eva)
+      if (assistParam) {
+        app.assistedBy = assistParam;
+        app.assistMode = 'onsite_help';
+        app.assistLockedFromUrl = true;
+      }
+
+      // Video mode flag (?video=1)
+      const skelChk = document.getElementById('chkSkeletonOnly');
+      if (skelChk) {
+        skelChk.checked = !(videoParam === '1' || videoParam === 'true');
+      }
+      syncPrivacyModeUI();
+
+      // Must specify ?signer= in URL
+      if (!signerParam) {
+        showInvalidLinkScreen('網址中缺少受試者編號（?signer=...），請向研究者索取您的專屬補錄連結。');
+        return;
+      }
+
+      const normalizedSigner = signerParam.toUpperCase();
+      const isPilot = isPilotSignerId(normalizedSigner);
+      app.signerId = normalizedSigner;
+
+      // Open IndexedDB queue early to also check locally queued supplement items
+      await openQueueDb();
+
+      // Verify signer against Apps Script (PILOT- is exempt from existence check, but still checks completed items if connected)
+      let checkRes = { verified: false, exists: false, handedness: '', completedSentenceIds: [] };
+      if (app.endpoint) {
+        checkRes = await verifySignerWithSheet(app.endpoint, normalizedSigner);
+      }
+
+      if (!isPilot) {
+        if (!app.endpoint) {
+          showInvalidLinkScreen('此補錄連結缺少研究資料庫連線參數，無法驗證您的編號，請聯絡研究者重新提供連結。');
+          return;
+        }
+        if (!checkRes.verified) {
+          showInvalidLinkScreen(`暫時無法連線至研究資料庫驗證編號 ${normalizedSigner}（${checkRes.error || '網路錯誤'}），請聯絡研究者或稍後重試。`);
+          return;
+        }
+        if (!checkRes.exists) {
+          showInvalidLinkScreen(`試算表中找不到編號 ${normalizedSigner}。請勿自行修改網址，若有疑問請聯絡研究者。`);
+          return;
+        }
+      }
+
+      // Signer is valid! Build deterministic shuffled 16-task list seeded by signerId
+      app.signerVerified = true;
+      app.tasks = seededShuffleTasks(SUPPLEMENT_TASKS, normalizedSigner);
+
+      // Collect completed sentence_ids from Sheet (+ any local pending queue items for this signer)
+      const doneIds = new Set((checkRes.completedSentenceIds || []).map(x => String(x || '').trim()));
+      const queuedAll = await qGetAll('queue');
+      for (const item of queuedAll) {
+        if (String(item.signer_id || '').trim().toUpperCase() === normalizedSigner && item.row?.sentence_id) {
+          doneIds.add(String(item.row.sentence_id).trim());
+        }
+      }
+      app.completedSentenceIds = doneIds;
+      app.completed = new Set();
+      app.tasks.forEach((t, idx) => {
+        if (doneIds.has(t.sentenceId)) app.completed.add(idx);
+      });
+
+      // Prefill handedness from Sheet if available
+      if (checkRes.handedness === 'left' || checkRes.handedness === 'right') {
+        app.handedness = checkRes.handedness;
+        const hSel = document.getElementById('welcomeHandedness');
+        if (hSel) hSel.value = checkRes.handedness;
+      }
+
+      // Update connection badge
+      const connBadge = document.getElementById('connStatusBadge');
+      const warnBox = document.getElementById('welcomeWarning');
+      if (app.endpoint) {
+        connBadge.textContent = isPilot ? '🧪 試錄模式已連線' : '🔒 已連線研究資料庫';
+        connBadge.style.color = isPilot ? '#b45309' : '#247a68';
+        connBadge.style.borderColor = isPilot ? '#c97a16' : '#247a68';
+        warnBox.classList.add('hidden');
+      } else {
+        connBadge.textContent = '⚠️ 本機試錄模式';
+        connBadge.style.color = '#c97a16';
+        connBadge.style.borderColor = '#c97a16';
+        warnBox.classList.remove('hidden');
+      }
+
+      // Populate Welcome Hero & Resume Status
+      const total = app.tasks.length;
+      const doneCount = app.completed.size;
+      const heroBox = document.getElementById('supplementHeroBox');
+      const heroTitle = document.getElementById('supplementHeroTitle');
+      const heroSub = document.getElementById('supplementHeroSub');
+      const resumeBanner = document.getElementById('supplementResumeBanner');
+      const btnBegin = document.getElementById('btnBeginSession');
+
+      if (heroBox) heroBox.classList.toggle('is-pilot', isPilot);
+      if (heroTitle) heroTitle.textContent = `您好 ${normalizedSigner}，這次只要補錄 ${total} 題（約 5 分鐘）`;
+      if (heroSub) {
+        heroSub.textContent = isPilot
+          ? '🧪 研究者試錄模式（PILOT- 開頭，分析時自動排除）· 本次補錄 4 物品 × 4 空間'
+          : '本次只補錄 4 個物品（西瓜、鳳梨、筆、雨傘）× 4 個空間位置，不需要重填背景問卷！';
+      }
+
+      const idInput = document.getElementById('welcomeSignerId');
+      const idDisp = document.getElementById('welcomeSignerDisplay');
+      if (idInput) {
+        idInput.value = normalizedSigner;
+        idInput.style.color = isPilot ? '#b45309' : 'var(--sage)';
+      }
+      if (idDisp) {
+        idDisp.textContent = isPilot
+          ? `🧪 試錄編號：${normalizedSigner}（不檢查試算表，分析時排除）`
+          : `✅ 已確認為試算表原有編號：${normalizedSigner}（進度 ${doneCount}/${total} 題）`;
+      }
+
+      const firstIdx = findFirstIncompleteTaskIndex();
+      if (firstIdx < 0) {
+        if (resumeBanner) {
+          resumeBanner.classList.remove('hidden');
+          resumeBanner.textContent = `🎉 您已完成全部 ${total}/${total} 題補錄！不需要重複錄製，感謝您的協助！`;
+        }
+        if (btnBegin) {
+          btnBegin.disabled = true;
+          btnBegin.textContent = `✅ 已完成全部 ${total} 題補錄`;
+        }
+      } else if (doneCount > 0) {
+        if (resumeBanner) {
+          resumeBanner.classList.remove('hidden');
+          resumeBanner.textContent = `📌 偵測到您已完成 ${doneCount}/${total} 題，開啟鏡頭並通過範圍測試後，會直接從第 ${firstIdx + 1} 題繼續！`;
+        }
+        if (btnBegin) {
+          btnBegin.textContent = `🎥 我同意並開啟鏡頭，從第 ${firstIdx + 1} 題繼續補錄`;
+        }
+      } else {
+        if (resumeBanner) resumeBanner.classList.add('hidden');
+        if (btnBegin) btnBegin.textContent = `🎥 我同意並開啟鏡頭，開始第 1 題補錄`;
+      }
+
+      // Show welcome view
+      document.getElementById('view-verifying')?.classList.add('hidden');
+      document.getElementById('view-welcome')?.classList.remove('hidden');
+
+      await refreshUploadStatusUI();
+      if (app.endpoint && navigator.onLine) processUploadQueue(true);
+
+      window.addEventListener('online', () => { if (app.endpoint) processUploadQueue(true); });
+      window.addEventListener('offline', () => { refreshUploadStatusUI(); });
+    })();
+
+    // =========================================================================
+    // UI Helpers (Range Test, Edge Alert, Trigger, Auto-Stop — core in record_core.js)
+    // =========================================================================
+    function setHandOutAlert(active, reason = '') {
+      app.edgeAlertActive = Boolean(active);
+      app.edgeAlertReason = active ? (reason || '⚠️ 手超出鏡頭') : '';
+      const stageBox = document.getElementById('stageBox');
+      const alertEl = document.getElementById('handOutAlert');
+      if (stageBox) stageBox.classList.toggle('edge-alert', app.edgeAlertActive);
+      if (alertEl) {
+        alertEl.classList.toggle('hidden', !app.edgeAlertActive);
+        if (app.edgeAlertActive) alertEl.textContent = app.edgeAlertReason;
+      }
+    }
+
+    function clearHandsFreeTimers(resetPreRollVideo = false) {
+      if (app.countdownTimer) { clearInterval(app.countdownTimer); app.countdownTimer = null; }
+      if (app.readyGateTimer) { clearInterval(app.readyGateTimer); app.readyGateTimer = null; }
+      if (resetPreRollVideo && app.preRollMediaRecorderActive && app.mediaRecorder && app.mediaRecorder.state !== 'inactive') {
+        try {
+          app.mediaRecorder.onstop = null;
+          app.mediaRecorder.stop();
+        } catch (e) {}
+        app.mediaRecorder = null;
+        app.videoChunks = [];
+        app.preRollMediaRecorderActive = false;
+        app.mediaRecStartTime = 0;
+      }
+      document.getElementById('countdownOverlay')?.classList.add('hidden');
+      const rg = document.getElementById('readyGateBanner');
+      if (rg) rg.classList.add('hidden');
+    }
+
+    function updateCurrentSignerBanner() {
+      const banner = document.getElementById('currentSignerBanner');
+      const codeEl = document.getElementById('currentSignerBigCode');
+      const noteEl = document.getElementById('currentSignerBigNote');
+      if (!banner || !codeEl) return;
+      const sid = app.signerId || '—';
+      const isPilot = isPilotSignerId(sid);
+      codeEl.textContent = sid;
+      banner.classList.toggle('is-pilot', isPilot);
+      if (noteEl) {
+        noteEl.textContent = isPilot
+          ? `🧪 試錄模式（分析時排除）· 批次：${SUPPLEMENT_BATCH_NAME}`
+          : `批次：${SUPPLEMENT_BATCH_NAME}（已完成 ${app.completed.size}/${app.tasks.length} 題）`;
+      }
+    }
+
+    function updateRangeTestUI() {
+      const rt = app.rangeTest;
+      const specs = [
+        { key: 'up', cardId: 'rtCardUp', stId: 'rtStatusUp' },
+        { key: 'down', cardId: 'rtCardDown', stId: 'rtStatusDown' },
+        { key: 'wide', cardId: 'rtCardWide', stId: 'rtStatusWide' }
+      ];
+      for (const s of specs) {
+        const card = document.getElementById(s.cardId);
+        const stEl = document.getElementById(s.stId);
+        const passed = Boolean(rt[s.key]);
+        const cnt = rt.holdCounts[s.key] || 0;
+        if (card) {
+          card.classList.toggle('passed', passed);
+          card.classList.toggle('holding', !passed && cnt > 0);
+        }
+        if (stEl) {
+          if (passed) stEl.textContent = '✅ 已通過（雙手完整在框內）';
+          else if (cnt > 0) stEl.textContent = `🟡 保持一下 (${Math.min(100, Math.round((cnt / RANGE_HOLD_FRAMES) * 100))}%)`;
+          else stEl.textContent = '⏳ 待測試（雙手勿碰邊緣）';
+        }
+      }
+
+      const shMed = medianNum(rt.shoulderYSamples);
+      const readout = document.getElementById('rangeMetricsReadout');
+      if (readout) {
+        const shStr = shMed !== null ? `${Math.round(shMed * 100)}% (y=${r3(shMed)})` : '偵測中';
+        const topStr = rt.handTopY !== null ? `最高 y=${r3(rt.handTopY)}` : '最高 —';
+        const botStr = rt.handBottomY !== null ? `最低 y=${r3(rt.handBottomY)}` : '最低 —';
+        readout.textContent = `肩膀位置：${shStr} · 手範圍：${topStr} ／ ${botStr}`;
+      }
+
+      const allPassed = Boolean(rt.up && rt.down && rt.wide);
+      const startBtn = document.getElementById('btnStartAfterRange');
+      if (startBtn) {
+        startBtn.disabled = !allPassed;
+        startBtn.classList.toggle('btn-sage', allPassed);
+        startBtn.classList.toggle('btn-primary', !allPassed);
+        const targetIdx = rt.returnTaskIdx >= 0 ? rt.returnTaskIdx : 0;
+        const targetLabel = `進入第 ${targetIdx + 1} 題`;
+        startBtn.textContent = allPassed
+          ? `✅ 範圍測試通過！${targetLabel}`
+          : '🎬 開始錄製（請先完成以上 3 個動作）';
+      }
+
+      if (allPassed) {
+        app.rangeTestResult = {
+          passed: true,
+          shoulderY: shMed !== null ? r3(shMed) : '',
+          handTopY: rt.handTopY !== null ? r3(rt.handTopY) : '',
+          handBottomY: rt.handBottomY !== null ? r3(rt.handBottomY) : ''
+        };
+      }
+    }
+
+    function resetRangeTest() {
+      const prevReturnIdx = app.rangeTest?.returnTaskIdx ?? 0;
+      app.rangeTest = {
+        up: false, down: false, wide: false,
+        holdCounts: { up: 0, down: 0, wide: 0 },
+        shoulderYSamples: [], shoulderWSamples: [], headTopYSamples: [],
+        handTopY: null, handBottomY: null,
+        postureOk: false, returnTaskIdx: prevReturnIdx
+      };
+      setHandOutAlert(false, '');
+      const hint = document.getElementById('rangePostureHint');
+      if (hint) {
+        hint.className = 'posture-banner';
+        hint.textContent = '⏳ 正在偵測您的坐姿與位置，請坐遠一點讓頭到腰都在框內...';
+      }
+      updateRangeTestUI();
+    }
+
+    function enterRangeTest(isRedo = false) {
+      clearHandsFreeTimers(true);
+      if (app.phase === 'recording') stopCurrentRecording('button');
+      app.phase = 'calibrate';
+      const firstIncomplete = findFirstIncompleteTaskIndex();
+      const returnIdx = isRedo ? app.taskIdx : Math.max(0, firstIncomplete);
+      resetRangeTest();
+      app.rangeTest.returnTaskIdx = returnIdx;
+
+      document.getElementById('taskCounterPill').textContent = '錄製前範圍測試';
+      document.getElementById('btnRedoRangeTest')?.classList.add('hidden');
+      document.getElementById('rangeTestHeaderBox')?.classList.remove('hidden');
+      document.getElementById('taskPromptBox')?.classList.add('hidden');
+      document.getElementById('controlsRangeTest')?.classList.remove('hidden');
+      document.getElementById('controlsRecord')?.classList.add('hidden');
+      document.getElementById('controlsReview')?.classList.add('hidden');
+      document.getElementById('stageGuideTip')?.classList.remove('hidden');
+
+      const rv = document.getElementById('replayVideo');
+      if (rv) { rv.pause(); rv.classList.add('hidden'); rv.removeAttribute('src'); }
+      document.getElementById('liveCanvas')?.classList.remove('hidden');
+      document.getElementById('stageDot').className = 'dot ready';
+      document.getElementById('stageBadgeText').textContent = '範圍測試中 · 請對齊人形框並做 3 個動作';
+      document.getElementById('stageTimer').textContent = '範圍測試';
+      setMsg('請先完成 3 個手部範圍測試動作（雙手都入鏡且不碰邊緣），即可開始補錄。');
+      updateRangeTestUI();
+      updateCurrentSignerBanner();
+    }
+
+    function finishRangeTestAndStart() {
+      const rt = app.rangeTest;
+      if (!(rt.up && rt.down && rt.wide)) return;
+      const shMed = medianNum(rt.shoulderYSamples);
+      app.rangeTestResult = {
+        passed: true,
+        shoulderY: shMed !== null ? r3(shMed) : '',
+        handTopY: rt.handTopY !== null ? r3(rt.handTopY) : '',
+        handBottomY: rt.handBottomY !== null ? r3(rt.handBottomY) : ''
+      };
+      setHandOutAlert(false, '');
+      document.getElementById('rangeTestHeaderBox')?.classList.add('hidden');
+      document.getElementById('controlsRangeTest')?.classList.add('hidden');
+      document.getElementById('taskPromptBox')?.classList.remove('hidden');
+      document.getElementById('btnRedoRangeTest')?.classList.remove('hidden');
+      const startIdx = rt.returnTaskIdx >= 0 ? rt.returnTaskIdx : Math.max(0, findFirstIncompleteTaskIndex());
+      loadTaskUI(startIdx, false);
+    }
+
+    function processRangeTestFrame(frame) {
+      if (app.phase !== 'calibrate' || !frame) return;
+      const rt = app.rangeTest;
+
+      const posture = evaluatePostureAlignment(frame);
+      rt.postureOk = posture.ok;
+      const hintEl = document.getElementById('rangePostureHint');
+      if (hintEl) {
+        hintEl.className = posture.status === 'ok'
+          ? 'posture-banner ok'
+          : (posture.status === 'warn' ? 'posture-banner warn' : 'posture-banner');
+        hintEl.textContent = posture.msg;
+      }
+
+      if (typeof posture.shY === 'number') {
+        rt.shoulderYSamples.push(posture.shY);
+        if (rt.shoulderYSamples.length > 90) rt.shoulderYSamples.shift();
+      }
+      if (typeof frame.pose?.shWidth === 'number') {
+        rt.shoulderWSamples.push(frame.pose.shWidth);
+        if (rt.shoulderWSamples.length > 90) rt.shoulderWSamples.shift();
+      }
+      if (typeof posture.headTopY === 'number') {
+        rt.headTopYSamples.push(posture.headTopY);
+        if (rt.headTopYSamples.length > 90) rt.headTopYSamples.shift();
+      }
+
+      const dhInfo = checkHandEdge(frame.dominant, EDGE_SAFE_MARGIN);
+      const ndhInfo = checkHandEdge(frame.nonDominant, EDGE_SAFE_MARGIN);
+      const anyEdge = (dhInfo.present && dhInfo.touchesEdge) || (ndhInfo.present && ndhInfo.touchesEdge);
+
+      if (anyEdge) {
+        setHandOutAlert(true, '⚠️ 手超出鏡頭（請往後坐，讓雙手不要碰到邊緣）');
+        rt.holdCounts.up = 0; rt.holdCounts.down = 0; rt.holdCounts.wide = 0;
+        updateRangeTestUI();
+        return;
+      }
+      setHandOutAlert(false, '');
+
+      if (dhInfo.present && ndhInfo.present) {
+        const curTop = Math.min(dhInfo.minY, ndhInfo.minY);
+        const curBot = Math.max(dhInfo.maxY, ndhInfo.maxY);
+        rt.handTopY = rt.handTopY === null ? curTop : Math.min(rt.handTopY, curTop);
+        rt.handBottomY = rt.handBottomY === null ? curBot : Math.max(rt.handBottomY, curBot);
+
+        const shY = typeof posture.shY === 'number' ? posture.shY : 0.40;
+        const shW = typeof frame.pose?.shWidth === 'number' ? frame.pose.shWidth : 0.28;
+        const noseY = typeof frame.pose?.nose?.y === 'number' ? frame.pose.nose.y : 0.26;
+
+        const upThresh = Math.min(shY - 0.10, noseY + 0.04);
+        const downThresh = shY + Math.max(0.16, shW * 0.62);
+        const wideThresh = Math.max(0.42, shW * 1.60);
+
+        const isUp = dhInfo.centerY < upThresh && ndhInfo.centerY < upThresh;
+        const isDown = dhInfo.centerY > downThresh && ndhInfo.centerY > downThresh;
+        const isWide = Math.abs(dhInfo.centerX - ndhInfo.centerX) >= wideThresh;
+
+        const checkPose = (key, matched) => {
+          if (rt[key]) return;
+          if (matched) {
+            rt.holdCounts[key] = (rt.holdCounts[key] || 0) + 1;
+            if (rt.holdCounts[key] >= RANGE_HOLD_FRAMES) rt[key] = true;
+          } else {
+            rt.holdCounts[key] = 0;
+          }
+        };
+        checkPose('up', isUp);
+        checkPose('down', isDown);
+        checkPose('wide', isWide);
+      } else {
+        rt.holdCounts.up = 0; rt.holdCounts.down = 0; rt.holdCounts.wide = 0;
+      }
+      updateRangeTestUI();
+    }
+
+    function evaluateRecordingHandAlert(frame, now) {
+      if (app.phase !== 'recording') return;
+      if (app.autoStop?.signingStarted && app.autoStop.restStartAt !== null) {
+        setHandOutAlert(false, '');
+        return;
+      }
+      const dhInfo = checkHandEdge(frame?.dominant, EDGE_SAFE_MARGIN);
+      const ndhInfo = checkHandEdge(frame?.nonDominant, EDGE_SAFE_MARGIN);
+      if (dhInfo.present) app.recLastDhSeenAt = now;
+
+      const edgeTouch = (dhInfo.present && dhInfo.touchesEdge) || (ndhInfo.present && ndhInfo.touchesEdge);
+      const missingMs = now - (app.recLastDhSeenAt || app.recStartTime || now);
+      const missingTooLong = missingMs > HAND_MISSING_ALERT_MS;
+
+      if (edgeTouch) setHandOutAlert(true, '⚠️ 手超出鏡頭（手碰到畫面邊緣）');
+      else if (missingTooLong) setHandOutAlert(true, '⚠️ 手超出鏡頭（手消失超過 0.5 秒）');
+      else setHandOutAlert(false, '');
+    }
+
+    function pushPreRollFrame(frame, now = performance.now()) {
+      if (frame && (frame.dominant || frame.nonDominant || frame.face || frame.pose)) {
+        app.preRollFrames.push({ absTs: now, frame: JSON.parse(JSON.stringify(frame)) });
+      }
+      const cutoff = now - PRE_ROLL_MS;
+      while (app.preRollFrames.length > 0 && app.preRollFrames[0].absTs < cutoff) {
+        app.preRollFrames.shift();
+      }
+    }
+
+    // Delegates Part 5 + Part 6 any-hand trigger to record_core.js
+    function evaluateReadyGate(frame, now = performance.now(), opts = {}) {
+      if (app.phase !== 'ready_gate') return;
+      if (frame && (app.lastPreRollPushAt === 0 || (now - app.lastPreRollPushAt) >= 25)) {
+        pushPreRollFrame(frame, now);
+        app.lastPreRollPushAt = now;
+      }
+      const res = evaluateTriggerStep(app.triggerState, frame, now, app.readyGateStartedAt, opts);
+      if (res && res.action === 'start') {
+        app.readyGateWaitMs = res.readyGateWaitMs;
+        app.readyGateTimeout = Boolean(res.readyGateTimeout);
+        app.triggerMode = res.triggerMode;
+        app.triggerHand = res.triggerHand;
+        app.triggerLineY = TRIGGER_LINE_Y;
+        clearHandsFreeTimers(false);
+        startActualRecording(now);
+      }
+    }
+
+    // Delegates Part 5 dual-hand auto-stop to record_core.js
+    function evaluateAutoStop(frame, now = performance.now()) {
+      if (app.phase !== 'recording') return;
+      const fallbackShW = medianNum(app.recTickStats?.shWidths) || 0.28;
+      const res = evaluateAutoStopStep(app.autoStop, frame, now, fallbackShW);
+      if (!res) return;
+      if (res.action === 'resting') {
+        document.getElementById('stageBadgeText').textContent = '⏳ 偵測到雙手已放下，即將自動停止...';
+      } else if (res.action === 'stop') {
+        app.autoStopRestStartMs = Math.max(0, Math.round(res.restStartAt - app.recStartTime));
+        stopCurrentRecording('auto_rest');
+      } else if (res.action === 'resumed') {
+        document.getElementById('stageBadgeText').textContent = app.skeletonOnly
+          ? '骨架錄製中... 比完雙手放下就會自動停止'
+          : '真人影片與骨架錄製中... 比完雙手放下就會自動停止';
+      }
+    }
+
+    function runCameraLoop() {
+      app.tick++;
+      const vid = document.getElementById('liveCamVideo');
+      const cv = document.getElementById('liveCanvas');
+      const ctx = cv.getContext('2d');
+      if (app.phase === 'review' && app.skeletonOnly && app.frames.length > 0) {
+        const replayList = (app.replayPadFrames && app.replayPadFrames.length) ? app.replayPadFrames : app.frames;
+        const now = performance.now();
+        const stepMs = 1000 / Math.max(10, Math.min(30, app.actualFps || TARGET_FPS));
+        if (now - app.replayLastTick >= stepMs) {
+          app.replayLastTick = now;
+          const curFrame = replayList[app.replayFrameIdx % replayList.length];
+          drawSkeletonReplayFrame(ctx, cv.width, cv.height, curFrame);
+          updateReviewTimelinePlayhead(curFrame?.timestampMs || 0);
+          app.replayFrameIdx = (app.replayFrameIdx + 1) % replayList.length;
+        }
+      } else if (app.phase !== 'review' && app.stream && vid.readyState >= 2) {
+        if (app.privacyBlackBg) {
+          ctx.fillStyle = '#0f1417'; ctx.fillRect(0, 0, cv.width, cv.height);
+        } else {
+          ctx.save(); ctx.scale(-1, 1); ctx.drawImage(vid, -cv.width, 0, cv.width, cv.height); ctx.restore();
+        }
+        let liveFrame = null;
+        if (window.realMediaPipe?.ready && window.realMediaPipe.detector) {
+          const ts = performance.now();
+          const hRes = window.realMediaPipe.detector.detectForVideo(vid, ts);
+          const fRes = window.realMediaPipe.faceDetector ? window.realMediaPipe.faceDetector.detectForVideo(vid, ts) : null;
+          const pRes = window.realMediaPipe.poseDetector ? window.realMediaPipe.poseDetector.detectForVideo(vid, ts) : null;
+          liveFrame = buildFrameFromResults(hRes, fRes, pRes, ts, {
+            frameIndex: app.tick,
+            phase: 'live',
+            handedness: app.handedness,
+            mirroredSource: false,
+            prevNdhState: app
+          });
+          drawSkeletonReplayFrame(ctx, cv.width, cv.height, liveFrame, {
+            darkBg: false, flipX: false, drawBodyAndFace: app.privacyBlackBg
+          });
+          app.lastLiveFrame = liveFrame;
+          if (app.phase === 'calibrate') processRangeTestFrame(liveFrame);
+          else if (app.phase === 'ready_gate') evaluateReadyGate(liveFrame, ts);
+          else if (app.phase === 'recording') evaluateRecordingHandAlert(liveFrame, ts);
+        } else if (app.phase === 'calibrate') {
+          const hintEl = document.getElementById('rangePostureHint');
+          if (hintEl) {
+            hintEl.className = 'posture-banner';
+            hintEl.textContent = '⏳ 正在載入手部追蹤模型，載入完成後即可進行範圍測試...';
+          }
+        }
+        drawBodyGuideOverlay(ctx, cv.width, cv.height, {
+          mode: app.phase === 'calibrate' ? 'calibrate' : (app.phase === 'recording' ? 'recording' : (app.phase === 'countdown' || app.phase === 'ready_gate' ? app.phase : 'idle')),
+          postureOk: app.rangeTest?.postureOk,
+          edgeAlert: app.edgeAlertActive
+        });
+      }
+      app.loopId = requestAnimationFrame(runCameraLoop);
+    }
+
+    // =========================================================================
+    // Session Workflow
+    // =========================================================================
+    async function beginRecordingSession() {
+      if (!app.signerVerified || !app.signerId) {
+        showInvalidLinkScreen('受試者編號尚未驗證通過，請聯絡研究者。');
+        return;
+      }
+      if (findFirstIncompleteTaskIndex() < 0) {
+        finishAllTasks();
+        return;
+      }
+      const reqConsent = document.getElementById('consentScopeResearch');
+      if (reqConsent && !reqConsent.checked) {
+        alert('請先勾選「補錄資料使用同意確認」的第一項（本研究使用），才能開始錄製。');
+        return;
+      }
+
+      app.handedness = document.getElementById('welcomeHandedness')?.value || 'right';
+      app.skeletonOnly = Boolean(document.getElementById('chkSkeletonOnly')?.checked);
+      app.privacyBlackBg = app.skeletonOnly;
+      app.consentScope = readConsentScopeFromUI();
+
+      try {
+        app.submitCounts = JSON.parse(localStorage.getItem(`TSL_SUPP_SUBMIT_COUNTS_${app.signerId}`) || '{}') || {};
+      } catch (e) {
+        app.submitCounts = {};
+      }
+
+      const btn = document.getElementById('btnBeginSession');
+      btn.disabled = true;
+      btn.textContent = '⏳ 正在啟動攝影機...';
+      try {
+        app.stream = await navigator.mediaDevices.getUserMedia({
+          video: { width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: TARGET_FPS } },
+          audio: false
+        });
+        const vid = document.getElementById('liveCamVideo');
+        vid.srcObject = app.stream;
+        await vid.play();
+        const trackSettings = app.stream.getVideoTracks?.()[0]?.getSettings?.() || {};
+        app.videoWidth = vid.videoWidth || trackSettings.width || 0;
+        app.videoHeight = vid.videoHeight || trackSettings.height || 0;
+        document.getElementById('view-welcome').classList.add('hidden');
+        document.getElementById('view-record').classList.remove('hidden');
+        const modeTag = app.skeletonOnly ? '只錄骨架' : '同時錄真人影片';
+        document.getElementById('signerInfoBadge').textContent = `您的編號：${app.signerId} · ${app.handedness === 'right' ? '右撇子' : '左撇子'} · ${modeTag}`;
+        enterRangeTest(false);
+        updateCurrentSignerBanner();
+        runCameraLoop();
+      } catch (err) {
+        alert('無法開啟攝影機，請允許瀏覽器使用相機權限後再試一次：' + err.message);
+        btn.disabled = false;
+        btn.textContent = '🎥 我同意並開啟鏡頭，開始補錄';
+      }
+    }
+
+    function loadTaskUI(idx, isRetake = false) {
+      clearHandsFreeTimers(true);
+      app.taskIdx = idx;
+      app.phase = 'idle';
+      app.frames = [];
+      app.trimInfo = null;
+      app.replayPadFrames = [];
+      app.readyGateStartedAt = 0;
+      app.readyGateWaitMs = 0;
+      app.readyGateTimeout = false;
+      app.triggerMode = '';
+      app.triggerHand = '';
+      app.triggerMs = null;
+      app.triggerLineY = TRIGGER_LINE_Y;
+      app.triggerState = createInitialTriggerState();
+      app.preRollFrames = [];
+      app.lastPreRollPushAt = 0;
+      app.preRollMediaRecorderActive = false;
+      app.mediaRecStartTime = 0;
+      app.recordingActiveStartTime = 0;
+      app.stopMode = 'button';
+      app.autoStopRestStartMs = null;
+      app.autoStop = createInitialAutoStopState();
+      app.videoBlob = null;
+      setHandOutAlert(false, '');
+      if (!isRetake) {
+        app.retakeCount = 0;
+        app.taskShownAt = performance.now();
+        app.promptToRecMs = 0;
+      }
+      if (app.replayUrl) { URL.revokeObjectURL(app.replayUrl); app.replayUrl = null; }
+
+      const task = app.tasks[idx];
+      const total = app.tasks.length;
+      document.getElementById('rangeTestHeaderBox')?.classList.add('hidden');
+      document.getElementById('controlsRangeTest')?.classList.add('hidden');
+      document.getElementById('taskPromptBox')?.classList.remove('hidden');
+      document.getElementById('btnRedoRangeTest')?.classList.remove('hidden');
+      document.getElementById('stageGuideTip')?.classList.remove('hidden');
+      document.getElementById('reviewQualityBox')?.classList.add('hidden');
+      document.getElementById('reviewTimelineWrap')?.classList.add('hidden');
+      document.getElementById('btnRetake')?.classList.remove('btn-retake-suggest');
+
+      document.getElementById('taskCounterPill').textContent = `第 ${idx + 1} 題 ／ 共 ${total} 題`;
+      document.getElementById('progressFill').style.width = `${Math.round((app.completed.size / total) * 100)}%`;
+      document.getElementById('stepDots').innerHTML = app.tasks.map((t, i) => {
+        const shortText = t.objectZh && t.spaceZh ? `${t.objectZh}·${t.spaceZh}` : (t.objectZh || t.label);
+        return `<span class="step-dot ${app.completed.has(i) ? 'done' : (i === idx ? 'active' : '')}">${i + 1}. ${shortText}</span>`;
+      }).join('');
+
+      document.getElementById('taskSentenceText').textContent = task.label;
+
+      document.getElementById('liveCanvas').classList.remove('hidden');
+      const rv = document.getElementById('replayVideo');
+      rv.onloadedmetadata = null;
+      rv.ontimeupdate = null;
+      rv.pause(); rv.classList.add('hidden'); rv.removeAttribute('src');
+      document.getElementById('controlsRecord').classList.remove('hidden');
+      document.getElementById('controlsReview').classList.add('hidden');
+      document.getElementById('chkClipConsent').checked = false;
+      document.getElementById('btnSubmitClip').disabled = true;
+
+      const remainingAfterThis = app.tasks.filter((_, i) => i !== idx && !app.completed.has(i)).length;
+      document.getElementById('btnSubmitClip').textContent = remainingAfterThis === 0
+        ? '✅ 確認送出並完成補錄'
+        : '✅ 確認送出，進入下一題';
+
+      const btnRec = document.getElementById('btnRecAction');
+      btnRec.disabled = false;
+      btnRec.textContent = `● 開始錄影（${COUNTDOWN_SEC} 秒倒數）`;
+      document.getElementById('assistHotkeyHint')?.classList.toggle('hidden', !isAssistSpaceHotkeyEnabled());
+      document.getElementById('stageDot').className = 'dot ready';
+      document.getElementById('stageBadgeText').textContent = '鏡頭就緒 · 準備錄影';
+      document.getElementById('stageTimer').textContent = '00:00 · 0f';
+      updateCurrentSignerBanner();
+      setMsg('');
+    }
+
+    function setMsg(text, isErr = false) {
+      const el = document.getElementById('taskStatusMsg');
+      el.textContent = text;
+      el.className = isErr ? 'status-msg err' : 'status-msg';
+    }
+
+    function handleRecButtonClick() {
+      if (app.phase === 'idle') startCountdownThenRecord();
+      else if (app.phase === 'recording') stopCurrentRecording('button');
+    }
+
+    function startCountdownThenRecord() {
+      if (app.phase !== 'idle') return;
+      clearHandsFreeTimers(true);
+      if (!app.promptToRecMs && app.taskShownAt) {
+        app.promptToRecMs = Math.max(0, Math.round(performance.now() - app.taskShownAt));
+      }
+      app.phase = 'countdown';
+      const btn = document.getElementById('btnRecAction');
+      btn.disabled = true;
+      btn.textContent = `⏳ 倒數中（${COUNTDOWN_SEC} 秒）...`;
+      const ov = document.getElementById('countdownOverlay');
+      const promptEl = document.getElementById('countdownPromptText');
+      const numEl = document.getElementById('countdownNum');
+      if (promptEl) promptEl.textContent = '倒數結束後，開始比就會自動錄影';
+      ov.classList.remove('hidden');
+      let count = COUNTDOWN_SEC;
+      numEl.textContent = String(count);
+      document.getElementById('stageBadgeText').textContent = '倒數準備中 · 準備開始比手語';
+      setMsg('倒數結束後，開始比手語就會自動錄影！');
+
+      app.countdownTimer = setInterval(() => {
+        count--;
+        if (count > 0) {
+          numEl.textContent = String(count);
+        } else {
+          clearInterval(app.countdownTimer);
+          app.countdownTimer = null;
+          ov.classList.add('hidden');
+          enterReadyGate();
+        }
+      }, COUNTDOWN_STEP_MS);
+    }
+
+    function startRawVideoMediaRecorder() {
+      app.videoChunks = [];
+      app.videoBlob = null;
+      app.mediaRecorder = null;
+      app.preRollMediaRecorderActive = false;
+      app.mediaRecStartTime = 0;
+      if (!app.skeletonOnly && app.stream && window.MediaRecorder) {
+        try {
+          const candidates = ['video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm', 'video/mp4'];
+          const mime = candidates.find(t => MediaRecorder.isTypeSupported(t)) || '';
+          app.videoMime = mime ? mime.split(';')[0] : 'video/webm';
+          app.mediaRecorder = mime
+            ? new MediaRecorder(app.stream, { mimeType: mime, videoBitsPerSecond: 2500000 })
+            : new MediaRecorder(app.stream);
+          app.mediaRecorder.ondataavailable = e => { if (e.data?.size) app.videoChunks.push(e.data); };
+          app.mediaRecorder.onstop = () => {
+            app.videoBlob = new Blob(app.videoChunks, { type: app.videoMime || 'video/webm' });
+            enterReplayReview();
+          };
+          app.mediaRecStartTime = performance.now();
+          app.mediaRecorder.start(200);
+          app.preRollMediaRecorderActive = true;
+        } catch (e) {
+          app.mediaRecorder = null;
+          app.preRollMediaRecorderActive = false;
+          app.mediaRecStartTime = 0;
+        }
+      }
+    }
+
+    function enterReadyGate() {
+      clearHandsFreeTimers(true);
+      app.phase = 'ready_gate';
+      app.readyGateStartedAt = performance.now();
+      app.readyGateWaitMs = 0;
+      app.readyGateTimeout = false;
+      app.triggerMode = '';
+      app.triggerHand = '';
+      app.triggerMs = null;
+      app.triggerLineY = TRIGGER_LINE_Y;
+      app.triggerState = createInitialTriggerState();
+      app.preRollFrames = [];
+      app.lastPreRollPushAt = 0;
+      app.autoStopRestStartMs = null;
+
+      if (!app.skeletonOnly) startRawVideoMediaRecorder();
+
+      const btn = document.getElementById('btnRecAction');
+      if (btn) {
+        btn.disabled = true;
+        btn.textContent = '✋ 開始比手語，就會自動錄影';
+      }
+      const bannerEl = document.getElementById('readyGateBanner');
+      if (bannerEl) {
+        bannerEl.classList.remove('hidden');
+        bannerEl.textContent = '✋ 開始比手語，就會自動錄影';
+      }
+      document.getElementById('stageDot').className = 'dot ready';
+      document.getElementById('stageBadgeText').textContent = '✋ 開始比手語，就會自動錄影';
+      setMsg('✋ 開始比手語，就會自動錄影（任一隻手抬起即開錄，比完雙手放下自動停止）');
+
+      app.readyGateTimer = setInterval(() => {
+        if (app.phase !== 'ready_gate') {
+          clearHandsFreeTimers(false);
+          return;
+        }
+        evaluateReadyGate(app.lastLiveFrame, performance.now(), { fromPoll: true });
+      }, Math.round(1000 / TARGET_FPS));
+
+      if (app.lastLiveFrame) evaluateReadyGate(app.lastLiveFrame, performance.now(), { fromPoll: false });
+    }
+
+    function startActualRecording(triggerNow = performance.now()) {
+      clearHandsFreeTimers(false);
+      app.phase = 'recording';
+      updateCurrentSignerBanner();
+      app.frames = [];
+      app.clipDurationMs = 0;
+      app.stopMode = 'button';
+      app.autoStopRestStartMs = null;
+      app.autoStop = createInitialAutoStopState();
+      app.recTickStats = { total: 0, dh: 0, ndh: 0, face: 0, pose: 0, shWidths: [], lumaSamples: [] };
+      app.recordingActiveStartTime = triggerNow;
+
+      const cutoff = triggerNow - PRE_ROLL_MS;
+      const preSlice = (app.preRollFrames || []).filter(item => item.absTs >= cutoff && item.absTs <= triggerNow);
+      const usingPreRollVideo = Boolean(!app.skeletonOnly && app.preRollMediaRecorderActive && app.mediaRecorder && app.mediaRecorder.state !== 'inactive' && app.mediaRecStartTime > 0);
+
+      if (usingPreRollVideo) {
+        app.recStartTime = app.mediaRecStartTime;
+        app.triggerMs = Math.max(0, Math.round(triggerNow - app.mediaRecStartTime));
+      } else {
+        const baseTime = preSlice.length > 0 ? preSlice[0].absTs : triggerNow;
+        app.recStartTime = baseTime;
+        app.triggerMs = app.triggerMode ? Math.max(0, Math.round(triggerNow - baseTime)) : null;
+        if (!app.skeletonOnly) {
+          startRawVideoMediaRecorder();
+          if (app.preRollMediaRecorderActive && app.mediaRecStartTime > 0) {
+            app.recStartTime = app.mediaRecStartTime;
+            app.triggerMs = app.triggerMode ? 0 : null;
+          }
+        }
+      }
+
+      let idx = 0;
+      for (let i = 0; i < preSlice.length; i++) {
+        const tsMs = Math.max(0, Math.round(preSlice[i].absTs - app.recStartTime));
+        app.frames.push({ ...preSlice[i].frame, frameIndex: idx, timestampMs: tsMs });
+        idx++;
+      }
+      app.preRollFrames = [];
+      app.recLastDhSeenAt = triggerNow;
+      setHandOutAlert(false, '');
+      document.getElementById('stageGuideTip')?.classList.add('hidden');
+
+      const btn = document.getElementById('btnRecAction');
+      btn.disabled = false;
+      btn.textContent = '■ 比完了，停止錄影';
+      document.getElementById('stageDot').className = 'dot rec';
+      document.getElementById('stageBadgeText').textContent = app.skeletonOnly
+        ? '骨架錄製中... 比完雙手放下就會自動停止'
+        : '真人影片與骨架錄製中... 比完雙手放下就會自動停止';
+      setMsg('請自然比出手語，比完後雙手放下會自動停止（也可按「■ 比完了，停止錄影」）。');
+
+      const vid = document.getElementById('liveCamVideo');
+      if (vid && vid.videoWidth) { app.videoWidth = vid.videoWidth; app.videoHeight = vid.videoHeight; }
+
+      let tickNo = 0;
+      app.recTimer = setInterval(() => {
+        tickNo++;
+        const now = performance.now();
+        const elapsed = Math.max(0, now - app.recStartTime);
+        const activeElapsed = Math.max(0, now - app.recordingActiveStartTime);
+        const lf = app.lastLiveFrame;
+        app.recTickStats.total++;
+        if (lf?.dominant) app.recTickStats.dh++;
+        if (lf?.nonDominant) app.recTickStats.ndh++;
+        if (lf?.face) app.recTickStats.face++;
+        if (lf?.pose) {
+          app.recTickStats.pose++;
+          if (lf.pose.shWidth) app.recTickStats.shWidths.push(lf.pose.shWidth);
+        }
+        if (tickNo % 10 === 1 && vid && vid.readyState >= 2) {
+          const luma = sampleFrameBrightness(vid);
+          if (luma > 0) app.recTickStats.lumaSamples.push(luma);
+        }
+        if (lf && (lf.dominant || lf.nonDominant || lf.face || lf.pose)) {
+          app.frames.push({ ...JSON.parse(JSON.stringify(lf)), frameIndex: idx, timestampMs: Math.round(elapsed) });
+          idx++;
+        }
+        const sec = Math.floor(activeElapsed / 1000);
+        document.getElementById('stageTimer').textContent = `00:${String(sec).padStart(2, '0')} · ${idx}f`;
+
+        evaluateAutoStop(lf, now);
+        if (app.phase !== 'recording') return;
+        evaluateRecordingHandAlert(lf, now);
+        if (activeElapsed >= 12000) stopCurrentRecording('timeout_12s');
+      }, Math.round(1000 / TARGET_FPS));
+    }
+
+    function stopCurrentRecording(mode = 'button') {
+      if (app.phase !== 'recording') return;
+      app.stopMode = (mode === 'auto_rest' || mode === 'timeout_12s') ? mode : 'button';
+      clearInterval(app.recTimer);
+      app.recTimer = null;
+      app.preRollMediaRecorderActive = false;
+      setHandOutAlert(false, '');
+      const lastFrameTs = app.frames.length ? (Number(app.frames[app.frames.length - 1]?.timestampMs) || 0) : 0;
+      app.clipDurationMs = Math.max(1, Math.round(performance.now() - app.recStartTime), lastFrameTs);
+      app.actualFps = app.frames.length > 0 ? r3(app.frames.length / (app.clipDurationMs / 1000)) : 0;
+      document.getElementById('btnRecAction').disabled = true;
+      document.getElementById('stageBadgeText').textContent = app.skeletonOnly ? '正在準備骨架重播...' : '正在產生重播影片...';
+      if (app.mediaRecorder && app.mediaRecorder.state !== 'inactive') {
+        app.mediaRecorder.stop();
+      } else {
+        enterReplayReview();
+      }
+    }
+
+    function renderReviewTimeline(trimInfo) {
+      const wrap = document.getElementById('reviewTimelineWrap');
+      if (!wrap || !trimInfo) return;
+      const lastFrameTs = app.frames.length ? (Number(app.frames[app.frames.length - 1]?.timestampMs) || 0) : 0;
+      const totalMs = Math.max(1, Number(app.clipDurationMs) || 0, Number(trimInfo.pad_end_ms) || 0, lastFrameTs);
+      app._reviewTimelineTotalMs = totalMs;
+
+      const effS = Number(trimInfo.effective_start_ms ?? trimInfo.trim_start_ms ?? 0);
+      const effE = Number(trimInfo.effective_end_ms ?? trimInfo.trim_end_ms ?? totalMs);
+      const padS = Number(trimInfo.pad_start_ms ?? 0);
+      const padE = Number(trimInfo.pad_end_ms ?? totalMs);
+
+      const clampPct = (v) => Math.max(0, Math.min(100, v));
+      const padEl = document.getElementById('reviewTimelinePad');
+      const signEl = document.getElementById('reviewTimelineSign');
+      if (padEl) {
+        const l = clampPct((padS / totalMs) * 100);
+        const w = clampPct(((padE - padS) / totalMs) * 100);
+        padEl.style.left = `${l.toFixed(2)}%`;
+        padEl.style.width = `${Math.max(1, Math.min(100 - l, w)).toFixed(2)}%`;
+      }
+      if (signEl) {
+        const l = clampPct((effS / totalMs) * 100);
+        const w = clampPct(((effE - effS) / totalMs) * 100);
+        signEl.style.left = `${l.toFixed(2)}%`;
+        signEl.style.width = `${Math.max(1.5, Math.min(100 - l, w)).toFixed(2)}%`;
+      }
+      const rangeEl = document.getElementById('reviewTimelineRangeText');
+      if (rangeEl) {
+        const effDurSec = Math.max(0, (effE - effS) / 1000).toFixed(2);
+        rangeEl.textContent = `開始比 ${(effS / 1000).toFixed(2)}s → 比完 ${(effE / 1000).toFixed(2)}s（長 ${effDurSec}s）`;
+      }
+      const midEl = document.getElementById('reviewTimelineMidText');
+      if (midEl) midEl.textContent = `sign: ${trimInfo.sign_start_ms}–${trimInfo.sign_end_ms}ms · trim: ${trimInfo.trim_start_ms}–${trimInfo.trim_end_ms}ms`;
+      const endEl = document.getElementById('reviewTimelineEndText');
+      if (endEl) endEl.textContent = `${(totalMs / 1000).toFixed(2)}s`;
+
+      updateReviewTimelinePlayhead(padS);
+      wrap.classList.remove('hidden');
+    }
+
+    function updateReviewTimelinePlayhead(currentMs) {
+      const ph = document.getElementById('reviewTimelinePlayhead');
+      const totalMs = app._reviewTimelineTotalMs || Math.max(1, Number(app.clipDurationMs) || 1);
+      if (!ph) return;
+      const pct = Math.max(0, Math.min(100, (Number(currentMs || 0) / totalMs) * 100));
+      ph.style.left = `${pct.toFixed(2)}%`;
+    }
+
+    function enterReplayReview() {
+      clearHandsFreeTimers(false);
+      app.phase = 'review';
+      app.replayFrameIdx = 0;
+      app.replayLastTick = 0;
+      setHandOutAlert(false, '');
+      document.getElementById('stageGuideTip')?.classList.add('hidden');
+
+      const trimInfo = computeEffectiveTrimRange(app.frames, {
+        clipDurationMs: app.clipDurationMs,
+        recTickStats: app.recTickStats,
+        fpsHint: app.actualFps || TARGET_FPS,
+        triggerMs: app.triggerMs,
+        stopMode: app.stopMode,
+        autoStopRestStartMs: app.autoStopRestStartMs
+      });
+      app.trimInfo = trimInfo;
+
+      const padFrames = app.frames.filter(f => {
+        const ts = typeof f?.timestampMs === 'number' ? f.timestampMs : 0;
+        return ts >= trimInfo.pad_start_ms && ts <= trimInfo.pad_end_ms;
+      });
+      app.replayPadFrames = padFrames.length >= 2 ? padFrames : app.frames;
+
+      const padStartSec = (trimInfo.pad_start_ms / 1000).toFixed(2);
+      const padEndSec = (trimInfo.pad_end_ms / 1000).toFixed(2);
+      const effStartSec = (trimInfo.effective_start_ms / 1000).toFixed(2);
+      const effEndSec = (trimInfo.effective_end_ms / 1000).toFixed(2);
+
+      const rv = document.getElementById('replayVideo');
+      const cv = document.getElementById('liveCanvas');
+      const revNotice = document.getElementById('reviewNoticeText');
+      rv.onloadedmetadata = null;
+      rv.ontimeupdate = null;
+      if (!app.skeletonOnly && app.videoBlob && app.videoBlob.size > 0) {
+        cv.classList.add('hidden');
+        app.replayUrl = URL.createObjectURL(app.videoBlob);
+        rv.src = app.replayUrl;
+        rv.classList.remove('hidden');
+        const pStartS = Math.max(0, trimInfo.pad_start_ms / 1000);
+        const pEndS = Math.max(pStartS, trimInfo.pad_end_ms / 1000);
+        rv.onloadedmetadata = () => {
+          if (pStartS > 0 && (!isFinite(rv.duration) || pStartS < rv.duration)) {
+            try { rv.currentTime = pStartS; } catch (e) {}
+          }
+        };
+        rv.ontimeupdate = () => {
+          updateReviewTimelinePlayhead(rv.currentTime * 1000);
+          if (pEndS > pStartS + 0.15 && rv.currentTime >= pEndS) {
+            try { rv.currentTime = pStartS; } catch (e) {}
+          }
+        };
+        rv.play().catch(() => {});
+        if (revNotice) revNotice.textContent = `👀 上方正在重播您剛剛錄製的真人影片（含前後各留 1 秒：${padStartSec}s–${padEndSec}s），請確認是否滿意：`;
+      } else {
+        rv.pause(); rv.classList.add('hidden'); rv.removeAttribute('src');
+        cv.classList.remove('hidden');
+        if (revNotice) revNotice.textContent = `👀 上方正在重播您剛剛錄製的骨架動作（只錄骨架模式，含前後各留 1 秒：${padStartSec}s–${padEndSec}s），確認無誤後即可送出：`;
+      }
+
+      const dhTrim = trimInfo.dh_rate_trimmed;
+      const dhRaw = trimInfo.dh_rate_raw;
+      const lowDh = dhTrim < 80;
+      const stopModeZh = app.stopMode === 'auto_rest' ? '自動停止 (auto_rest)' : (app.stopMode === 'timeout_12s' ? '12 秒上限 (timeout_12s)' : '手動按鍵 (button)');
+      const trigHandPart = app.triggerHand ? `/${app.triggerHand}` : '';
+      const trigZh = app.triggerMode ? `觸發 ${app.triggerMode}${trigHandPart}${app.triggerMs !== null ? ` @${app.triggerMs}ms` : ''} · ` : '';
+      const gateTag = `${trigZh}等待 ${app.readyGateWaitMs}ms${app.readyGateTimeout ? ' (超時)' : ''} · ${stopModeZh}`;
+      const qBox = document.getElementById('reviewQualityBox');
+      const retakeBtn = document.getElementById('btnRetake');
+      if (qBox) {
+        qBox.classList.remove('hidden');
+        qBox.className = lowDh ? 'quality-banner warn' : 'quality-banner ok';
+        qBox.innerHTML = lowDh
+          ? `<div style="font-size:21px;font-weight:900;line-height:1.3;">⚠️ 有效片段主手抓取率：${dhTrim}%（低於 80%）</div>
+             <div style="font-size:12px;font-weight:600;margin-top:4px;opacity:0.88;">原始整段：${dhRaw}% · AI 分析 ${effStartSec}s–${effEndSec}s（sign ${trimInfo.sign_start_ms}–${trimInfo.sign_end_ms}ms）· ${gateTag}｜建議重錄一次（不強制）</div>`
+          : `<div style="font-size:21px;font-weight:900;line-height:1.3;">✅ 有效片段主手抓取率：${dhTrim}%</div>
+             <div style="font-size:12px;font-weight:600;margin-top:4px;opacity:0.88;">原始整段：${dhRaw}% · AI 分析 ${effStartSec}s–${effEndSec}s（sign ${trimInfo.sign_start_ms}–${trimInfo.sign_end_ms}ms）· ${gateTag}｜良好，確認無誤後即可送出</div>`;
+      }
+      renderReviewTimeline(trimInfo);
+      if (retakeBtn) retakeBtn.classList.toggle('btn-retake-suggest', lowDh);
+
+      document.getElementById('stageDot').className = 'dot ready';
+      const fpsLabel = app.actualFps ? ` · ${app.actualFps} fps` : '';
+      document.getElementById('stageBadgeText').textContent = `重播確認中（已擷取 ${app.frames.length} 影格${fpsLabel} · 有效主手 ${dhTrim}%｜原始 ${dhRaw}%）`;
+      document.getElementById('controlsRecord').classList.add('hidden');
+      document.getElementById('controlsReview').classList.remove('hidden');
+      document.getElementById('chkClipConsent').checked = false;
+      updateSubmitBtnState();
+      setMsg(
+        app.frames.length < 5
+          ? '⚠️ 偵測到的手部畫面較少，建議重錄一次並確認雙手有完整入鏡。'
+          : (lowDh ? `⚠️ 本題有效片段主手抓取率 ${dhTrim}% 偏低，建議點「🔄 不滿意，重錄這一題」（不強制）。` : '請看重播確認；若滿意請勾選下方「同意」後送出！'),
+        app.frames.length < 5 || lowDh
+      );
+    }
+
+    function updateSubmitBtnState() {
+      document.getElementById('btnSubmitClip').disabled = !document.getElementById('chkClipConsent').checked;
+    }
+
+    function retakeCurrentTask() {
+      app.retakeCount++;
+      loadTaskUI(app.taskIdx, true);
+      setMsg(`已清除剛剛的錄影（本題第 ${app.retakeCount} 次重錄），請重新錄製這一題！`);
+    }
+
+    async function processUploadQueue(resetFailed = false) {
+      if (app.queueRunning || !app.endpoint || !navigator.onLine) {
+        await refreshUploadStatusUI();
+        return;
+      }
+      app.queueRunning = true;
+      try {
+        while (navigator.onLine) {
+          const all = await qGetAll('queue');
+          if (resetFailed) {
+            for (const it of all) {
+              if (it.status === 'failed') { it.status = 'pending'; it.retries = 0; await qPut('queue', it); }
+            }
+            resetFailed = false;
+          }
+          const next = all
+            .filter(it => it.endpoint && (it.status === 'pending' || it.status === 'uploading'))
+            .sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0))[0];
+          if (!next) break;
+
+          next.status = 'uploading';
+          await qPut('queue', next);
+          await refreshUploadStatusUI();
+
+          try {
+            if (!next.stepDone?.row) {
+              const res1 = await fetch(next.endpoint, {
+                method: 'POST',
+                headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+                body: JSON.stringify({ action: 'upsert_sample', sample: next.row })
+              });
+              const d1 = await res1.json();
+              if (!d1.ok) throw new Error(d1.error || '試算表寫入失敗');
+              next.stepDone = { ...(next.stepDone || {}), row: true };
+              app.uploadedRows++;
+              await qPut('queue', next);
+            }
+
+            if (!next.stepDone?.landmarks && next.fullLandmarksObj && (next.fullLandmarksObj.frames?.length || 0) > 0) {
+              const jsonStr = JSON.stringify(next.fullLandmarksObj);
+              const gzB64 = await gzipStringToBase64(jsonStr);
+              const lmPayload = gzB64
+                ? {
+                    action: 'upload_landmarks',
+                    sample_id: next.sample_id,
+                    signer_id: next.signer_id,
+                    encoding: 'gzip_base64',
+                    file_name: `${next.signer_id}_${next.sample_id}_full_landmarks.json.gz`,
+                    base64_data: gzB64
+                  }
+                : {
+                    action: 'upload_landmarks',
+                    sample_id: next.sample_id,
+                    signer_id: next.signer_id,
+                    json_content: jsonStr
+                  };
+              const resLm = await fetch(next.endpoint, {
+                method: 'POST',
+                headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+                body: JSON.stringify(lmPayload)
+              });
+              const dLm = await resLm.json();
+              if (!dLm.ok) throw new Error(dLm.error || '骨架 JSON 上傳失敗');
+              next.stepDone = { ...(next.stepDone || {}), landmarks: true };
+              await qPut('queue', next);
+            } else {
+              next.stepDone = { ...(next.stepDone || {}), landmarks: true };
+            }
+
+            if (!next.stepDone?.video && next.videoBlob && next.videoBlob.size > 0) {
+              const b64 = await blobToBase64(next.videoBlob);
+              const res2 = await fetch(next.endpoint, {
+                method: 'POST',
+                headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+                body: JSON.stringify({
+                  action: 'upload_video',
+                  sample_id: next.sample_id,
+                  signer_id: next.signer_id,
+                  label: next.row.label,
+                  mime_type: next.videoMime || next.videoBlob.type || 'video/webm',
+                  file_name: next.videoFileName,
+                  base64_data: b64
+                })
+              });
+              const d2 = await res2.json();
+              if (!d2.ok) throw new Error(d2.error || '影片上傳失敗');
+              next.row.video_upload_status = 'uploaded';
+              app.uploadedVideos++;
+              next.stepDone = { ...(next.stepDone || {}), video: true };
+              await qPut('queue', next);
+            } else {
+              next.stepDone = { ...(next.stepDone || {}), video: true };
+            }
+
+            next.status = 'done';
+            next.lastError = '';
+            await qPut('queue', next);
+          } catch (err) {
+            next.retries = (next.retries || 0) + 1;
+            next.lastError = String(err.message || err);
+            if (next.retries >= 3) {
+              next.status = 'failed';
+              await qPut('queue', next);
+            } else {
+              next.status = 'pending';
+              await qPut('queue', next);
+              await new Promise(r => setTimeout(r, 1200 * next.retries));
+            }
+          }
+          await refreshUploadStatusUI();
+        }
+      } finally {
+        app.queueRunning = false;
+        await refreshUploadStatusUI();
+      }
+    }
+
+    async function submitCurrentTask() {
+      const btnSubmit = document.getElementById('btnSubmitClip');
+      const btnRetake = document.getElementById('btnRetake');
+      btnSubmit.disabled = true; btnRetake.disabled = true;
+
+      const task = app.tasks[app.taskIdx];
+      const taskOrder = app.taskIdx + 1;
+      const sampleId = `sup_${app.signerId}_${task.sentenceId}_T1_${Date.now()}`;
+      const row = buildIdenticalSheetRow(task, sampleId, app.frames, taskOrder);
+
+      // Part 7 §4: Explicitly enforce supplement batch, task_group, take, source metadata
+      row.batch = SUPPLEMENT_BATCH_NAME;
+      row.task_group = SUPPLEMENT_TASK_GROUP;
+      row.take = 'T1';
+      row.source_file = 'supplement.html';
+      row.source_note = '補錄頁(supplement.html)';
+
+      // Range test fields
+      const rtRes = app.rangeTestResult || {};
+      row.range_test_passed = rtRes.passed ? '是' : '否';
+      row.range_shoulder_y = (typeof rtRes.shoulderY === 'number' && !isNaN(rtRes.shoulderY)) ? r3(rtRes.shoulderY) : '';
+      row.range_hand_top_y = (typeof rtRes.handTopY === 'number' && !isNaN(rtRes.handTopY)) ? r3(rtRes.handTopY) : '';
+      row.range_hand_bottom_y = (typeof rtRes.handBottomY === 'number' && !isNaN(rtRes.handBottomY)) ? r3(rtRes.handBottomY) : '';
+
+      // Parts 2–6 fields
+      const trimInfo = app.trimInfo || computeEffectiveTrimRange(app.frames, {
+        clipDurationMs: app.clipDurationMs,
+        recTickStats: app.recTickStats,
+        fpsHint: app.actualFps || TARGET_FPS,
+        triggerMs: app.triggerMs,
+        stopMode: app.stopMode,
+        autoStopRestStartMs: app.autoStopRestStartMs
+      });
+      row.trim_start_ms = trimInfo.trim_start_ms;
+      row.trim_end_ms = trimInfo.trim_end_ms;
+      row.pad_start_ms = trimInfo.pad_start_ms;
+      row.pad_end_ms = trimInfo.pad_end_ms;
+      row.dh_rate_raw = trimInfo.dh_rate_raw;
+      row.dh_rate_trimmed = trimInfo.dh_rate_trimmed;
+      row.ready_gate_wait_ms = Math.max(0, Math.round(Number(app.readyGateWaitMs) || 0));
+      row.ready_gate_timeout = Boolean(app.readyGateTimeout);
+      row.stop_mode = app.stopMode || 'button';
+      row.sign_start_ms = trimInfo.sign_start_ms;
+      row.sign_end_ms = trimInfo.sign_end_ms;
+      row.trigger_mode = app.triggerMode || '';
+      row.trigger_ms = (app.triggerMs !== null && app.triggerMs !== undefined && !isNaN(Number(app.triggerMs)))
+        ? Math.max(0, Math.round(Number(app.triggerMs)))
+        : '';
+      row.trigger_line_y = Number(app.triggerLineY ?? TRIGGER_LINE_Y);
+      row.trigger_hand = app.triggerHand || '';
+
+      const prevCnt = Number(app.submitCounts[task.sentenceId] || 0);
+      const curCnt = prevCnt + 1;
+      const safeObj = String(task.objectZh || task.label).replace(/[\\/:*?"<>|\s]+/g, '_');
+      const safeSpace = String(task.spaceZh || '').replace(/[\\/:*?"<>|\s]+/g, '_');
+      const mime = app.videoMime || app.videoBlob?.type || 'video/webm';
+      const ext = mime.includes('mp4') ? 'mp4' : 'webm';
+      const retakeSuffix = curCnt > 1 ? `_r${curCnt}` : '';
+      const rawSuffix = app.skeletonOnly ? '' : '_raw';
+      const videoFileName = `${app.signerId}_SUP_${safeObj}_${safeSpace}_T1_A${retakeSuffix}${rawSuffix}.${ext}`;
+
+      const fullLandmarksObj = {
+        sample_id: sampleId,
+        signer_id: app.signerId,
+        batch: row.batch,
+        task_group: row.task_group,
+        sentence_id: task.sentenceId,
+        label: task.label,
+        app_version: APP_VERSION,
+        mediapipe_version: MEDIAPIPE_VERSION,
+        video_mode: row.video_mode,
+        privacy_mode: row.privacy_mode,
+        consent_scope: row.consent_scope,
+        range_test: {
+          passed: row.range_test_passed,
+          shoulder_y: row.range_shoulder_y,
+          hand_top_y: row.range_hand_top_y,
+          hand_bottom_y: row.range_hand_bottom_y
+        },
+        trim_info: {
+          trim_start_ms: row.trim_start_ms,
+          trim_end_ms: row.trim_end_ms,
+          sign_start_ms: row.sign_start_ms,
+          sign_end_ms: row.sign_end_ms,
+          effective_start_ms: trimInfo.effective_start_ms,
+          effective_end_ms: trimInfo.effective_end_ms,
+          pad_start_ms: row.pad_start_ms,
+          pad_end_ms: row.pad_end_ms,
+          dh_rate_raw: row.dh_rate_raw,
+          dh_rate_trimmed: row.dh_rate_trimmed
+        },
+        recording_control: {
+          ready_gate_wait_ms: row.ready_gate_wait_ms,
+          ready_gate_timeout: row.ready_gate_timeout,
+          trigger_mode: row.trigger_mode,
+          trigger_ms: row.trigger_ms,
+          trigger_line_y: row.trigger_line_y,
+          trigger_hand: row.trigger_hand,
+          stop_mode: row.stop_mode
+        },
+        fps: row.actual_fps,
+        video_width: row.video_width,
+        video_height: row.video_height,
+        frame_count: app.frames.length,
+        frames: app.frames
+      };
+
+      const backupEntry = { ...row, video_file_name: videoFileName, full_landmarks: fullLandmarksObj };
+      app.localBackup.push(backupEntry);
+
+      await qPut('backups', { sample_id: sampleId, createdAt: Date.now(), data: backupEntry });
+      if (app.endpoint) {
+        await qPut('queue', {
+          sample_id: sampleId,
+          signer_id: app.signerId,
+          endpoint: app.endpoint,
+          row,
+          fullLandmarksObj,
+          videoBlob: app.skeletonOnly ? null : app.videoBlob,
+          videoFileName,
+          videoMime: mime,
+          status: 'pending',
+          stepDone: { row: false, landmarks: false, video: app.skeletonOnly || !app.videoBlob },
+          retries: 0,
+          lastError: '',
+          createdAt: Date.now()
+        });
+      }
+
+      app.submitCounts[task.sentenceId] = curCnt;
+      try { localStorage.setItem(`TSL_SUPP_SUBMIT_COUNTS_${app.signerId}`, JSON.stringify(app.submitCounts)); } catch (e) {}
+
+      app.completed.add(app.taskIdx);
+      app.completedSentenceIds.add(task.sentenceId);
+      const justFinishedOrder = app.taskIdx + 1;
+      const nextIdx = findFirstIncompleteTaskIndex();
+
+      if (nextIdx >= 0) {
+        btnRetake.disabled = false;
+        loadTaskUI(nextIdx, false);
+        if (app.endpoint) {
+          setMsg(`✅ 第 ${justFinishedOrder} 題已存本機並排入背景上傳！請繼續補錄第 ${nextIdx + 1} 題。`);
+        } else {
+          setMsg(`⚠️ 第 ${justFinishedOrder} 題僅本機試錄（未連線雲端）。請繼續第 ${nextIdx + 1} 題。`, true);
+        }
+      } else {
+        finishAllTasks();
+      }
+
+      if (app.endpoint) {
+        refreshUploadStatusUI();
+        processUploadQueue(false);
+      }
+    }
+
+    function finishAllTasks() {
+      clearHandsFreeTimers(true);
+      if (app.stream) { app.stream.getTracks().forEach(t => t.stop()); app.stream = null; }
+      if (app.loopId) cancelAnimationFrame(app.loopId);
+      document.getElementById('view-welcome')?.classList.add('hidden');
+      document.getElementById('view-record')?.classList.add('hidden');
+      document.getElementById('view-done')?.classList.remove('hidden');
+      const total = app.tasks.length;
+      document.getElementById('doneTotalCount').textContent = String(total);
+      document.getElementById('doneSignerCodeBanner').textContent = app.signerId;
+      document.getElementById('offlineBackupBox')?.classList.remove('hidden');
+      if (app.endpoint) {
+        refreshUploadStatusUI();
+      } else {
+        document.getElementById('doneSummaryText').innerHTML = `⚠️ 本次為<b>未連線試錄模式</b>，語料尚未自動上傳雲端。`;
+      }
+    }
+
+    async function downloadOfflineBackupJson() {
+      let samples = app.localBackup;
+      if (!samples.length && app.queueDb) {
+        const stored = await qGetAll('backups');
+        samples = stored.map(x => x.data);
+      }
+      const blob = new Blob([JSON.stringify({
+        signer_id: app.signerId,
+        batch: SUPPLEMENT_BATCH_NAME,
+        task_group: SUPPLEMENT_TASK_GROUP,
+        handedness: app.handedness,
+        app_version: APP_VERSION,
+        mediapipe_version: MEDIAPIPE_VERSION,
+        consent_scope: app.consentScope,
+        samples
+      }, null, 2)], { type: 'application/json' });
+      const u = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = u;
+      a.download = `TSL_PUT_${app.signerId}_supplement_${Date.now()}.json`;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(u), 1500);
+    }
+
+    // Assistant Spacebar hotkey when &assist=eva is active
+    window.addEventListener('keydown', (e) => {
+      if (!isAssistSpaceHotkeyEnabled()) return;
+      if (e.code !== 'Space' && e.key !== ' ') return;
+      const recView = document.getElementById('view-record');
+      if (!recView || recView.classList.contains('hidden')) return;
+      const tag = (e.target && e.target.tagName) ? e.target.tagName.toUpperCase() : '';
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+      if (app.phase === 'idle') {
+        e.preventDefault();
+        startCountdownThenRecord();
+      } else if (app.phase === 'recording') {
+        e.preventDefault();
+        stopCurrentRecording('button');
+      }
+    });
+  </script>
+</body>
+</html>

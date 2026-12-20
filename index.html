@@ -379,7 +379,7 @@
 
         <input id="sampleSearchInput" type="text" placeholder="🔍 搜尋句型、手形、落點標籤或語者編號（如 D01、table_under）..." oninput="renderSampleList()" />
 
-        <div class="grid-2">
+        <div class="grid-2" style="grid-template-columns:repeat(3,minmax(0,1fr));">
           <select id="filterGroundSelect" onchange="renderSampleList()">
             <option value="">全部參照物 (ground)</option>
             <option value="table">桌子 (table)</option>
@@ -392,6 +392,11 @@
             <option value="under">下 (under)</option>
             <option value="in">裡面 (in)</option>
             <option value="top_level">最上層 (top_level)</option>
+          </select>
+          <select id="filterBatchSelect" onchange="renderSampleList()">
+            <option value="">全部批次</option>
+            <option value="supplement">補錄（補錄_4物品_1220）</option>
+            <option value="main">正式批（不含補錄）</option>
           </select>
         </div>
 
@@ -443,8 +448,9 @@
               <button class="btn btn-sm btn-primary" onclick="syncPullFromGs()">⬇️ 同步下載</button>
               <button class="btn btn-sm" style="background:var(--sage);color:#fff;border-color:var(--sage);" onclick="scrollToQuickAnalysisAndRun()" title="一鍵對第 1 批真實語料執行兩步辨識 LOSO 盲測並產生混淆矩陣、散佈圖與 CSV">📊 產生分析報告</button>
               <button class="btn btn-sm" onclick="copyShareableGsLink()" title="複製獨立乾淨的受試者錄製頁 (record.html) 專屬連結，對方看不到任何後台設定">🔒 複製受試者連結</button>
+              <button id="btnGenerateSupplementLinks" class="btn btn-sm" style="border-color:var(--sage);color:var(--sage);font-weight:700;" onclick="toggleSupplementLinksPanel()" title="列出 P01、P02、P04–P10（略過 P03）的獨立補錄頁 supplement.html 連結，可一鍵複製">🔗 產生補錄連結</button>
               <label style="display:inline-flex;align-items:center;gap:4px;font-size:11px;cursor:pointer;" title="勾選後複製的連結會加上 &video=1，受試者頁將預設同時錄真人影片（受試者仍可自行改回只錄骨架）">
-                <input id="chkLinkWithVideo" type="checkbox" />
+                <input id="chkLinkWithVideo" type="checkbox" onchange="if(!document.getElementById('supplementLinksPanel')?.classList.contains('hidden')) renderSupplementLinksPanel()" />
                 <span>連結預設錄真人影片</span>
               </label>
               <button class="btn btn-sm" onclick="openPhoneUploadPage()" title="研究者專用：把手機錄的影片逐格跑 MediaPipe 補登進同一張試算表">📱 手機影片補登頁</button>
@@ -453,6 +459,18 @@
             </div>
           </div>
           <div id="gsSyncMessage" class="muted" style="font-size:11px;">綁定後，真實語料會自動寫入 Google 試算表，完整骨架 JSON 與影片以「限制存取」存進 Google 硬碟（示範資料絕不混入真實資料庫）。</div>
+          <div id="supplementLinksPanel" class="subcard space-y-sm hidden" style="border-color:var(--sage);background:#f4faf7;">
+            <div class="between">
+              <span style="font-size:12px;font-weight:800;color:var(--sage);">🔗 補錄專屬連結清單（supplement.html · P01、P02、P04–P10，不含 P03）</span>
+              <div class="row" style="gap:6px;">
+                <button type="button" class="btn btn-sm" onclick="copySingleSupplementLink('PILOT-EVA', this)">🧪 複製 PILOT-EVA 試錄連結</button>
+                <button type="button" class="btn btn-sm btn-primary" onclick="copyAllSupplementLinks(this)">📋 複製全部 9 人連結</button>
+                <button type="button" class="btn btn-sm" onclick="toggleSupplementLinksPanel(false)">✕ 關閉</button>
+              </div>
+            </div>
+            <div id="supplementLinksNote" class="muted" style="font-size:11px;"></div>
+            <div id="supplementLinksList" class="space-y-sm" style="display:grid;grid-template-columns:1fr;gap:6px;"></div>
+          </div>
         </div>
 
         <div id="undoDeleteBar" class="subcard between hidden" style="border-color:var(--warn);font-size:12px;">
@@ -501,6 +519,11 @@
             <label style="font-size:12px;display:inline-flex;align-items:center;gap:4px;cursor:pointer;" title="依每位受試者自己的所有句子特徵中位數與標準差校正（不含答案標籤）">
               <input id="qaSignerNorm" type="checkbox" checked onchange="if(state.lastQuickAnalysis) runQuickPresentationAnalysis()" /> 每人標準化（依每位受試者自己的手語空間校正）
             </label>
+            <select id="qaBatchFilterSelect" style="width:auto;font-size:12px;" onchange="if(state.lastQuickAnalysis) runQuickPresentationAnalysis()" title="篩選全部批次、僅補錄（補錄_4物品_1220）或僅正式批">
+              <option value="all" selected>批次：全部（含補錄）</option>
+              <option value="supplement">批次：僅補錄（補錄_4物品_1220）</option>
+              <option value="main">批次：僅正式批（不含補錄）</option>
+            </select>
             <label style="font-size:12px;display:inline-flex;align-items:center;gap:4px;cursor:pointer;">
               <input id="qaOnlyPBatch" type="checkbox" checked onchange="if(state.lastQuickAnalysis) runQuickPresentationAnalysis()" /> 僅第 1 批 P 開頭受試者
             </label>
@@ -4399,6 +4422,13 @@
 
     function sendSampleToRecognizer(id) { switchTab('recognize'); document.getElementById('recogDbSelect').value = id; runDbSampleRecognition(); }
 
+    function isSupplementSample(s) {
+      if (!s) return false;
+      const b = String(s.batch || '').trim();
+      const tg = String(s.taskGroup || '').trim().toLowerCase();
+      return b.includes('補錄') || tg === 'supplement';
+    }
+
     function renderSampleList() {
       state.samples.forEach(normalizeSamplePlacementFields);
       rebuildHandshapePrototypes();
@@ -4411,9 +4441,12 @@
       const q = (document.getElementById('sampleSearchInput')?.value || '').trim().toLowerCase();
       const filterGround = document.getElementById('filterGroundSelect')?.value || '';
       const filterRelation = document.getElementById('filterRelationSelect')?.value || '';
+      const filterBatch = document.getElementById('filterBatchSelect')?.value || '';
       const list = state.samples.filter(s => {
         if (filterGround && (s.ground || 'table') !== filterGround) return false;
         if (filterRelation && (s.relation || 'on') !== filterRelation) return false;
+        if (filterBatch === 'supplement' && !isSupplementSample(s)) return false;
+        if (filterBatch === 'main' && isSupplementSample(s)) return false;
         if (!q) return true;
         const obj = state.objects.find(o => o.id === s.objectId);
         const feat = (s.objectFeature || obj?.shapeDesc || '').toLowerCase();
@@ -4422,7 +4455,9 @@
         const ds = (s.dataSource || '').toLowerCase();
         const pl = buildPlacementLabel(s.ground, s.relation).toLowerCase();
         const plZh = formatPlacementZh(s.ground, s.relation).toLowerCase();
-        return (s.label||'').toLowerCase().includes(q) || (s.signerId||'').toLowerCase().includes(q) || (s.dhShape||'').toLowerCase().includes(q) || feat.includes(q) || tag.includes(q) || rev.includes(q) || ds.includes(q) || pl.includes(q) || plZh.includes(q);
+        const bat = (s.batch || '').toLowerCase();
+        const sentId = (s.sentenceId || '').toLowerCase();
+        return (s.label||'').toLowerCase().includes(q) || (s.signerId||'').toLowerCase().includes(q) || (s.dhShape||'').toLowerCase().includes(q) || feat.includes(q) || tag.includes(q) || rev.includes(q) || ds.includes(q) || pl.includes(q) || plZh.includes(q) || bat.includes(q) || sentId.includes(q);
       });
       const mkOpts = (arr, cur) => arr.map(([v, lbl]) => `<option value="${v}" ${v === (cur || '') ? 'selected' : ''}>${lbl}</option>`).join('');
       const groundOpts = GROUND_OPTIONS.map(g => [g.value, `${g.value} — ${g.zh}`]);
@@ -4445,6 +4480,7 @@
         const typeBadge = s.clipType === 'word_handshape' ? '🖐️ 手形教學' : (s.clipType === 'word_noun' ? '單詞：名詞' : (s.clipType === 'word_loc' ? '單詞：處所' : (s.sentenceId || (r ? r.code : '句子'))));
         const statusPills = [
           plBadge,
+          isSupplementSample(s) ? '<span class="pill" style="color:#0f766e;border-color:#0f766e;background:#f0fdfa;">補錄</span>' : '',
           ds === 'demo' ? '<span class="pill" style="color:var(--muted);">demo</span>' : '<span class="pill" style="color:var(--sage);border-color:var(--sage);">real</span>',
           rev === '待人工確認' ? '<span class="pill" style="color:var(--warn);border-color:var(--warn);">⚠️ 待人工確認</span>' : '',
           rev === 'duplicate' ? '<span class="pill" style="color:var(--primary);border-color:var(--primary);">duplicate</span>' : '',
@@ -6860,6 +6896,7 @@
 
     function runQuickPresentationAnalysis() {
       const trimMode = document.getElementById('qaTrimModeSelect')?.value || 'trimmed';
+      const batchFilter = document.getElementById('qaBatchFilterSelect')?.value || 'all';
       const onlyP = Boolean(document.getElementById('qaOnlyPBatch')?.checked);
       const includeOldD = Boolean(document.getElementById('qaIncludeOldD')?.checked);
       const method = document.getElementById('qaMethodSelect')?.value || 'prototype';
@@ -6879,6 +6916,8 @@
         if ((s.clipType || 'sentence') !== 'sentence') return false;
         if (!s.frames || s.frames.length < 4) return false;
         if (!PLACEMENT_CLASSES_5.includes(s.placementLabel)) return false;
+        if (batchFilter === 'supplement' && !isSupplementSample(s)) return false;
+        if (batchFilter === 'main' && isSupplementSample(s)) return false;
         if (onlyP) {
           const sid = String(s.signerId || '').trim();
           const okP = /^P\d+/i.test(sid);
@@ -9928,6 +9967,9 @@
         localStorage.removeItem('TSL_GS_ENDPOINT');
         if (badge) { badge.textContent = '尚未設定網址'; badge.style.color = 'var(--muted)'; }
       }
+      if (!document.getElementById('supplementLinksPanel')?.classList.contains('hidden')) {
+        renderSupplementLinksPanel();
+      }
     }
 
     // Build EXACT same 47-column Google Sheet payload as record.html & google_apps_script.gs v2.2!
@@ -10555,7 +10597,7 @@
             if (!d?.ok) {
               const errStr = String(d?.error || '批次更新失敗');
               if (errStr.includes('Unknown action')) {
-                throw new Error('Apps Script 尚未更新至 v2.14（缺少 bulk_update_trim_fields），請貼上 v2.14 並用「管理部署作業 → 建立新版本」重新部署後再按一次！');
+                throw new Error('Apps Script 尚未更新至 v2.15（缺少 bulk_update_trim_fields），請貼上 v2.15 並用「管理部署作業 → 建立新版本」重新部署後再按一次！');
               }
               throw new Error(errStr);
             }
@@ -10604,6 +10646,97 @@
         });
       } else {
         prompt('請複製以下受試者專屬錄製連結：', shareUrl);
+      }
+    }
+
+    // Part 7 §5: Supplement link generator for existing signers (P01, P02, P04–P10; skips P03)
+    const INDEX_SUPPLEMENT_SIGNERS = ['P01', 'P02', 'P04', 'P05', 'P06', 'P07', 'P08', 'P09', 'P10'];
+
+    function buildSupplementUrlForSigner(signerId) {
+      const url = getGsEndpoint();
+      const base = window.location.href.split('?')[0];
+      const supPageUrl = new URL('supplement.html', base).href;
+      const withVideo = Boolean(document.getElementById('chkLinkWithVideo')?.checked);
+      const qs = new URLSearchParams();
+      if (url) {
+        qs.set('k', btoa(unescape(encodeURIComponent(url))));
+      }
+      qs.set('signer', String(signerId || '').trim());
+      if (withVideo) qs.set('video', '1');
+      return `${supPageUrl}?${qs.toString()}`;
+    }
+
+    function renderSupplementLinksPanel() {
+      const listEl = document.getElementById('supplementLinksList');
+      const noteEl = document.getElementById('supplementLinksNote');
+      if (!listEl) return;
+      const url = getGsEndpoint();
+      const withVideo = Boolean(document.getElementById('chkLinkWithVideo')?.checked);
+      if (noteEl) {
+        noteEl.innerHTML = url
+          ? `✅ 已自動帶入 Apps Script 連線參數（<code>?k=...</code>）${withVideo ? '與 <code>&amp;video=1</code>（預設錄真人影片）' : '（預設只錄骨架）'}，直接複製傳給對應受試者即可。`
+          : `⚠️ 尚未設定上方 Apps Script 網址，目前產生的連結尚未帶入 <code>?k=</code>；建議先貼上 Apps Script 網址再複製傳給受試者！`;
+      }
+      listEl.innerHTML = INDEX_SUPPLEMENT_SIGNERS.map(sid => {
+        const link = buildSupplementUrlForSigner(sid);
+        const safeLink = link.replace(/"/g, '&quot;');
+        return `<div class="row" style="gap:6px;background:#fff;border:1px solid var(--border);border-radius:8px;padding:6px 8px;">
+          <span class="pill" style="min-width:44px;justify-content:center;color:var(--sage);border-color:var(--sage);font-weight:800;">${sid}</span>
+          <input type="text" readonly value="${safeLink}" data-supplement-signer="${sid}" style="flex:1;font-size:11px;padding:4px 8px;background:var(--surface-alt);" onclick="this.select()" />
+          <button type="button" class="btn btn-sm" onclick="copySingleSupplementLink('${sid}', this)">📋 複製</button>
+        </div>`;
+      }).join('');
+    }
+
+    function toggleSupplementLinksPanel(forceState) {
+      const panel = document.getElementById('supplementLinksPanel');
+      if (!panel) return;
+      const shouldShow = (typeof forceState === 'boolean') ? forceState : panel.classList.contains('hidden');
+      if (shouldShow) {
+        renderSupplementLinksPanel();
+        panel.classList.remove('hidden');
+      } else {
+        panel.classList.add('hidden');
+      }
+    }
+
+    function copySingleSupplementLink(signerId, btnEl) {
+      const link = buildSupplementUrlForSigner(signerId);
+      const finish = () => {
+        const msg = document.getElementById('gsSyncMessage');
+        if (msg) msg.textContent = `🔗 已複製 ${signerId} 的專屬補錄連結！`;
+        if (btnEl) {
+          const orig = btnEl.textContent;
+          btnEl.textContent = '✅ 已複製';
+          setTimeout(() => { btnEl.textContent = orig; }, 1400);
+        }
+      };
+      if (navigator.clipboard?.writeText) {
+        navigator.clipboard.writeText(link).then(finish).catch(() => {
+          prompt(`請複製 ${signerId} 的補錄連結：`, link);
+        });
+      } else {
+        prompt(`請複製 ${signerId} 的補錄連結：`, link);
+      }
+    }
+
+    function copyAllSupplementLinks(btnEl) {
+      const lines = INDEX_SUPPLEMENT_SIGNERS.map(sid => `${sid}: ${buildSupplementUrlForSigner(sid)}`).join('\n');
+      const finish = () => {
+        const msg = document.getElementById('gsSyncMessage');
+        if (msg) msg.textContent = `📋 已複製全部 ${INDEX_SUPPLEMENT_SIGNERS.length} 位受試者（P01、P02、P04–P10）的補錄連結！`;
+        if (btnEl) {
+          const orig = btnEl.textContent;
+          btnEl.textContent = '✅ 已複製全部';
+          setTimeout(() => { btnEl.textContent = orig; }, 1600);
+        }
+      };
+      if (navigator.clipboard?.writeText) {
+        navigator.clipboard.writeText(lines).then(finish).catch(() => {
+          prompt('請複製全部補錄連結：', lines);
+        });
+      } else {
+        prompt('請複製全部補錄連結：', lines);
       }
     }
 
