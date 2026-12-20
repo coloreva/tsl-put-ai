@@ -941,13 +941,15 @@
       readyGateWaitMs: 0,
       readyGateTimeout: false,
       triggerMode: '', // rise | already_up | timeout
+      triggerHand: '', // dominant | non_dominant | both | ''
       triggerMs: null,
       triggerLineY: TRIGGER_LINE_Y,
       triggerState: {
         initialized: false,
-        sawBelowLine: false,
+        sawBothBelowLine: false,
         startedAlreadyUp: false,
-        aboveConsec: 0,
+        dhAboveConsec: 0,
+        ndhAboveConsec: 0,
         lastEvaluatedFrame: null
       },
       preRollFrames: [],
@@ -1646,15 +1648,18 @@
       return true;
     }
 
-    function getDominantHandCenter(frame) {
-      const dh = frame?.dominant;
-      if (!dh || dh.occluded || !Array.isArray(dh.landmarks) || dh.landmarks.length < 21) return null;
+    function getHandCenter(hand) {
+      if (!hand || hand.occluded || !Array.isArray(hand.landmarks) || hand.landmarks.length < 21) return null;
       let sx = 0, sy = 0, n = 0;
-      for (let i = 0; i < dh.landmarks.length; i++) {
-        const x = Number(dh.landmarks[i]?.x), y = Number(dh.landmarks[i]?.y);
+      for (let i = 0; i < hand.landmarks.length; i++) {
+        const x = Number(hand.landmarks[i]?.x), y = Number(hand.landmarks[i]?.y);
         if (!isNaN(x) && !isNaN(y)) { sx += x; sy += y; n++; }
       }
       return n > 0 ? { x: sx / n, y: sy / n } : null;
+    }
+
+    function getDominantHandCenter(frame) {
+      return getHandCenter(frame?.dominant);
     }
 
     function estimateClipShoulderWidth(list, recTickStats = null) {
@@ -1741,28 +1746,38 @@
       const trimStartMs = getTs(list[effStartIdx], effStartIdx);
       const trimEndMs = getTs(list[effEndIdx], effEndIdx);
 
-      // Part 5 §4: sign_start_ms = max(0, triggerMs - 200) when invisible trigger line fired;
-      // fallback to Part 4 §5 legacy first-move (> shW * 0.15) estimation when triggerMs is absent
+      // Part 5 §4 + Part 6 §3–§4: sign_start_ms = max(0, triggerMs - 200) when trigger fired;
+      // fallback to legacy first-move (> shW * 0.15) checking BOTH dominant and non-dominant hands
       const hasTriggerMs = opts.triggerMs !== null && opts.triggerMs !== undefined && opts.triggerMs !== '' && !isNaN(Number(opts.triggerMs));
       let signStartMs = trimStartMs;
       if (hasTriggerMs) {
         signStartMs = Math.max(0, Math.round(Number(opts.triggerMs) - SIGN_START_PRE_MS));
       } else {
         const medianShW = estimateClipShoulderWidth(list, st);
-        let anchor = null;
+        let dhAnchor = null;
+        let ndhAnchor = null;
         for (let i = effStartIdx; i < list.length; i++) {
-          const c = getDominantHandCenter(list[i]);
-          if (!c) continue;
-          if (!anchor) {
-            anchor = c;
-            continue;
-          }
           const shW = (typeof list[i]?.pose?.shWidth === 'number' && list[i].pose.shWidth > 0.08)
             ? list[i].pose.shWidth
             : medianShW;
-          if (Math.hypot(c.x - anchor.x, c.y - anchor.y) > shW * SIGN_START_DISP_SH_MULT) {
-            signStartMs = Math.max(0, getTs(list[i], i) - SIGN_START_PRE_MS);
-            break;
+          const thresh = shW * SIGN_START_DISP_SH_MULT;
+          const dhC = getHandCenter(list[i]?.dominant);
+          if (dhC) {
+            if (!dhAnchor) {
+              dhAnchor = dhC;
+            } else if (Math.hypot(dhC.x - dhAnchor.x, dhC.y - dhAnchor.y) > thresh) {
+              signStartMs = Math.max(0, getTs(list[i], i) - SIGN_START_PRE_MS);
+              break;
+            }
+          }
+          const ndhC = getHandCenter(list[i]?.nonDominant);
+          if (ndhC) {
+            if (!ndhAnchor) {
+              ndhAnchor = ndhC;
+            } else if (Math.hypot(ndhC.x - ndhAnchor.x, ndhC.y - ndhAnchor.y) > thresh) {
+              signStartMs = Math.max(0, getTs(list[i], i) - SIGN_START_PRE_MS);
+              break;
+            }
           }
         }
       }
@@ -2217,9 +2232,9 @@
       }
     }
 
-    // Part 5 §2: Invisible Trigger Line — triggers immediately on rising edge (below/missing -> above TRIGGER_LINE_Y for 3 consecutive frames)
-    // - Already raised at end of countdown -> waits for hand to drop first; if still raised for 3s -> starts with trigger_mode = 'already_up'
-    // - 8s without trigger -> starts with trigger_mode = 'timeout'
+    // Part 5 §2 + Part 6 §1–§2: Invisible Trigger Line — triggers on EITHER dominant OR non-dominant hand rising above TRIGGER_LINE_Y for 3 consecutive frames
+    // - Already raised (either hand above line at countdown end) -> waits for BOTH hands to drop below line first; if still not lowered after 3s -> starts with trigger_mode = 'already_up'
+    // - 8s without trigger -> starts with trigger_mode = 'timeout', trigger_hand = ''
     function evaluateReadyGate(frame, now = performance.now(), opts = {}) {
       if (app.phase !== 'ready_gate') return;
       const st = app.triggerState;
@@ -2232,35 +2247,47 @@
         app.lastPreRollPushAt = now;
       }
 
+      const dhCenter = getHandCenter(frame?.dominant);
+      const ndhCenter = getHandCenter(frame?.nonDominant);
+      const dhAbove = Boolean(dhCenter && dhCenter.y < TRIGGER_LINE_Y);
+      const ndhAbove = Boolean(ndhCenter && ndhCenter.y < TRIGGER_LINE_Y);
+      const anyAbove = dhAbove || ndhAbove;
+      const bothDown = !dhAbove && !ndhAbove;
+
       const isNewFrame = !fromPoll || (frame !== st.lastEvaluatedFrame);
       if (isNewFrame) {
         st.lastEvaluatedFrame = frame;
-        const dhCenter = getDominantHandCenter(frame);
-        const isAboveLine = Boolean(dhCenter && dhCenter.y < TRIGGER_LINE_Y);
 
         if (!st.initialized) {
           st.initialized = true;
-          if (isAboveLine) {
+          if (anyAbove) {
             st.startedAlreadyUp = true;
-            st.sawBelowLine = false;
-            st.aboveConsec = 0;
+            st.sawBothBelowLine = false;
+            st.dhAboveConsec = 0;
+            st.ndhAboveConsec = 0;
           } else {
             st.startedAlreadyUp = false;
-            st.sawBelowLine = true;
-            st.aboveConsec = 0;
+            st.sawBothBelowLine = true;
+            st.dhAboveConsec = 0;
+            st.ndhAboveConsec = 0;
           }
-        } else if (!isAboveLine) {
-          // Hand is below the invisible trigger line (y >= TRIGGER_LINE_Y) or absent -> armed for rising edge
-          st.sawBelowLine = true;
+        } else if (bothDown) {
+          // Both hands are below the invisible trigger line (y >= TRIGGER_LINE_Y) or absent -> armed for rising edge
+          st.sawBothBelowLine = true;
           st.startedAlreadyUp = false;
-          st.aboveConsec = 0;
-        } else if (st.sawBelowLine) {
-          // Rising edge: hand moved from below/absent to above TRIGGER_LINE_Y
-          st.aboveConsec++;
-          if (st.aboveConsec >= TRIGGER_CONSEC_FRAMES) {
+          st.dhAboveConsec = 0;
+          st.ndhAboveConsec = 0;
+        } else if (st.sawBothBelowLine) {
+          // Rising edge: either dominant or non-dominant hand crossed from below/absent to above TRIGGER_LINE_Y
+          st.dhAboveConsec = dhAbove ? (st.dhAboveConsec + 1) : 0;
+          st.ndhAboveConsec = ndhAbove ? (st.ndhAboveConsec + 1) : 0;
+          const dhReady = st.dhAboveConsec >= TRIGGER_CONSEC_FRAMES;
+          const ndhReady = st.ndhAboveConsec >= TRIGGER_CONSEC_FRAMES;
+          if (dhReady || ndhReady) {
             app.readyGateWaitMs = Math.round(waitElapsed);
             app.readyGateTimeout = false;
             app.triggerMode = 'rise';
+            app.triggerHand = (dhReady && ndhReady) ? 'both' : (dhReady ? 'dominant' : 'non_dominant');
             app.triggerLineY = TRIGGER_LINE_Y;
             clearHandsFreeTimers(false);
             startActualRecording(now);
@@ -2269,22 +2296,24 @@
         }
       }
 
-      // If hand was already raised above the line when countdown ended and stayed up >= 3s -> start directly ('already_up')
-      if (st.startedAlreadyUp && !st.sawBelowLine && waitElapsed >= TRIGGER_ALREADY_UP_TIMEOUT_MS) {
+      // If either hand was already raised above the line when countdown ended and both never dropped within 3s -> start ('already_up')
+      if (st.startedAlreadyUp && !st.sawBothBelowLine && waitElapsed >= TRIGGER_ALREADY_UP_TIMEOUT_MS) {
         app.readyGateWaitMs = Math.round(waitElapsed);
         app.readyGateTimeout = false;
         app.triggerMode = 'already_up';
+        app.triggerHand = (dhAbove && ndhAbove) ? 'both' : (dhAbove ? 'dominant' : (ndhAbove ? 'non_dominant' : ''));
         app.triggerLineY = TRIGGER_LINE_Y;
         clearHandsFreeTimers(false);
         startActualRecording(now);
         return;
       }
 
-      // Safety 8s timeout -> start anyway ('timeout')
+      // Safety 8s timeout -> start anyway ('timeout', trigger_hand = '')
       if (waitElapsed >= TRIGGER_TIMEOUT_MS) {
         app.readyGateWaitMs = Math.round(waitElapsed);
         app.readyGateTimeout = true;
         app.triggerMode = 'timeout';
+        app.triggerHand = '';
         app.triggerLineY = TRIGGER_LINE_Y;
         clearHandsFreeTimers(false);
         startActualRecording(now);
@@ -2521,9 +2550,10 @@
       app.readyGateWaitMs = 0;
       app.readyGateTimeout = false;
       app.triggerMode = '';
+      app.triggerHand = '';
       app.triggerMs = null;
       app.triggerLineY = TRIGGER_LINE_Y;
-      app.triggerState = { initialized: false, sawBelowLine: false, startedAlreadyUp: false, aboveConsec: 0, lastEvaluatedFrame: null };
+      app.triggerState = { initialized: false, sawBothBelowLine: false, startedAlreadyUp: false, dhAboveConsec: 0, ndhAboveConsec: 0, lastEvaluatedFrame: null };
       app.preRollFrames = [];
       app.lastPreRollPushAt = 0;
       app.preRollMediaRecorderActive = false;
@@ -2681,9 +2711,10 @@
       app.readyGateWaitMs = 0;
       app.readyGateTimeout = false;
       app.triggerMode = '';
+      app.triggerHand = '';
       app.triggerMs = null;
       app.triggerLineY = TRIGGER_LINE_Y;
-      app.triggerState = { initialized: false, sawBelowLine: false, startedAlreadyUp: false, aboveConsec: 0, lastEvaluatedFrame: null };
+      app.triggerState = { initialized: false, sawBothBelowLine: false, startedAlreadyUp: false, dhAboveConsec: 0, ndhAboveConsec: 0, lastEvaluatedFrame: null };
       app.preRollFrames = [];
       app.lastPreRollPushAt = 0;
       app.autoStopRestStartMs = null;
@@ -2957,7 +2988,8 @@
       const dhRaw = trimInfo.dh_rate_raw;
       const lowDh = dhTrim < 80;
       const stopModeZh = app.stopMode === 'auto_rest' ? '自動停止 (auto_rest)' : (app.stopMode === 'timeout_12s' ? '12 秒上限 (timeout_12s)' : '手動按鍵 (button)');
-      const trigZh = app.triggerMode ? `觸發 ${app.triggerMode}${app.triggerMs !== null ? ` @${app.triggerMs}ms` : ''} · ` : '';
+      const trigHandPart = app.triggerHand ? `/${app.triggerHand}` : '';
+      const trigZh = app.triggerMode ? `觸發 ${app.triggerMode}${trigHandPart}${app.triggerMs !== null ? ` @${app.triggerMs}ms` : ''} · ` : '';
       const gateTag = `${trigZh}等待 ${app.readyGateWaitMs}ms${app.readyGateTimeout ? ' (超時)' : ''} · ${stopModeZh}`;
       const qBox = document.getElementById('reviewQualityBox');
       const retakeBtn = document.getElementById('btnRetake');
@@ -3230,12 +3262,13 @@
       row.sign_start_ms = trimInfo.sign_start_ms;
       row.sign_end_ms = trimInfo.sign_end_ms;
 
-      // Part 5 §6: Attach trigger_mode, trigger_ms, trigger_line_y
+      // Part 5 §6 + Part 6 §2: Attach trigger_mode, trigger_ms, trigger_line_y, trigger_hand
       row.trigger_mode = app.triggerMode || '';
       row.trigger_ms = (app.triggerMs !== null && app.triggerMs !== undefined && !isNaN(Number(app.triggerMs)))
         ? Math.max(0, Math.round(Number(app.triggerMs)))
         : '';
       row.trigger_line_y = Number(app.triggerLineY ?? TRIGGER_LINE_Y);
+      row.trigger_hand = app.triggerHand || '';
 
       // 4 & 3e: Raw video filename adds _raw (when recording raw video)
       const prevCnt = Number(app.submitCounts[task.sentenceId] || 0);
@@ -3282,6 +3315,7 @@
           trigger_mode: row.trigger_mode,
           trigger_ms: row.trigger_ms,
           trigger_line_y: row.trigger_line_y,
+          trigger_hand: row.trigger_hand,
           stop_mode: row.stop_mode
         },
         fps: row.actual_fps,

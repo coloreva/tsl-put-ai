@@ -2096,15 +2096,18 @@
       return true;
     }
 
-    function getDominantHandCenter(frame) {
-      const dh = frame?.dominant;
-      if (!dh || dh.occluded || !Array.isArray(dh.landmarks) || dh.landmarks.length < 21) return null;
+    function getHandCenter(hand) {
+      if (!hand || hand.occluded || !Array.isArray(hand.landmarks) || hand.landmarks.length < 21) return null;
       let sx = 0, sy = 0, n = 0;
-      for (let i = 0; i < dh.landmarks.length; i++) {
-        const x = Number(dh.landmarks[i]?.x), y = Number(dh.landmarks[i]?.y);
+      for (let i = 0; i < hand.landmarks.length; i++) {
+        const x = Number(hand.landmarks[i]?.x), y = Number(hand.landmarks[i]?.y);
         if (!isNaN(x) && !isNaN(y)) { sx += x; sy += y; n++; }
       }
       return n > 0 ? { x: sx / n, y: sy / n } : null;
+    }
+
+    function getDominantHandCenter(frame) {
+      return getHandCenter(frame?.dominant);
     }
 
     function estimateClipShoulderWidth(list) {
@@ -2183,28 +2186,38 @@
       const trimStartMs = getTs(list[effStartIdx], effStartIdx);
       const trimEndMs = getTs(list[effEndIdx], effEndIdx);
 
-      // Part 5 §4: sign_start_ms = max(0, triggerMs - 200) when invisible trigger line fired;
-      // fallback to Part 4 §5 legacy first-move (> shW * 0.15) estimation when triggerMs is absent
+      // Part 5 §4 + Part 6 §3–§4: sign_start_ms = max(0, triggerMs - 200) when trigger fired;
+      // fallback to legacy first-move (> shW * 0.15) checking BOTH dominant and non-dominant hands
       const hasTriggerMs = opts.triggerMs !== null && opts.triggerMs !== undefined && opts.triggerMs !== '' && !isNaN(Number(opts.triggerMs));
       let signStartMs = trimStartMs;
       if (hasTriggerMs) {
         signStartMs = Math.max(0, Math.round(Number(opts.triggerMs) - SIGN_START_PRE_MS));
       } else {
         const medianShW = estimateClipShoulderWidth(list);
-        let anchor = null;
+        let dhAnchor = null;
+        let ndhAnchor = null;
         for (let i = effStartIdx; i < list.length; i++) {
-          const c = getDominantHandCenter(list[i]);
-          if (!c) continue;
-          if (!anchor) {
-            anchor = c;
-            continue;
-          }
           const shW = (typeof list[i]?.pose?.shWidth === 'number' && list[i].pose.shWidth > 0.08)
             ? list[i].pose.shWidth
             : medianShW;
-          if (Math.hypot(c.x - anchor.x, c.y - anchor.y) > shW * SIGN_START_DISP_SH_MULT) {
-            signStartMs = Math.max(0, getTs(list[i], i) - SIGN_START_PRE_MS);
-            break;
+          const thresh = shW * SIGN_START_DISP_SH_MULT;
+          const dhC = getHandCenter(list[i]?.dominant);
+          if (dhC) {
+            if (!dhAnchor) {
+              dhAnchor = dhC;
+            } else if (Math.hypot(dhC.x - dhAnchor.x, dhC.y - dhAnchor.y) > thresh) {
+              signStartMs = Math.max(0, getTs(list[i], i) - SIGN_START_PRE_MS);
+              break;
+            }
+          }
+          const ndhC = getHandCenter(list[i]?.nonDominant);
+          if (ndhC) {
+            if (!ndhAnchor) {
+              ndhAnchor = ndhC;
+            } else if (Math.hypot(ndhC.x - ndhAnchor.x, ndhC.y - ndhAnchor.y) > thresh) {
+              signStartMs = Math.max(0, getTs(list[i], i) - SIGN_START_PRE_MS);
+              break;
+            }
           }
         }
       }
@@ -10021,7 +10034,8 @@
             sign_end_ms: ti.sign_end_ms,
             trigger_mode: s.triggerMode || '',
             trigger_ms: s.triggerMs !== undefined ? s.triggerMs : '',
-            trigger_line_y: s.triggerLineY !== undefined ? s.triggerLineY : ''
+            trigger_line_y: s.triggerLineY !== undefined ? s.triggerLineY : '',
+            trigger_hand: s.triggerHand || ''
           };
         })()
       };
@@ -10371,6 +10385,7 @@
             triggerMode: String(r.trigger_mode || '').trim(),
             triggerMs: r.trigger_ms !== undefined && r.trigger_ms !== '' ? Number(r.trigger_ms) : '',
             triggerLineY: r.trigger_line_y !== undefined && r.trigger_line_y !== '' ? Number(r.trigger_line_y) : '',
+            triggerHand: String(r.trigger_hand || '').trim(),
             frames
           });
           state.samples = state.samples.filter(x => x.id !== smp.id);
