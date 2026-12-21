@@ -888,6 +888,26 @@
           <button type="button" class="btn btn-sm" onclick="closeOverlayVideo()">✕ 關閉影片疊圖</button>
         </div>
 
+        <!-- Part 11: 辨識頁片段下拉選單篩選（語者／批次） -->
+        <div class="row" style="gap:8px;flex-wrap:wrap;align-items:center;font-size:12px;">
+          <label style="display:inline-flex;align-items:center;gap:4px;">
+            <span class="muted">語者：</span>
+            <select id="recogFilterSignerSelect" style="width:auto;font-size:12px;min-width:96px;" onchange="onRecogFilterChange()">
+              <option value="">全部</option>
+            </select>
+          </label>
+          <label style="display:inline-flex;align-items:center;gap:4px;">
+            <span class="muted">批次：</span>
+            <select id="recogFilterBatchSelect" style="width:auto;font-size:12px;min-width:100px;" onchange="onRecogFilterChange()">
+              <option value="all" selected>全部</option>
+              <option value="main">正式批</option>
+              <option value="supplement">補錄</option>
+              <option value="retake">重錄</option>
+            </select>
+          </label>
+          <span id="recogFilterCountPill" class="pill" style="font-size:11px;">—</span>
+        </div>
+
         <div class="between" style="gap:8px;flex-wrap:wrap;">
           <div class="row" style="flex-wrap:wrap;">
             <span class="muted">真實語料樣本：</span>
@@ -4482,7 +4502,19 @@
       document.getElementById('recMessage').textContent = `↩ 已復原「${restored.label}」！`;
     }
 
-    function sendSampleToRecognizer(id) { switchTab('recognize'); document.getElementById('recogDbSelect').value = id; runDbSampleRecognition(); }
+    function sendSampleToRecognizer(id) {
+      switchTab('recognize');
+      const sel = document.getElementById('recogDbSelect');
+      if (sel && !Array.from(sel.options).some(o => o.value === id)) {
+        const sFilt = document.getElementById('recogFilterSignerSelect');
+        const bFilt = document.getElementById('recogFilterBatchSelect');
+        if (sFilt) sFilt.value = '';
+        if (bFilt) bFilt.value = 'all';
+        refreshRecognizerSelects();
+      }
+      if (sel) sel.value = id;
+      runDbSampleRecognition();
+    }
 
     function isSupplementSample(s) {
       if (!s) return false;
@@ -4885,6 +4917,44 @@
     }
 
     // RECOGNIZER TAB
+    // Part 11: 下拉選單標籤（[補錄] / [T2]...）、重錄判斷與排序（signer_id → sentence_id → take）
+    function isRetakeSample(s) {
+      if (!s) return false;
+      return parseSampleTakeNum(s) > 1 || String(s.batch || '').trim().startsWith('重錄');
+    }
+
+    function formatSampleSelectTags(s) {
+      if (!s) return '';
+      const suppTag = isSupplementSample(s) ? '[補錄]' : '';
+      const takeNum = parseSampleTakeNum(s);
+      const takeLabel = String(s.take || ('T' + takeNum)).trim().toUpperCase();
+      const takeTag = takeNum > 1 ? `[${takeLabel}]` : '';
+      return `${suppTag}${takeTag}`;
+    }
+
+    function compareSamplesForSelect(a, b) {
+      const sa = String(a?.signerId || 'D01').trim();
+      const sb = String(b?.signerId || 'D01').trim();
+      const cSigner = sa.localeCompare(sb, 'en', { numeric: true, sensitivity: 'base' });
+      if (cSigner !== 0) return cSigner;
+
+      const sentA = String(a?.sentenceId || a?.label || '').trim();
+      const sentB = String(b?.sentenceId || b?.label || '').trim();
+      const cSent = sentA.localeCompare(sentB, 'en', { numeric: true, sensitivity: 'base' });
+      if (cSent !== 0) return cSent;
+
+      const ta = parseSampleTakeNum(a), tb = parseSampleTakeNum(b);
+      if (ta !== tb) return ta - tb;
+
+      const tsa = parseSampleTimestampMs(a), tsb = parseSampleTimestampMs(b);
+      if (tsa !== tsb) return tsa - tsb;
+      return String(a?.id || '').localeCompare(String(b?.id || ''));
+    }
+
+    function onRecogFilterChange() {
+      refreshRecognizerSelects();
+    }
+
     function refreshRecognizerSelects() {
       const box = document.getElementById('recogScenarioBox');
       if (box) box.classList.toggle('hidden', !ENABLE_SIM_STREAM);
@@ -4897,15 +4967,42 @@
       const sel = document.getElementById('recogDbSelect');
       const prevVal = sel ? sel.value : '';
       const realSamples = state.samples.filter(s => s.dataSource !== 'demo' && s.reviewStatus !== 'duplicate' && s.frames?.length);
-      const list = realSamples.length ? realSamples : state.samples;
+      const basePool = (realSamples.length ? realSamples : state.samples).slice().sort(compareSamplesForSelect);
+
+      // Populate signer filter options dynamically while preserving active selection
+      const signerSel = document.getElementById('recogFilterSignerSelect');
+      const batchSel = document.getElementById('recogFilterBatchSelect');
+      const prevSigner = signerSel ? signerSel.value : '';
+      const uniqueSigners = [...new Set(basePool.map(s => String(s.signerId || 'D01').trim()).filter(Boolean))]
+        .sort((a, b) => a.localeCompare(b, 'en', { numeric: true, sensitivity: 'base' }));
+      if (signerSel) {
+        signerSel.innerHTML = `<option value="">全部（${uniqueSigners.length} 人）</option>` +
+          uniqueSigners.map(sid => `<option value="${sid}">${sid}</option>`).join('');
+        if (prevSigner && uniqueSigners.includes(prevSigner)) signerSel.value = prevSigner;
+      }
+
+      const activeSigner = signerSel ? signerSel.value : '';
+      const activeBatch = batchSel ? batchSel.value : 'all';
+      const list = basePool.filter(s => {
+        if (activeSigner && String(s.signerId || 'D01').trim() !== activeSigner) return false;
+        if (activeBatch === 'supplement' && !isSupplementSample(s)) return false;
+        if (activeBatch === 'retake' && !isRetakeSample(s)) return false;
+        if (activeBatch === 'main' && (isSupplementSample(s) || isRetakeSample(s))) return false;
+        return true;
+      });
+
+      const cntPill = document.getElementById('recogFilterCountPill');
+      if (cntPill) cntPill.textContent = `顯示 ${list.length} / ${basePool.length} 筆`;
+
       if (sel) {
-        sel.innerHTML = list.map(s => {
+        sel.innerHTML = list.length ? list.map(s => {
           const plZh = PLACEMENT_CLASS_META[s.placementLabel]?.zh || formatPlacementZh(s.ground, s.relation);
           const normM = normalizeManualPutFields(s.putTypeManual, s.putSubtypeManual);
           const subCode = getPutSubtypeCode(normM.subtype);
           const markTag = normM.type ? `🏷️[${normM.type}${subCode ? `·${subCode}` : ''}] ` : '';
-          return `<option value="${s.id}">${markTag}[${s.signerId || 'D01'}] ${s.label} · ${plZh} (${s.frameCount || s.frames?.length || 0}f)</option>`;
-        }).join('');
+          const extraTags = formatSampleSelectTags(s);
+          return `<option value="${s.id}">${markTag}[${s.signerId || 'D01'}]${extraTags} ${s.label} · ${plZh} (${s.frameCount || s.frames?.length || 0}f)</option>`;
+        }).join('') : '<option value="">（無符合篩選條件的片段）</option>';
         if (prevVal && list.some(s => s.id === prevVal)) sel.value = prevVal;
       }
       const cur = getActiveRecogSample();
@@ -10934,6 +11031,8 @@
 
         renderSampleList();
         renderAssignedSignersStatus();
+        refreshRecognizerSelects();
+        refreshAvatarLmSelect();
         if (state.lastQuickAnalysis) {
           runQuickPresentationAnalysis();
         }
@@ -11116,7 +11215,10 @@
     function refreshAvatarLmSelect() {
       const sel = document.getElementById('avatarLmSampleSelect');
       if (!sel) return;
-      sel.innerHTML = state.samples.map(s => `<option value="${s.id}">[${s.signerId || 'D01'}] ${s.label} (${s.frameCount}f)</option>`).join('');
+      const prevVal = sel.value;
+      const sorted = (state.samples || []).slice().sort(compareSamplesForSelect);
+      sel.innerHTML = sorted.map(s => `<option value="${s.id}">[${s.signerId || 'D01'}]${formatSampleSelectTags(s)} ${s.label} (${s.frameCount || s.frames?.length || 0}f)</option>`).join('');
+      if (prevVal && sorted.some(s => s.id === prevVal)) sel.value = prevVal;
     }
 
     function loadAvatarLandmarkSample() {
