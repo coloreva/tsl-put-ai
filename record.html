@@ -432,6 +432,21 @@
           </button>
         </div>
         <div id="signerChoiceStatus" class="signer-choice-status hidden"></div>
+        <!-- 第 9 部分：若該編號已錄完全部題目，二次確認是否重錄全部（T2／重錄_日期） -->
+        <div id="retakeConfirmBox" class="hidden" style="margin-top:12px;padding:12px 14px;border:2px solid var(--primary);border-radius:12px;background:#fff7f5;">
+          <div id="retakeConfirmPrompt" style="font-size:17px;font-weight:900;color:var(--primary);margin-bottom:6px;">
+            你已經錄完了。要重錄全部嗎？
+          </div>
+          <div id="retakeConfirmDetail" class="muted" style="font-size:13px;margin-bottom:10px;"></div>
+          <div class="signer-choice-actions">
+            <button id="btnConfirmRetakeYes" type="button" class="btn btn-primary btn-lg signer-choice-btn" onclick="confirmFullRetake(true)">
+              ✅ 要，重錄全部
+            </button>
+            <button id="btnConfirmRetakeNo" type="button" class="btn btn-lg signer-choice-btn" onclick="confirmFullRetake(false)">
+              ✕ 先不用
+            </button>
+          </div>
+        </div>
       </div>
 
       <div class="grid-2">
@@ -913,6 +928,13 @@
       assistMode: '',
       assistLockedFromUrl: false,
       tasks: getFullGroup2Tasks(),
+      take: 'T1',
+      batch: '',
+      retakePromptVisible: false,
+      retakeConfirmed: null,
+      retakeNextTake: '',
+      retakeNextBatch: '',
+      resumeCompletedSentenceIds: new Set(),
       submitCounts: {},
       taskIdx: 0,
       completed: new Set(),
@@ -1109,11 +1131,166 @@
       return assignedId;
     }
 
-    function chooseKeepOldSigner() {
+    async function querySignerProgressForRecord(endpoint, signerId) {
+      const targetUpper = String(signerId || '').trim().toUpperCase();
+      const byTake = new Map(); // takeNum -> { sentenceIds: Set, batch: string }
+      const addRec = (sid, takeStr, batchStr, revStatus) => {
+        if (!sid) return;
+        if (String(revStatus || '').trim().toLowerCase() === 'duplicate') return;
+        const tn = parseTakeNumber(takeStr);
+        if (!byTake.has(tn)) byTake.set(tn, { sentenceIds: new Set(), batch: '' });
+        const entry = byTake.get(tn);
+        entry.sentenceIds.add(String(sid).trim());
+        const b = String(batchStr || '').trim();
+        if (b && !b.includes('補錄') && !entry.batch) entry.batch = b;
+      };
+
+      // 1. Merge local IndexedDB queue & backups for this signer
+      try {
+        if (!app.queueDb) await openQueueDb();
+        if (app.queueDb) {
+          const [qItems, bItems] = await Promise.all([qGetAll('queue'), qGetAll('backups')]);
+          for (const it of (qItems || [])) {
+            const r = it?.row || {};
+            if (String(r.signer_id || it?.signer_id || '').trim().toUpperCase() === targetUpper) {
+              addRec(r.sentence_id, r.take, r.batch, r.review_status);
+            }
+          }
+          for (const it of (bItems || [])) {
+            const r = it?.data || {};
+            if (String(r.signer_id || '').trim().toUpperCase() === targetUpper) {
+              addRec(r.sentence_id, r.take, r.batch, r.review_status);
+            }
+          }
+        }
+      } catch (e) {}
+
+      // 2. Query cloud Apps Script (check_signer v2.16+ returns take breakdown; fallback to pull if older)
+      let cloudChecked = false;
+      if (endpoint) {
+        const sep = endpoint.includes('?') ? '&' : '?';
+        try {
+          const res = await fetch(`${endpoint}${sep}action=check_signer&signer_id=${encodeURIComponent(signerId)}`);
+          const d = await res.json();
+          if (d && d.ok) {
+            cloudChecked = true;
+            if (Array.isArray(d.samples_meta)) {
+              for (const sm of d.samples_meta) {
+                addRec(sm.sentence_id, sm.take, sm.batch, sm.review_status);
+              }
+            } else if (d.completed_by_take && typeof d.completed_by_take === 'object') {
+              for (const [tk, info] of Object.entries(d.completed_by_take)) {
+                const ids = Array.isArray(info) ? info : (info?.sentence_ids || []);
+                const b = (info && !Array.isArray(info)) ? (info.batch || '') : '';
+                for (const sid of ids) addRec(sid, tk, b, '');
+              }
+            } else {
+              // Apps Script v2.15 check_signer only returns flat completed_sentence_ids: pull to get accurate takes
+              let usedPull = false;
+              try {
+                const pr = await fetch(`${endpoint}${sep}action=pull`);
+                const pd = await pr.json();
+                if (pd && pd.ok && Array.isArray(pd.samples)) {
+                  usedPull = true;
+                  for (const s of pd.samples) {
+                    if (String(s.signer_id || '').trim().toUpperCase() === targetUpper) {
+                      addRec(s.sentence_id, s.take, s.batch, s.review_status);
+                    }
+                  }
+                }
+              } catch (e) {}
+              if (!usedPull && Array.isArray(d.completed_sentence_ids)) {
+                for (const sid of d.completed_sentence_ids) addRec(sid, 'T1', '', '');
+              }
+            }
+          } else if (d && /unknown action/i.test(String(d.error || ''))) {
+            const pr = await fetch(`${endpoint}${sep}action=pull`);
+            const pd = await pr.json();
+            if (pd && pd.ok && Array.isArray(pd.samples)) {
+              cloudChecked = true;
+              for (const s of pd.samples) {
+                if (String(s.signer_id || '').trim().toUpperCase() === targetUpper) {
+                  addRec(s.sentence_id, s.take, s.batch, s.review_status);
+                }
+              }
+            }
+          }
+        } catch (e) {}
+      }
+
+      const takeNums = Array.from(byTake.keys()).sort((a, b) => a - b);
+      const maxTakeNum = takeNums.length ? takeNums[takeNums.length - 1] : 1;
+      const latestEntry = byTake.get(maxTakeNum) || { sentenceIds: new Set(), batch: '' };
+      const allTasks = getFullGroup2Tasks();
+      const allIds = allTasks.map(t => t.sentenceId);
+      const completedInLatest = new Set(Array.from(latestEntry.sentenceIds).filter(id => allIds.includes(id)));
+      const allCompleted = allIds.length > 0 && allIds.every(id => completedInLatest.has(id));
+
+      return {
+        cloudChecked,
+        maxTakeNum,
+        latestTake: `T${maxTakeNum}`,
+        latestBatch: latestEntry.batch || '',
+        completedInLatest,
+        totalCount: allIds.length,
+        allCompleted
+      };
+    }
+
+    function hideRetakeConfirmBox() {
+      const box = document.getElementById('retakeConfirmBox');
+      if (box) box.classList.add('hidden');
+      app.retakePromptVisible = false;
+      app.retakeConfirmed = null;
+      app.retakeNextTake = '';
+      app.retakeNextBatch = '';
+    }
+
+    function confirmFullRetake(wantRetake) {
+      const box = document.getElementById('retakeConfirmBox');
+      const statusEl = document.getElementById('signerChoiceStatus');
+      const btnYes = document.getElementById('btnConfirmRetakeYes');
+      const btnNo = document.getElementById('btnConfirmRetakeNo');
+
+      if (wantRetake) {
+        app.retakeConfirmed = true;
+        app.retakePromptVisible = false;
+        app.take = app.retakeNextTake || 'T2';
+        app.batch = app.retakeNextBatch || formatRetakeBatchName();
+        app.resumeCompletedSentenceIds = new Set();
+        app.signerChoiceRequired = false;
+        if (box) box.classList.add('hidden');
+        if (btnYes) btnYes.classList.add('selected');
+        if (btnNo) btnNo.classList.remove('selected');
+        if (statusEl) {
+          statusEl.className = 'signer-choice-status';
+          statusEl.classList.remove('hidden');
+          statusEl.textContent = `✅ 已確認重錄全部！本次錄製將記為 ${app.signerId} · ${app.take}（批次：${app.batch}），從第 1 題重新開始。`;
+        }
+        updateWelcomeSignerUI(app.signerId, `（重錄全部：${app.take} · ${app.batch}）`);
+      } else {
+        app.retakeConfirmed = false;
+        app.signerChoiceRequired = true;
+        if (btnNo) btnNo.classList.add('selected');
+        if (btnYes) btnYes.classList.remove('selected');
+        if (statusEl) {
+          statusEl.className = 'signer-choice-status err';
+          statusEl.classList.remove('hidden');
+          statusEl.textContent = `已選擇不重錄（${app.signerId} 已完成全部題目）。若是新的受測者請按上方「🆕 我是新的受測者，取得新編號」，或可直接關閉本頁。`;
+        }
+        updateWelcomeSignerUI(app.signerId, '（已錄完全部題目・目前不重錄）');
+      }
+    }
+
+    async function chooseKeepOldSigner() {
       if (app.requestingSignerId || !app.pendingSavedSignerId) return;
       const keepId = app.pendingSavedSignerId;
       app.signerId = keepId;
       app.signerChoiceRequired = false;
+      app.take = 'T1';
+      app.batch = '';
+      app.resumeCompletedSentenceIds = new Set();
+      hideRetakeConfirmBox();
 
       const box = document.getElementById('signerChoiceBox');
       const btnKeep = document.getElementById('btnKeepOldSigner');
@@ -1125,9 +1302,61 @@
       if (btnNew) btnNew.classList.remove('selected');
       if (statusEl) {
         statusEl.className = 'signer-choice-status';
-        statusEl.textContent = `✅ 已確認繼續使用編號：${keepId}（若按錯可改按右側「我是新的受測者，取得新編號」）`;
+        statusEl.classList.remove('hidden');
+        statusEl.textContent = `⏳ 正在檢查 ${keepId} 已錄製的題目進度...`;
       }
-      updateWelcomeSignerUI(keepId, '（已確認本人繼續錄製）');
+      updateWelcomeSignerUI(keepId, '（正在確認已完成進度...）');
+
+      const prog = await querySignerProgressForRecord(app.endpoint, keepId);
+      // Guard if user switched to requesting a new signer while awaiting
+      if (app.signerId !== keepId) return;
+
+      if (prog.allCompleted) {
+        const nextTake = `T${prog.maxTakeNum + 1}`;
+        const nextBatch = formatRetakeBatchName(new Date());
+        app.retakePromptVisible = true;
+        app.retakeConfirmed = null;
+        app.retakeNextTake = nextTake;
+        app.retakeNextBatch = nextBatch;
+        app.signerChoiceRequired = true;
+
+        const rBox = document.getElementById('retakeConfirmBox');
+        const rDetail = document.getElementById('retakeConfirmDetail');
+        const btnYes = document.getElementById('btnConfirmRetakeYes');
+        const btnNo = document.getElementById('btnConfirmRetakeNo');
+        if (rDetail) {
+          rDetail.textContent = `編號 ${keepId} 已錄完全部 ${prog.totalCount} 題（最新紀錄為 ${prog.latestTake}）。若選擇「要」，本次全部題目會標記為 ${nextTake}、批次「${nextBatch}」，不會蓋掉舊資料。`;
+        }
+        if (btnYes) {
+          btnYes.classList.remove('selected');
+          btnYes.textContent = `✅ 要，重錄全部（${nextTake}｜${nextBatch}）`;
+        }
+        if (btnNo) btnNo.classList.remove('selected');
+        if (rBox) rBox.classList.remove('hidden');
+        if (statusEl) {
+          statusEl.className = 'signer-choice-status';
+          statusEl.textContent = `ℹ️ 編號 ${keepId} 已錄完全部 ${prog.totalCount} 題，請在下方確認是否要重錄全部。`;
+        }
+        updateWelcomeSignerUI(keepId, '（已錄完全部題目・請確認是否重錄）');
+        return;
+      }
+
+      app.take = prog.latestTake || 'T1';
+      app.batch = prog.maxTakeNum >= 2 ? (prog.latestBatch || formatRetakeBatchName(new Date())) : '';
+      app.resumeCompletedSentenceIds = prog.completedInLatest;
+      app.signerChoiceRequired = false;
+
+      const doneCnt = prog.completedInLatest.size;
+      if (statusEl) {
+        statusEl.className = 'signer-choice-status';
+        statusEl.textContent = doneCnt > 0
+          ? `✅ 已確認繼續使用編號：${keepId}（已完成 ${doneCnt}/${prog.totalCount} 題，將直接從未錄的題目繼續，take 維持 ${app.take}）`
+          : `✅ 已確認繼續使用編號：${keepId}（take 維持 ${app.take}；若按錯可改按右側「我是新的受測者，取得新編號」）`;
+      }
+      updateWelcomeSignerUI(
+        keepId,
+        doneCnt > 0 ? `（續錄：已完成 ${doneCnt}/${prog.totalCount} 題，${app.take}）` : '（已確認本人繼續錄製）'
+      );
     }
 
     async function chooseRequestNewSigner() {
@@ -1136,6 +1365,10 @@
       try { localStorage.removeItem('TSL_AUTO_SIGNER_ID'); } catch (e) {}
       resetSignerBackgroundUI();
       app.signerId = '';
+      app.take = 'T1';
+      app.batch = '';
+      app.resumeCompletedSentenceIds = new Set();
+      hideRetakeConfirmBox();
 
       const box = document.getElementById('signerChoiceBox');
       const btnKeep = document.getElementById('btnKeepOldSigner');
@@ -1679,11 +1912,23 @@
       updateRangeTestUI();
     }
 
-    function enterRangeTest(isRedo = false) {
+    function findFirstIncompleteTaskIndex(startFrom = 0) {
+      for (let i = Math.max(0, startFrom); i < app.tasks.length; i++) {
+        if (!app.completed.has(i)) return i;
+      }
+      for (let i = 0; i < Math.min(startFrom, app.tasks.length); i++) {
+        if (!app.completed.has(i)) return i;
+      }
+      return -1;
+    }
+
+    function enterRangeTest(isRedo = false, explicitReturnIdx = null) {
       clearHandsFreeTimers();
       if (app.phase === 'recording') stopCurrentRecording('button');
       app.phase = 'calibrate';
-      const returnIdx = isRedo ? app.taskIdx : 0;
+      const returnIdx = (typeof explicitReturnIdx === 'number' && explicitReturnIdx >= 0)
+        ? explicitReturnIdx
+        : (isRedo ? app.taskIdx : 0);
       resetRangeTest();
       app.rangeTest.returnTaskIdx = returnIdx;
 
@@ -1953,11 +2198,21 @@
         alert('正在向試算表取得新編號，請稍候一下再開始錄製。');
         return;
       }
+      if (app.retakePromptVisible && app.retakeConfirmed !== true) {
+        const rBox = document.getElementById('retakeConfirmBox');
+        if (rBox) rBox.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        alert('這個編號已經錄完全部題目。請先在上方確認「你已經錄完了。要重錄全部嗎？」（點「要，重錄全部」或改選新受測者）。');
+        return;
+      }
       if (app.signerChoiceRequired && !app.signerId) {
         const box = document.getElementById('signerChoiceBox');
         if (box) box.scrollIntoView({ behavior: 'smooth', block: 'center' });
         const oldId = app.pendingSavedSignerId || '上次編號';
         alert(`請先在上方選擇「我是 ${oldId} 本人，繼續錄」或「我是新的受測者，取得新編號」，確認編號後再開始錄製。`);
+        return;
+      }
+      if (app.signerChoiceRequired && app.retakeConfirmed === false) {
+        alert('您已選擇不重錄。若為新的受測者，請點上方「我是新的受測者，取得新編號」。');
         return;
       }
 
@@ -2013,6 +2268,14 @@
       }
 
       app.tasks = buildOrderedTasksForSigner(app.signerId);
+      app.completed = new Set();
+      if (app.resumeCompletedSentenceIds && app.resumeCompletedSentenceIds.size > 0) {
+        app.tasks.forEach((t, i) => {
+          if (app.resumeCompletedSentenceIds.has(t.sentenceId)) app.completed.add(i);
+        });
+      }
+      const firstIncompleteIdx = findFirstIncompleteTaskIndex(0);
+      const startTaskIdx = firstIncompleteIdx >= 0 ? firstIncompleteIdx : 0;
       try {
         app.submitCounts = JSON.parse(localStorage.getItem(`TSL_SUBMIT_COUNTS_${app.signerId}`) || '{}') || {};
       } catch (e) {
@@ -2035,8 +2298,9 @@
         document.getElementById('view-welcome').classList.add('hidden');
         document.getElementById('view-record').classList.remove('hidden');
         const modeTag = app.skeletonOnly ? '只錄骨架' : '同時錄真人影片';
-        document.getElementById('signerInfoBadge').textContent = `您的編號：${app.signerId} · ${app.handedness === 'right' ? '右撇子' : '左撇子'} · ${modeTag}`;
-        enterRangeTest(false);
+        const takeInfoTag = (app.take && app.take !== 'T1') ? ` · 重錄 ${app.take}${app.batch ? `（${app.batch}）` : ''}` : '';
+        document.getElementById('signerInfoBadge').textContent = `您的編號：${app.signerId}${takeInfoTag} · ${app.handedness === 'right' ? '右撇子' : '左撇子'} · ${modeTag}`;
+        enterRangeTest(false, startTaskIdx);
         updateCurrentSignerBanner();
         runCameraLoop();
       } catch (err) {
@@ -2733,8 +2997,11 @@
 
       const task = app.tasks[app.taskIdx];
       const taskOrder = app.taskIdx + 1;
-      const sampleId = `rec_${app.signerId}_${task.sentenceId}_T1_${Date.now()}`;
+      const takeTag = app.take || 'T1';
+      const sampleId = `rec_${app.signerId}_${task.sentenceId}_${takeTag}_${Date.now()}`;
       const row = buildIdenticalSheetRow(task, sampleId, app.frames, taskOrder);
+      row.take = takeTag;
+      if (app.batch) row.batch = app.batch;
 
       // Attach range-test fields directly in record.html (without modifying shared_frame.js)
       const rtRes = app.rangeTestResult || {};
@@ -2785,7 +3052,7 @@
       const ext = mime.includes('mp4') ? 'mp4' : 'webm';
       const retakeSuffix = curCnt > 1 ? `_r${curCnt}` : '';
       const rawSuffix = app.skeletonOnly ? '' : '_raw';
-      const videoFileName = `${app.signerId}_${safeObj}_${safeSpace}_T1_A${retakeSuffix}${rawSuffix}.${ext}`;
+      const videoFileName = `${app.signerId}_${safeObj}_${safeSpace}_${takeTag}_A${retakeSuffix}${rawSuffix}.${ext}`;
 
       const fullLandmarksObj = {
         sample_id: sampleId,
@@ -2859,10 +3126,11 @@
 
       app.completed.add(app.taskIdx);
       const justFinishedOrder = app.taskIdx + 1;
+      const nextIdx = findFirstIncompleteTaskIndex(app.taskIdx + 1);
 
-      if (app.taskIdx + 1 < app.tasks.length) {
+      if (nextIdx >= 0) {
         btnRetake.disabled = false;
-        loadTaskUI(app.taskIdx + 1, false);
+        loadTaskUI(nextIdx, false);
         if (app.endpoint) {
           setMsg(`✅ 第 ${justFinishedOrder} 題已存本機並排入背景上傳！請繼續錄製第 ${app.taskIdx + 1} 題。`);
         } else {

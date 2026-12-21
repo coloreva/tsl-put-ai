@@ -459,6 +459,7 @@
             </div>
           </div>
           <div id="gsSyncMessage" class="muted" style="font-size:11px;">綁定後，真實語料會自動寫入 Google 試算表，完整骨架 JSON 與影片以「限制存取」存進 Google 硬碟（示範資料絕不混入真實資料庫）。</div>
+          <div id="assignedSignersStatusBox" class="subcard hidden" style="padding:8px 10px;font-size:12px;background:#fffaf2;border-color:#d97706;"></div>
           <div id="supplementLinksPanel" class="subcard space-y-sm hidden" style="border-color:var(--sage);background:#f4faf7;">
             <div class="between">
               <span style="font-size:12px;font-weight:800;color:var(--sage);">🔗 補錄專屬連結清單（supplement.html · P01、P02、P04–P10，不含 P03）</span>
@@ -523,6 +524,11 @@
               <option value="all" selected>批次：全部（含補錄）</option>
               <option value="supplement">批次：僅補錄（補錄_4物品_1220）</option>
               <option value="main">批次：僅正式批（不含補錄）</option>
+            </select>
+            <select id="qaTakeModeSelect" style="width:auto;font-size:12px;border-color:var(--sage);font-weight:700;" onchange="if(state.lastQuickAnalysis) runQuickPresentationAnalysis()" title="同一受試者同一題有多個 take（例如重錄 T1／T2）時的分析取樣方式">
+              <option value="latest" selected>重錄取樣：只用最新 take（預設）</option>
+              <option value="first">重錄取樣：只用第一次</option>
+              <option value="all">重錄取樣：全部</option>
             </select>
             <label style="font-size:12px;display:inline-flex;align-items:center;gap:4px;cursor:pointer;">
               <input id="qaOnlyPBatch" type="checkbox" checked onchange="if(state.lastQuickAnalysis) runQuickPresentationAnalysis()" /> 僅第 1 批 P 開頭受試者
@@ -1603,6 +1609,7 @@
       rules: JSON.parse(JSON.stringify(DEFAULT_RULES)),
       objects: JSON.parse(JSON.stringify(DEFAULT_OBJECTS)),
       samples: [],
+      signers: [],
       recSource: ENABLE_SIM_STREAM ? 'sim' : 'camera',
       isRecording: false,
       recStream: null,
@@ -4483,6 +4490,214 @@
       return b.includes('補錄') || tg === 'supplement';
     }
 
+    // Part 9: 重錄次數解析、時間戳解析、同一人同一題多 take 篩選、舊資料補標、受試者編號表缺資料提示
+    function parseSampleTakeNum(s) {
+      const m = String(s?.take || '').trim().match(/^T(\d+)$/i);
+      if (!m) return 1;
+      const n = parseInt(m[1], 10);
+      return (!isNaN(n) && n >= 1) ? n : 1;
+    }
+
+    function parseSampleTimestampMs(s) {
+      const raw = s?.createdAt ?? s?.created_at ?? '';
+      if (typeof raw === 'number' && !isNaN(raw)) {
+        if (raw > 1e11) return raw;
+        if (raw > 20000 && raw < 90000) return Math.round((raw - 25569) * 86400 * 1000); // Excel/Sheets serial date
+        return raw;
+      }
+      const str = String(raw || '').trim();
+      if (str) {
+        if (/^\d+(\.\d+)?$/.test(str)) {
+          const num = Number(str);
+          if (num > 1e11) return num;
+          if (num > 20000 && num < 90000) return Math.round((num - 25569) * 86400 * 1000);
+        }
+        const normalized = /^\d{4}-\d{2}-\d{2}\s+\d{2}:\d{2}/.test(str) ? str.replace(' ', 'T') : str;
+        const parsed = Date.parse(normalized);
+        if (!isNaN(parsed)) return parsed;
+      }
+      const idMatch = String(s?.id || s?.sample_id || '').match(/_(\d{13})(?:$|[^0-9])/);
+      if (idMatch) return Number(idMatch[1]);
+      return 0;
+    }
+
+    function formatMmddFromSample(s) {
+      const raw = String(s?.createdAt ?? s?.created_at ?? '').trim();
+      const ymd = raw.match(/(\d{4})[-/](\d{1,2})[-/](\d{1,2})/);
+      if (ymd) {
+        return ymd[2].padStart(2, '0') + ymd[3].padStart(2, '0');
+      }
+      const ts = parseSampleTimestampMs(s);
+      if (ts > 0) {
+        try {
+          const fmt = new Intl.DateTimeFormat('en-US', { timeZone: 'Asia/Taipei', month: '2-digit', day: '2-digit' }).format(new Date(ts));
+          const m = fmt.match(/(\d{2})\/(\d{2})/);
+          if (m) return m[1] + m[2];
+        } catch (e) {}
+        const d = new Date(ts);
+        return String(d.getMonth() + 1).padStart(2, '0') + String(d.getDate()).padStart(2, '0');
+      }
+      const now = new Date();
+      return String(now.getMonth() + 1).padStart(2, '0') + String(now.getDate()).padStart(2, '0');
+    }
+
+    // 同一人同一題有多個 take 時：latest = 只用最新 take（預設）、first = 只用第一次、all = 全部
+    function dedupeSamplesByTake(list, takeMode = 'latest') {
+      const arr = Array.isArray(list) ? list : [];
+      if (takeMode === 'all' || arr.length <= 1) return arr.slice();
+      const groups = new Map();
+      const order = [];
+      for (const s of arr) {
+        const sid = String(s?.signerId || '').trim().toUpperCase();
+        const sentKey = String(s?.sentenceId || '').trim().toUpperCase() || String(s?.label || '').trim();
+        const cam = String(s?.cameraView || 'front').trim().toLowerCase() || 'front';
+        const key = (sid && sentKey) ? `${sid}||${sentKey}||${cam}` : `__single_${s?.id || Math.random()}`;
+        if (!groups.has(key)) {
+          groups.set(key, []);
+          order.push(key);
+        }
+        groups.get(key).push(s);
+      }
+      const result = [];
+      for (const key of order) {
+        const g = groups.get(key);
+        if (g.length === 1) {
+          result.push(g[0]);
+          continue;
+        }
+        const sorted = g.slice().sort((a, b) => {
+          const ta = parseSampleTakeNum(a), tb = parseSampleTakeNum(b);
+          if (ta !== tb) return ta - tb;
+          const tsa = parseSampleTimestampMs(a), tsb = parseSampleTimestampMs(b);
+          if (tsa !== tsb) return tsa - tsb;
+          return String(a?.id || '').localeCompare(String(b?.id || ''));
+        });
+        result.push(takeMode === 'first' ? sorted[0] : sorted[sorted.length - 1]);
+      }
+      return result;
+    }
+
+    // Part 9 §3: 舊資料重複錄製補標（依 created_at 排序，同一 signer_id + sentence_id 較晚者補為 T2 / T3 與 重錄_MMDD）
+    function computeLegacyRetakeBackfill(realSamples) {
+      const groups = new Map();
+      for (const s of (realSamples || [])) {
+        if (!s || s.dataSource === 'demo' || s.reviewStatus === 'duplicate') continue;
+        const sid = String(s.signerId || '').trim().toUpperCase();
+        const sentId = String(s.sentenceId || '').trim().toUpperCase();
+        if (!sid || !sentId) continue;
+        const cam = String(s.cameraView || 'front').trim().toLowerCase() || 'front';
+        const key = `${sid}||${sentId}||${cam}`;
+        if (!groups.has(key)) groups.set(key, []);
+        groups.get(key).push(s);
+      }
+      const updatesById = new Map();
+      for (const [, g] of groups.entries()) {
+        if (g.length < 2) continue;
+        const sorted = g.slice().sort((a, b) => {
+          const tsa = parseSampleTimestampMs(a), tsb = parseSampleTimestampMs(b);
+          if (tsa !== tsb) return tsa - tsb;
+          return String(a?.id || '').localeCompare(String(b?.id || ''));
+        });
+        for (let k = 1; k < sorted.length; k++) {
+          const s = sorted[k];
+          const expectedTakeNum = k + 1;
+          const curTakeNum = parseSampleTakeNum(s);
+          const expectedTake = `T${expectedTakeNum}`;
+          const curBatch = String(s.batch || '').trim();
+          const needTakeFix = curTakeNum < expectedTakeNum || !String(s.take || '').trim();
+          const needBatchFix = !curBatch;
+          if (needTakeFix || needBatchFix) {
+            const newTake = needTakeFix ? expectedTake : s.take;
+            const newBatch = needBatchFix ? `重錄_${formatMmddFromSample(s)}` : curBatch;
+            updatesById.set(s.id, { take: newTake, batch: newBatch, signerId: s.signerId, sentenceId: s.sentenceId });
+          }
+        }
+      }
+      return updatesById;
+    }
+
+    // Part 9 §4: 在管理介面顯示「受試者編號」表中已分配但沒有資料的編號（例如 P11、P03）
+    function renderAssignedSignersStatus() {
+      const box = document.getElementById('assignedSignersStatusBox');
+      if (!box) return;
+      const sampleCounts = new Map();
+      const maxTakeBySigner = new Map();
+      for (const s of (state.samples || [])) {
+        if (!s || s.dataSource === 'demo') continue;
+        const sid = String(s.signerId || '').trim().toUpperCase();
+        if (!sid) continue;
+        sampleCounts.set(sid, (sampleCounts.get(sid) || 0) + 1);
+        const tn = parseSampleTakeNum(s);
+        if (tn > (maxTakeBySigner.get(sid) || 1)) maxTakeBySigner.set(sid, tn);
+      }
+
+      const assignedList = Array.isArray(state.signers) ? state.signers : [];
+      if (assignedList.length > 0) {
+        const seen = new Set();
+        const emptySigners = [];
+        const activeSigners = [];
+        for (const row of assignedList) {
+          const sid = String(row?.signer_id || row?.signerId || '').trim().toUpperCase();
+          if (!sid || seen.has(sid)) continue;
+          seen.add(sid);
+          const cnt = sampleCounts.get(sid) || 0;
+          const created = String(row?.created_at || row?.createdAt || '').trim();
+          const dateShort = created ? created.slice(0, 10) : '';
+          if (cnt === 0) {
+            emptySigners.push({ sid, dateShort });
+          } else {
+            activeSigners.push({ sid, cnt, maxTake: maxTakeBySigner.get(sid) || 1 });
+          }
+        }
+        box.classList.remove('hidden');
+        if (emptySigners.length > 0) {
+          box.style.background = '#fffaf2';
+          box.style.borderColor = '#d97706';
+          const emptyPills = emptySigners.map(e =>
+            `<span class="pill" style="background:#fef3c7;border-color:#d97706;color:#92400e;font-weight:700;">${e.sid}${e.dateShort ? `（${e.dateShort}）` : ''}：已分配但沒有資料</span>`
+          ).join(' ');
+          const activeTxt = activeSigners.map(a => `${a.sid}(${a.cnt}筆${a.maxTake > 1 ? `·T${a.maxTake}` : ''})`).join('、');
+          box.innerHTML = `<div style="font-weight:800;color:#92400e;margin-bottom:4px;">📋 受試者編號表（共 ${seen.size} 筆）：以下 ${emptySigners.length} 個編號已分配但沒有資料</div>` +
+            `<div class="row" style="gap:6px;flex-wrap:wrap;margin-bottom:4px;">${emptyPills}</div>` +
+            `<div class="muted" style="font-size:11px;">已有資料（${activeSigners.length} 位）：${activeTxt || '無'}</div>`;
+        } else {
+          box.style.background = '#f4faf7';
+          box.style.borderColor = 'var(--sage)';
+          const activeTxt = activeSigners.map(a => `${a.sid}(${a.cnt}筆${a.maxTake > 1 ? `·T${a.maxTake}` : ''})`).join('、');
+          box.innerHTML = `<div style="font-weight:700;color:var(--sage);">✅ 受試者編號表（共 ${seen.size} 筆）：所有已分配編號皆有語料資料</div>` +
+            `<div class="muted" style="font-size:11px;margin-top:2px;">${activeTxt}</div>`;
+        }
+        return;
+      }
+
+      // Fallback before Apps Script v2.16 pull includes signers: detect missing P-numbers in sequence P01..maxP
+      let maxP = 0;
+      const presentP = new Set();
+      for (const sid of sampleCounts.keys()) {
+        const m = sid.match(/^P(\d+)$/i);
+        if (m) {
+          const n = parseInt(m[1], 10);
+          if (n > 0) { presentP.add(n); if (n > maxP) maxP = n; }
+        }
+      }
+      if (maxP > 0) {
+        const missing = [];
+        for (let i = 1; i <= maxP; i++) {
+          if (!presentP.has(i)) missing.push('P' + String(i).padStart(2, '0'));
+        }
+        if (missing.length > 0) {
+          box.classList.remove('hidden');
+          box.style.background = '#fffaf2';
+          box.style.borderColor = '#d97706';
+          const pills = missing.map(id => `<span class="pill" style="background:#fef3c7;border-color:#d97706;color:#92400e;font-weight:700;">${id}：已分配但沒有資料</span>`).join(' ');
+          box.innerHTML = `<div style="font-weight:800;color:#92400e;margin-bottom:4px;">📋 受試者編號缺號提示（依 P01–P${String(maxP).padStart(2, '0')} 推算；同步 Apps Script v2.16 後將直接讀取「受試者編號」表）</div>` +
+            `<div class="row" style="gap:6px;flex-wrap:wrap;">${pills}</div>`;
+          return;
+        }
+      }
+      box.classList.add('hidden');
+    }
+
     function renderSampleList() {
       state.samples.forEach(normalizeSamplePlacementFields);
       rebuildHandshapePrototypes();
@@ -4532,9 +4747,11 @@
         const plBadge = `<span class="pill" style="color:var(--primary);border-color:var(--primary);">${getGroundZh(s.ground)}·${getRelationZh(s.relation)} (${s.placementLabel})</span>`;
         const isEd = state.editingSampleId === s.id, isOv = state.overwriteSampleId === s.id;
         const typeBadge = s.clipType === 'word_handshape' ? '🖐️ 手形教學' : (s.clipType === 'word_noun' ? '單詞：名詞' : (s.clipType === 'word_loc' ? '單詞：處所' : (s.sentenceId || (r ? r.code : '句子'))));
+        const takeNum = parseSampleTakeNum(s);
         const statusPills = [
           plBadge,
           isSupplementSample(s) ? '<span class="pill" style="color:#0f766e;border-color:#0f766e;background:#f0fdfa;">補錄</span>' : '',
+          takeNum > 1 ? `<span class="pill" style="color:#7c3aed;border-color:#7c3aed;background:#f5f3ff;font-weight:700;">${s.take || ('T' + takeNum)}${String(s.batch || '').startsWith('重錄') ? '·' + s.batch : ''}</span>` : '',
           ds === 'demo' ? '<span class="pill" style="color:var(--muted);">demo</span>' : '<span class="pill" style="color:var(--sage);border-color:var(--sage);">real</span>',
           rev === '待人工確認' ? '<span class="pill" style="color:var(--warn);border-color:var(--warn);">⚠️ 待人工確認</span>' : '',
           rev === 'duplicate' ? '<span class="pill" style="color:var(--primary);border-color:var(--primary);">duplicate</span>' : '',
@@ -6951,6 +7168,7 @@
     function runQuickPresentationAnalysis() {
       const trimMode = document.getElementById('qaTrimModeSelect')?.value || 'trimmed';
       const batchFilter = document.getElementById('qaBatchFilterSelect')?.value || 'all';
+      const takeMode = document.getElementById('qaTakeModeSelect')?.value || 'latest';
       const onlyP = Boolean(document.getElementById('qaOnlyPBatch')?.checked);
       const includeOldD = Boolean(document.getElementById('qaIncludeOldD')?.checked);
       const method = document.getElementById('qaMethodSelect')?.value || 'prototype';
@@ -6962,7 +7180,7 @@
       const isOldD = (s) => /^D\d*/i.test(String(s?.signerId || '').trim());
 
       // 只取真實正面句子語料（data_source=real、排除 duplicate、排除所有 PILOT- 開頭、預設排除 D 開頭、排除 camera_view=side、clip_type=sentence、屬於 5 類空間）
-      const eligible = state.samples.filter(s => {
+      const eligibleAllTakes = state.samples.filter(s => {
         if (!s || s.dataSource === 'demo' || s.reviewStatus === 'duplicate') return false;
         if (isPilotSigner(s)) return false;
         if (!includeOldD && isOldD(s)) return false;
@@ -6980,18 +7198,20 @@
         }
         return true;
       });
+      const eligible = dedupeSamplesByTake(eligibleAllTakes, takeMode);
+      const collapsedTakeCount = Math.max(0, eligibleAllTakes.length - eligible.length);
 
       // 留一人測試（LOSO）依 person_key 分組；person_key 空白時使用 signer_id！
       const getPersonGroup = (s) => String(s.personKey || '').trim() || String(s.signerId || '').trim();
       const signers = [...new Set(eligible.map(getPersonGroup))].sort();
       if (!eligible.length || signers.length < 2) {
-        const aiManualRes = computeAiVsManualSpaceEval(method, featureSetId, signerNorm, trimMode);
+        const aiManualRes = computeAiVsManualSpaceEval(method, featureSetId, signerNorm, trimMode, takeMode);
         state.lastAiVsManualSpace = aiManualRes;
         renderAiVsManualSpaceSection(aiManualRes);
-        const s1Res = computeStage1Analysis(trimMode);
+        const s1Res = computeStage1Analysis(trimMode, takeMode);
         state.lastStage1Analysis = s1Res;
         renderStage1Section(s1Res);
-        const manualRes = computeManualPutEval(trimMode);
+        const manualRes = computeManualPutEval(trimMode, takeMode);
         state.lastManualPutEval = manualRes;
         renderManualEvalSection(manualRes);
         const sideRes = computeSideDepthAnalysis(method, featureSetId, signerNorm, trimMode);
@@ -7088,7 +7308,7 @@
         : evaluateLosoConfig(preparedRaw, signers, { method, featureSetId, signerNorm });
 
       // Step 3（第 3 節）：「不是放」測試 — 用地點單詞（clip_type = word_loc，排除所有 PILOT- 開頭、預設排除 D 開頭、排除 side 鏡頭）
-      const wordLocSamples = state.samples.filter(s => {
+      const wordLocSamples = dedupeSamplesByTake(state.samples.filter(s => {
         if (!s || s.dataSource === 'demo' || s.reviewStatus === 'duplicate') return false;
         if (isPilotSigner(s)) return false;
         if (!includeOldD && isOldD(s)) return false;
@@ -7102,7 +7322,7 @@
           if (!okP && !okD) return false;
         }
         return true;
-      }).sort((a, b) => String(a.signerId || '').localeCompare(String(b.signerId || '')) || String(a.label || '').localeCompare(String(b.label || '')));
+      }), takeMode).sort((a, b) => String(a.signerId || '').localeCompare(String(b.signerId || '')) || String(a.label || '').localeCompare(String(b.label || '')));
 
       const evalNonPutForMode = (modeKey) => wordLocSamples.map(s => {
         const arInfo = resolveSampleAspectRatio(s, 'auto');
@@ -7157,8 +7377,8 @@
       const lowDhTrimCnt = dhTrimList.filter(v => v < 80).length;
 
       // 7b. 任務 1：AI 時段 vs 人工時段 空間正確率比較（同時算 raw 與 trimmed 方便列入比較總表）
-      const aiManualResTrim = computeAiVsManualSpaceEval(method, featureSetId, signerNorm, 'trimmed');
-      const aiManualResRaw = computeAiVsManualSpaceEval(method, featureSetId, signerNorm, 'raw');
+      const aiManualResTrim = computeAiVsManualSpaceEval(method, featureSetId, signerNorm, 'trimmed', takeMode);
+      const aiManualResRaw = computeAiVsManualSpaceEval(method, featureSetId, signerNorm, 'raw', takeMode);
       const aiManualRes = trimMode === 'trimmed' ? aiManualResTrim : aiManualResRaw;
 
       const trimCompare = {
@@ -7193,6 +7413,8 @@
       state.lastQuickAnalysis = {
         ...activeEval,
         trimMode,
+        takeMode,
+        collapsedTakeCount,
         trimCompare,
         altEval,
         comparisonMatrix,
@@ -7206,11 +7428,13 @@
       if (wrapEl) wrapEl.classList.remove('hidden');
 
       const trimModeZh = trimMode === 'trimmed' ? '有效片段（不含前後 1 秒）' : '原始整段';
+      const takeModeZh = takeMode === 'first' ? '只用第一次' : (takeMode === 'all' ? '全部 take' : '只用最新 take');
+      const takeNoteZh = collapsedTakeCount > 0 ? `${takeModeZh}（折疊 ${collapsedTakeCount} 筆重錄）` : takeModeZh;
       const fsetLabel = PLACEMENT_FEATURE_SETS[featureSetId]?.shortLabel || featureSetId;
       const methodZh = method === 'knn3' ? 'k=3 最近鄰' : '最近原型';
       const activePill = document.getElementById('qaActiveConfigPill');
       if (activePill) {
-        activePill.textContent = `目前檢視：${trimModeZh} · ${methodZh} · ${fsetLabel} · ${signerNorm ? '有每人標準化' : '無每人標準化'} · ${includeOldD ? '含舊 D' : '已排除 D'}`;
+        activePill.textContent = `目前檢視：${trimModeZh} · ${takeNoteZh} · ${methodZh} · ${fsetLabel} · ${signerNorm ? '有每人標準化' : '無每人標準化'} · ${includeOldD ? '含舊 D' : '已排除 D'}`;
       }
 
       // Render Part 2 §6: 原始整段 vs 有效片段比較總表
@@ -7442,13 +7666,13 @@
       renderAiVsManualSpaceSection(aiManualRes);
 
       // 8. 階段一分析（signer_id 開頭為 G1，不看 batch：桌上放偵測、停住位置、代形詞放 vs 詞彙放）
-      const s1Res = computeStage1Analysis(trimMode);
+      const s1Res = computeStage1Analysis(trimMode, takeMode);
       state.lastStage1Analysis = s1Res;
       if (state.lastQuickAnalysis) state.lastQuickAnalysis.stage1 = s1Res;
       renderStage1Section(s1Res);
 
       // 8b. 放偵測 vs 人工標記（命中率、誤報率含 word_loc，分代形詞放與詞彙放；不自動改門檻）
-      const manualRes = computeManualPutEval(trimMode);
+      const manualRes = computeManualPutEval(trimMode, takeMode);
       state.lastManualPutEval = manualRes;
       if (state.lastQuickAnalysis) state.lastQuickAnalysis.manualPutEval = manualRes;
       renderManualEvalSection(manualRes);
@@ -7474,11 +7698,11 @@
     // =========================================================================
     state.lastAiVsManualSpace = null;
 
-    function computeAiVsManualSpaceEval(method = 'prototype', featureSetId = 'all', signerNorm = true, trimMode = 'trimmed') {
+    function computeAiVsManualSpaceEval(method = 'prototype', featureSetId = 'all', signerNorm = true, trimMode = 'trimmed', takeMode = 'latest') {
       const isOldD = (s) => /^D\d*/i.test(String(s?.signerId || '').trim());
       const parseMs = (v) => (v !== '' && v !== null && v !== undefined && !isNaN(Number(v))) ? Math.round(Number(v)) : null;
 
-      const eligible = state.samples.filter(s => {
+      const eligible = dedupeSamplesByTake(state.samples.filter(s => {
         if (!s || s.dataSource === 'demo' || s.reviewStatus === 'duplicate') return false;
         if (isPilotSigner(s) || isOldD(s)) return false;
         if ((s.clipType || 'sentence') !== 'sentence') return false; // 排除 word_loc
@@ -7490,7 +7714,7 @@
         if (mStart === null || mEnd === null || mEnd < mStart || mEnd <= 0) return false;
         if (String(s.putTypeManual || '').trim() === '不是放') return false;
         return true;
-      });
+      }), takeMode);
 
       const prepared = [];
       for (const s of eligible) {
@@ -7810,7 +8034,7 @@
     }
 
     // 階段一分析：只用 signer_id 開頭為 G1 的真實正面句子，比較「代形詞放」（蘋果、杯子）與「詞彙放」（書、衣服）
-    function computeStage1Analysis(trimMode = 'trimmed') {
+    function computeStage1Analysis(trimMode = 'trimmed', takeMode = 'latest') {
       const g1All = state.samples.filter(s => {
         if (!s || s.dataSource === 'demo' || s.reviewStatus === 'duplicate') return false;
         if (isPilotSigner(s)) return false;
@@ -7818,7 +8042,7 @@
         return /^G1/i.test(String(s.signerId || '').trim());
       });
       const excludedSideCount = g1All.filter(s => (s.cameraView || 'front') === 'side').length;
-      const g1Front = g1All.filter(s => (s.cameraView || 'front') !== 'side' && s.frames && s.frames.length >= 4);
+      const g1Front = dedupeSamplesByTake(g1All.filter(s => (s.cameraView || 'front') !== 'side' && s.frames && s.frames.length >= 4), takeMode);
 
       const OBJ_META_G1 = {
         obj_apple:      { name: '蘋果', coreGroup: 'classifier_core', broadGroup: 'classifier', tag: '代形詞放（蘋果）' },
@@ -8228,16 +8452,16 @@
     }
 
     // 放偵測 vs 人工標記對照（列出命中率、誤報率含地點單詞 word_loc，分代形詞放 A1/A2/B/D/C、詞彙放 L1/L2/L3 與難以分類；舊「操弄」併入代形詞放 D；絕不自動改門檻！）
-    function computeManualPutEval(trimMode = 'trimmed') {
+    function computeManualPutEval(trimMode = 'trimmed', takeMode = 'latest') {
       const POSITIVE_TYPES = new Set(['代形詞放', '詞彙放']);
-      const candidates = state.samples.filter(s => {
+      const candidates = dedupeSamplesByTake(state.samples.filter(s => {
         if (!s || s.dataSource === 'demo' || s.reviewStatus === 'duplicate') return false;
         if (isPilotSigner(s)) return false;
         if ((s.cameraView || 'front') === 'side') return false;
         if (!s.frames || s.frames.length < 4) return false;
         const mType = String(s.putTypeManual || '').trim();
         return mType !== '' || s.clipType === 'word_loc';
-      });
+      }), takeMode);
 
       const allRows = [];
       for (const s of candidates) {
@@ -10496,6 +10720,10 @@
           await idbPut('config', { key: 'evaluations', data: state.evaluations });
           renderEvalCount();
         }
+        if (Array.isArray(data.signers)) {
+          state.signers = data.signers;
+          await idbPut('config', { key: 'signers', data: state.signers });
+        }
         renderAll();
         document.getElementById('gsStatusBadge').textContent = `✅ 已同步 ${merged} 筆`;
         document.getElementById('gsSyncMessage').textContent = `✅ 已從 Google 試算表同步 ${merged} 筆語料與 ${(data.evaluations || []).length} 筆評估！`;
@@ -10504,7 +10732,7 @@
       }
     }
 
-    // Part 2 §7 + Part 4 §5 + Part 5 §4: Recalculate effective segment (trim/pad + sign_start_ms/sign_end_ms + dh_rate_raw/trimmed) for all existing real samples and backfill sheet
+    // Part 2 §7 + Part 4 §5 + Part 5 §4 + Part 9 §3: Recalculate effective segment (trim/pad + sign_start/end + dh_rate) AND auto-backfill legacy duplicate retakes (take=T2, batch=重錄_MMDD)
     async function recalculateAllSamplesTrimFields() {
       const msgEl = document.getElementById('gsSyncMessage');
       const btn = document.getElementById('btnRecalcTrimFields');
@@ -10518,16 +10746,22 @@
         return;
       }
 
+      const retakeBackfillMap = computeLegacyRetakeBackfill(realSamples);
+      const retakeCntPreview = retakeBackfillMap.size;
+
       const url = getGsEndpoint();
       const confirmTxt = `即將對 ${realSamples.length} 筆真實語料重新計算「有效片段」（trim 邊緣裁切 + sign_start_ms 與 sign_end_ms）：\n` +
-        `• 只補寫 8 個新欄（trim_start_ms、trim_end_ms、pad_start_ms、pad_end_ms、dh_rate_raw、dh_rate_trimmed、sign_start_ms、sign_end_ms）\n` +
+        `• 補寫 8 個有效片段欄位（trim_start_ms、trim_end_ms、pad_start_ms、pad_end_ms、dh_rate_raw、dh_rate_trimmed、sign_start_ms、sign_end_ms）\n` +
+        (retakeCntPreview > 0
+          ? `• 偵測到 ${retakeCntPreview} 筆同一受試者重錄的舊資料（依 created_at 排序較晚者），將自動補標 take（如 T2）與 batch（如 重錄_1220）\n`
+          : '') +
         `• 絕不刪除任何原始影格、不更動原本的 dh_detect_pct 與舊欄位\n` +
         (url ? '• 算完後自動批次寫回 Google 試算表 Samples' : '• 目前未綁定 Apps Script 網址，僅更新本機快取') +
         '\n\n確認開始重新計算？';
       if (!confirm(confirmTxt)) return;
 
       if (btn) { btn.disabled = true; btn.textContent = '⏳ 重新計算中...'; }
-      if (msgEl) msgEl.textContent = `✂️ 正在重新計算 ${realSamples.length} 筆真實語料的有效片段與開始/結束時間...`;
+      if (msgEl) msgEl.textContent = `✂️ 正在重新計算 ${realSamples.length} 筆真實語料的有效片段、開始/結束時間與重錄標記...`;
 
       try {
         const updates = [];
@@ -10535,9 +10769,17 @@
         let usedFullCloud = 0;
         let usedCompact = 0;
         let sumRaw = 0, sumTrim = 0, lowRaw = 0, lowTrim = 0;
+        let retakeUpdatedCount = 0;
 
         for (let i = 0; i < realSamples.length; i++) {
           const s = realSamples[i];
+          const bf = retakeBackfillMap.get(s.id) || null;
+          if (bf) {
+            s.take = bf.take;
+            s.batch = bf.batch;
+            retakeUpdatedCount++;
+          }
+
           let srcFrames = null;
           let fpsHint = Number(s.fps) || 30;
           let triggerMs = (s.triggerMs !== undefined && s.triggerMs !== '') ? Number(s.triggerMs) : null;
@@ -10591,7 +10833,13 @@
             } catch (e) {}
           }
 
-          if (!srcFrames || !srcFrames.length) continue;
+          if (!srcFrames || !srcFrames.length) {
+            if (bf) {
+              await idbPut('samples', s);
+              updates.push({ sample_id: s.id, take: bf.take, batch: bf.batch });
+            }
+            continue;
+          }
 
           const ti = computeEffectiveTrimRange(srcFrames, {
             fpsHint,
@@ -10616,7 +10864,7 @@
           if (ti.dh_rate_raw < 80) lowRaw++;
           if (ti.dh_rate_trimmed < 80) lowTrim++;
 
-          updates.push({
+          const upd = {
             sample_id: s.id,
             trim_start_ms: ti.trim_start_ms,
             trim_end_ms: ti.trim_end_ms,
@@ -10626,7 +10874,12 @@
             dh_rate_trimmed: ti.dh_rate_trimmed,
             sign_start_ms: ti.sign_start_ms,
             sign_end_ms: ti.sign_end_ms
-          });
+          };
+          if (bf) {
+            upd.take = bf.take;
+            upd.batch = bf.batch;
+          }
+          updates.push(upd);
         }
 
         const cnt = updates.length;
@@ -10635,9 +10888,10 @@
         const srcSummary = `compact ${usedCompact} 筆` +
           (usedFullCache ? `、完整骨架快取 ${usedFullCache} 筆` : '') +
           (usedFullCloud ? `、雲端 .json.gz ${usedFullCloud} 筆` : '');
+        const retakeNote = retakeUpdatedCount > 0 ? `；同時補標 ${retakeUpdatedCount} 筆重錄資料的 take / batch` : '';
 
         if (!url) {
-          if (msgEl) msgEl.textContent = `✅ 已於本機重新計算 ${cnt} 筆（${srcSummary}）：主手抓取率平均 ${avgRaw}% → ${avgTrim}%（<80%：${lowRaw} → ${lowTrim} 題，含 sign_start_ms / sign_end_ms）。綁定 Apps Script 網址後可補寫回試算表。`;
+          if (msgEl) msgEl.textContent = `✅ 已於本機重新計算 ${cnt} 筆（${srcSummary}）：主手抓取率平均 ${avgRaw}% → ${avgTrim}%（<80%：${lowRaw} → ${lowTrim} 題，含 sign_start_ms / sign_end_ms）${retakeNote}。綁定 Apps Script 網址後可補寫回試算表。`;
         } else {
           let totalSynced = 0;
           const BATCH = 80;
@@ -10653,17 +10907,19 @@
             if (!d?.ok) {
               const errStr = String(d?.error || '批次更新失敗');
               if (errStr.includes('Unknown action')) {
-                throw new Error('Apps Script 尚未更新至 v2.15（缺少 bulk_update_trim_fields），請貼上 v2.15 並用「管理部署作業 → 建立新版本」重新部署後再按一次！');
+                throw new Error('Apps Script 尚未更新至 v2.16（缺少 bulk_update_trim_fields），請貼上 v2.16 並用「管理部署作業 → 建立新版本」重新部署後再按一次！');
               }
               throw new Error(errStr);
             }
             totalSynced += Number(d.updated || chunk.length);
           }
           if (msgEl) {
-            msgEl.textContent = `✅ 有效片段與開始/結束時間重算並寫回試算表完成！共計算 ${cnt} 筆（${srcSummary}），已補寫 ${totalSynced} 列（8 個新欄含 sign_start_ms / sign_end_ms）；主手抓取率平均 ${avgRaw}% → ${avgTrim}%（低於 80%：${lowRaw} 題 → ${lowTrim} 題）。`;
+            msgEl.textContent = `✅ 有效片段與重錄標記重算並寫回試算表完成！共計算 ${cnt} 筆（${srcSummary}），已補寫 ${totalSynced} 列（8 個新欄含 sign_start_ms / sign_end_ms）${retakeNote}；主手抓取率平均 ${avgRaw}% → ${avgTrim}%（低於 80%：${lowRaw} 題 → ${lowTrim} 題）。`;
           }
         }
 
+        renderSampleList();
+        renderAssignedSignersStatus();
         if (state.lastQuickAnalysis) {
           runQuickPresentationAnalysis();
         }
@@ -10945,7 +11201,7 @@
       };
       document.getElementById('simActionSelect').onchange = () => { document.getElementById('recObjectSelect').value = document.getElementById('simActionSelect').value; document.getElementById('recObjectSelect').onchange(); };
       document.getElementById('avatarQuickChips').innerHTML = state.objects.map(o => `<button class="btn btn-sm" onclick="document.getElementById('avatarSentenceInput').value='${o.name}放在桌子上';generateAvatarSign();">${o.name}放在桌子上</button>`).join('');
-      renderSampleList(); renderRulesTab(); refreshRecognizerSelects(); refreshAvatarLmSelect(); renderLearnTab(); renderEvalCount();
+      renderSampleList(); renderAssignedSignersStatus(); renderRulesTab(); refreshRecognizerSelects(); refreshAvatarLmSelect(); renderLearnTab(); renderEvalCount();
       if (!state.avatarPlan) generateAvatarSign(); else renderAvatarSidePanel();
     }
 
@@ -10967,6 +11223,7 @@
       if (cfg.find(c => c.key === 'trainedModel')?.data) state.trainedModel = cfg.find(c => c.key === 'trainedModel').data;
       if (cfg.find(c => c.key === 'learningLog')?.data?.length) state.learningLog = cfg.find(c => c.key === 'learningLog').data;
       if (cfg.find(c => c.key === 'evaluations')?.data?.length) state.evaluations = cfg.find(c => c.key === 'evaluations').data;
+      if (cfg.find(c => c.key === 'signers')?.data?.length) state.signers = cfg.find(c => c.key === 'signers').data;
       const savedKey = localStorage.getItem('TSL_GEMINI_KEY');
       if (savedKey) { document.getElementById('geminiApiKeyInput').value = savedKey; document.getElementById('geminiKeyStatus').textContent = '✅ 已啟用 Gemini 2.5 Flash 雲端推理'; }
 

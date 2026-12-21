@@ -59,6 +59,21 @@ function isPilotSignerId(id) {
   return /^PILOT-/i.test(String(id || '').trim());
 }
 
+// Part 9: 重錄次數（T1 / T2 / T3...）與重錄批次名稱（重錄_MMDD）
+function parseTakeNumber(take) {
+  const m = String(take || '').trim().match(/^T(\d+)$/i);
+  if (!m) return 1;
+  const n = parseInt(m[1], 10);
+  return (!isNaN(n) && n >= 1) ? n : 1;
+}
+
+function formatRetakeBatchName(date = new Date()) {
+  const d = (date instanceof Date && !isNaN(date.getTime())) ? date : new Date();
+  const mm = String(d.getMonth() + 1).padStart(2, '0');
+  const dd = String(d.getDate()).padStart(2, '0');
+  return `重錄_${mm}${dd}`;
+}
+
 // Deterministic seeded shuffle (FNV-1a hash + Mulberry32 PRNG) so the same signer always sees the same order on resume
 function seededShuffleTasks(tasks, seedStr) {
   const arr = (Array.isArray(tasks) ? tasks : []).map(t => ({ ...t }));
