@@ -851,6 +851,7 @@
           <div>
             <label class="field-label">整體操作是否清楚好懂？</label>
             <select id="doneRating">
+              <option value="" selected>請選擇（可略過）</option>
               <option value="5">5 分 · 非常清楚好用</option>
               <option value="4">4 分 · 清楚</option>
               <option value="3">3 分 · 普通</option>
@@ -3207,10 +3208,17 @@
     async function sendCompletionFeedback() {
       const btn = document.getElementById('btnSendDoneFeedback');
       const msg = document.getElementById('doneFeedbackMsg');
-      const score = Number(document.getElementById('doneRating').value || 5);
-      const comment = (document.getElementById('doneComment').value || '').trim();
+      const ratingRaw = document.getElementById('doneRating')?.value ?? '';
+      const comment = (document.getElementById('doneComment')?.value || '').trim();
       const signerComment = (document.getElementById('doneSignerComment')?.value || '').trim();
-      const mergedComment = [signerComment ? `[難題回饋] ${signerComment}` : '', comment].filter(Boolean).join(' | ');
+      const evaluation = buildRecordingFeedbackPayload({
+        signerId: app.signerId,
+        sentence: `完成全部 ${app.tasks.length} 題錄製`,
+        ratingRaw,
+        comment,
+        signerComment,
+        createdAt: formatIsoTime(new Date())
+      });
       btn.disabled = true; btn.textContent = '送出中...';
       try {
         if (app.endpoint) {
@@ -3219,20 +3227,7 @@
             headers: { 'Content-Type': 'text/plain;charset=utf-8' },
             body: JSON.stringify({
               action: 'add_eval',
-              evaluation: {
-                eval_id: 'ev_' + Date.now(),
-                evaluator_id: app.signerId,
-                role: '受試者（錄製頁回饋）',
-                sentence: `完成全部 ${app.tasks.length} 題錄製`,
-                semantic_score: score,
-                form_score: score,
-                timing_score: score,
-                naturalness_score: score,
-                comment: mergedComment,
-                signer_comment: signerComment,
-                created_at: formatIsoTime(new Date()),
-                is_test: /test|測試/i.test(mergedComment)
-              }
+              evaluation
             })
           });
         }

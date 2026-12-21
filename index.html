@@ -1164,6 +1164,7 @@
             <span id="evalStatusMsg" class="muted" style="font-size:11px;">已收錄 0 筆評估（有綁定 Google 試算表將同步上傳）</span>
             <button class="btn btn-primary btn-sm" onclick="submitDeafEval()">儲存評估</button>
           </div>
+          <div id="evalListBox" class="space-y-sm hidden" style="margin-top:8px;max-height:220px;overflow-y:auto;font-size:11.5px;"></div>
         </div>
       </div>
     </section>
@@ -10913,8 +10914,21 @@
             }
             totalSynced += Number(d.updated || chunk.length);
           }
+          // Part 10 §4: Also trigger idempotent Evaluations usability_score backfill if Apps Script >= v2.16
+          let evalMigratedNote = '';
+          try {
+            const evRes = await fetch(url, {
+              method: 'POST',
+              headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+              body: JSON.stringify({ action: 'migrate_eval_usability' })
+            });
+            const evData = await evRes.json();
+            if (evData?.ok && Number(evData.updated || 0) > 0) {
+              evalMigratedNote = `；Evaluations 舊錄製回饋已補寫 ${evData.updated} 筆 usability_score 與 usability_default_risk=true`;
+            }
+          } catch (e) {}
           if (msgEl) {
-            msgEl.textContent = `✅ 有效片段與重錄標記重算並寫回試算表完成！共計算 ${cnt} 筆（${srcSummary}），已補寫 ${totalSynced} 列（8 個新欄含 sign_start_ms / sign_end_ms）${retakeNote}；主手抓取率平均 ${avgRaw}% → ${avgTrim}%（低於 80%：${lowRaw} 題 → ${lowTrim} 題）。`;
+            msgEl.textContent = `✅ 有效片段與重錄標記重算並寫回試算表完成！共計算 ${cnt} 筆（${srcSummary}），已補寫 ${totalSynced} 列（8 個新欄含 sign_start_ms / sign_end_ms）${retakeNote}${evalMigratedNote}；主手抓取率平均 ${avgRaw}% → ${avgTrim}%（低於 80%：${lowRaw} 題 → ${lowTrim} 題）。`;
           }
         }
 
@@ -11117,18 +11131,58 @@
       drawAvatarScene();
     }
 
-    // Deaf User 4-Dimension Naturalness Evaluation (Item 14: exclude is_test === TRUE from formal stats!)
+    // Deaf User 4-Dimension Naturalness Evaluation + Part 10 Recording Page Usability Score separation
+    function isRecordingFeedbackEval(e) {
+      return String(e?.role || '').includes('錄製頁回饋');
+    }
+
     function getValidEvaluations() {
       return (state.evaluations || []).filter(e => !(e.is_test === true || String(e.is_test || '').toUpperCase() === 'TRUE' || /test|測試/i.test(String(e.comment || ''))));
     }
 
     function renderEvalCount() {
       const el = document.getElementById('evalStatusMsg');
-      const validCount = getValidEvaluations().length;
+      const listEl = document.getElementById('evalListBox');
+      const valid = getValidEvaluations();
+      const validCount = valid.length;
       const testCount = (state.evaluations || []).length - validCount;
-      if (el) el.textContent = isParticipantMode()
-        ? `感謝回饋！已送出 ${validCount} 筆評估`
-        : `已收錄 ${validCount} 筆正式評估${testCount > 0 ? `（已排除 ${testCount} 筆測試資料）` : ''}`;
+      const usabilityList = valid.filter(isRecordingFeedbackEval);
+      const qualityList = valid.filter(e => !isRecordingFeedbackEval(e));
+
+      if (el) {
+        if (isParticipantMode()) {
+          el.textContent = `感謝回饋！已送出 ${validCount} 筆評估`;
+        } else {
+          el.textContent = `已收錄 ${validCount} 筆正式紀錄（手語品質評估 ${qualityList.length} 筆｜錄製頁網頁易用度回饋 ${usabilityList.length} 筆${testCount > 0 ? `；已排除 ${testCount} 筆測試` : ''}）`;
+        }
+      }
+
+      if (listEl) {
+        if (isParticipantMode() || !valid.length) {
+          listEl.classList.add('hidden');
+          listEl.innerHTML = '';
+        } else {
+          listEl.classList.remove('hidden');
+          const escHtml = v => String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+          listEl.innerHTML = valid.slice(0, 30).map(e => {
+            if (isRecordingFeedbackEval(e)) {
+              const hasUsability = e.usability_score !== '' && e.usability_score !== null && e.usability_score !== undefined;
+              const legacyRisk = e.usability_default_risk === true || String(e.usability_default_risk || '').toUpperCase() === 'TRUE' || (!hasUsability && e.semantic_score !== '' && e.semantic_score !== null && e.semantic_score !== undefined);
+              const uVal = hasUsability ? e.usability_score : (legacyRisk ? e.semantic_score : '');
+              const uBadge = uVal !== '' ? `<b>網頁易用度：${escHtml(uVal)} / 5</b>` : '<span class="muted">網頁易用度：未填（略過）</span>';
+              const riskTag = legacyRisk ? ' <span class="pill" style="font-size:10px;color:#92400e;border-color:#d97706;background:#fef3c7;">⚠️ 舊預設 5 分風險</span>' : '';
+              return `<div style="padding:6px 8px;border:1px solid var(--border);border-radius:8px;background:#fafcfb;">
+                <div><b>${escHtml(e.evaluator_id || '—')}</b> <span class="pill" style="font-size:10px;color:var(--sage);border-color:var(--sage);">錄製頁回饋</span> · ${uBadge}${riskTag}</div>
+                ${e.comment ? `<div class="muted" style="margin-top:2px;">${escHtml(e.comment)}</div>` : ''}
+              </div>`;
+            }
+            return `<div style="padding:6px 8px;border:1px solid var(--border);border-radius:8px;background:#fff;">
+              <div><b>${escHtml(e.evaluator_id || '—')}</b> <span class="pill" style="font-size:10px;">${escHtml(e.role || '手語品質評估')}</span> · 語意 ${escHtml(e.semantic_score ?? '—')} / 形式 ${escHtml(e.form_score ?? '—')} / 時間 ${escHtml(e.timing_score ?? '—')} / 自然度 ${escHtml(e.naturalness_score ?? '—')}</div>
+              ${e.comment ? `<div class="muted" style="margin-top:2px;">${escHtml(e.comment)}</div>` : ''}
+            </div>`;
+          }).join('');
+        }
+      }
     }
 
     async function submitDeafEval() {
@@ -11152,7 +11206,10 @@
         naturalness_score: Number(document.getElementById('evalNat')?.value || 5),
         comment,
         created_at: formatIsoTime(new Date()),
-        is_test: /test|測試/i.test(comment) ? 'TRUE' : 'FALSE'
+        is_test: /test|測試/i.test(comment) ? 'TRUE' : 'FALSE',
+        signer_comment: '',
+        usability_score: '',
+        usability_default_risk: ''
       };
       state.evaluations.unshift(ev);
       await idbPut('config', { key: 'evaluations', data: state.evaluations });
@@ -11164,7 +11221,7 @@
           await fetch(url, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action: 'add_eval', evaluation: ev }) });
           document.getElementById('evalStatusMsg').textContent = isParticipantMode()
             ? `✅ 感謝您的回饋！已安全送出評估`
-            : `✅ 已儲存並同步至 Google 試算表！（正式評估 ${getValidEvaluations().length} 筆）`;
+            : `✅ 已儲存並同步至 Google 試算表！（正式紀錄 ${getValidEvaluations().length} 筆）`;
         } catch (e) {}
       }
     }
@@ -11175,9 +11232,14 @@
         document.getElementById('evalStatusMsg').textContent = '目前尚無正式評估紀錄（測試資料已自動排除）。';
         return;
       }
-      const header = 'eval_id,evaluator_id,role,sentence,semantic_score,form_score,timing_score,naturalness_score,comment,created_at,is_test';
+      const header = 'eval_id,evaluator_id,role,sentence,semantic_score,form_score,timing_score,naturalness_score,comment,created_at,is_test,signer_comment,usability_score,usability_default_risk';
       const esc = v => `"${String(v ?? '').replace(/"/g, '""')}"`;
-      const rows = valid.map(e => [e.eval_id, e.evaluator_id, e.role, e.sentence, e.semantic_score, e.form_score, e.timing_score, e.naturalness_score, e.comment, e.created_at, 'FALSE'].map(esc).join(','));
+      const rows = valid.map(e => [
+        e.eval_id, e.evaluator_id, e.role, e.sentence,
+        e.semantic_score, e.form_score, e.timing_score, e.naturalness_score,
+        e.comment, e.created_at, 'FALSE',
+        e.signer_comment ?? '', e.usability_score ?? '', e.usability_default_risk ?? ''
+      ].map(esc).join(','));
       triggerDownload(new Blob(['\uFEFF' + [header, ...rows].join('\n')], { type: 'text/csv;charset=utf-8' }), 'tsl_put_deaf_evaluation.csv');
     }
 

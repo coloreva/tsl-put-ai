@@ -74,6 +74,34 @@ function formatRetakeBatchName(date = new Date()) {
   return `重錄_${mm}${dd}`;
 }
 
+// Part 10: 錄製頁／補錄頁共用回饋 payload（只寫 usability_score，4 個手語品質分欄留空，沒選分則留空不預設 5）
+const RECORDING_FEEDBACK_ROLE = '受試者（錄製頁回饋）';
+
+function buildRecordingFeedbackPayload(opts = {}) {
+  const rawRating = String(opts.ratingRaw ?? '').trim();
+  const parsedRating = (rawRating !== '' && !isNaN(Number(rawRating))) ? Number(rawRating) : '';
+  const comment = String(opts.comment ?? '').trim();
+  const signerComment = String(opts.signerComment ?? '').trim();
+  const mergedComment = [signerComment ? `[難題回饋] ${signerComment}` : '', comment].filter(Boolean).join(' | ');
+  const createdAt = opts.createdAt || ((typeof formatIsoTime === 'function') ? formatIsoTime(new Date()) : new Date().toISOString());
+  return {
+    eval_id: opts.evalId || ('ev_' + Date.now()),
+    evaluator_id: String(opts.signerId || '').trim(),
+    role: opts.role || RECORDING_FEEDBACK_ROLE,
+    sentence: String(opts.sentence || '').trim(),
+    semantic_score: '',
+    form_score: '',
+    timing_score: '',
+    naturalness_score: '',
+    comment: mergedComment,
+    created_at: createdAt,
+    is_test: /test|測試/i.test(mergedComment),
+    signer_comment: signerComment,
+    usability_score: parsedRating,
+    usability_default_risk: false
+  };
+}
+
 // Deterministic seeded shuffle (FNV-1a hash + Mulberry32 PRNG) so the same signer always sees the same order on resume
 function seededShuffleTasks(tasks, seedStr) {
   const arr = (Array.isArray(tasks) ? tasks : []).map(t => ({ ...t }));

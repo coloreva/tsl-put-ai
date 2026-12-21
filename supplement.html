@@ -664,6 +664,36 @@
           </div>
         </div>
       </div>
+
+      <!-- Part 10: Optional completion feedback (shared usability_score logic in record_core.js) -->
+      <div class="subcard space-y-sm">
+        <div style="font-weight:700;font-size:14px;">💬 選填：補錄體驗與難題回饋（可略過）</div>
+        <div>
+          <label class="field-label">哪一題比較難打或不確定？（選填）</label>
+          <textarea id="doneSignerComment" rows="2" placeholder="例如：雨傘或西瓜的空間位置不確定怎麼比..."></textarea>
+        </div>
+        <div class="grid-2">
+          <div>
+            <label class="field-label">整體操作是否清楚好懂？</label>
+            <select id="doneRating">
+              <option value="" selected>請選擇（可略過）</option>
+              <option value="5">5 分 · 非常清楚好用</option>
+              <option value="4">4 分 · 清楚</option>
+              <option value="3">3 分 · 普通</option>
+              <option value="2">2 分 · 有些地方不清楚</option>
+              <option value="1">1 分 · 不好用</option>
+            </select>
+          </div>
+          <div>
+            <label class="field-label">一句話建議或心得（選填）</label>
+            <input id="doneComment" type="text" placeholder="例如：補錄流程很順、提示可以更清楚..." />
+          </div>
+        </div>
+        <div class="between">
+          <span id="doneFeedbackMsg" class="muted">送出後即可直接關閉本視窗。</span>
+          <button id="btnSendDoneFeedback" class="btn btn-sage" onclick="sendCompletionFeedback()">送出回饋</button>
+        </div>
+      </div>
     </section>
   </div>
 
@@ -2354,6 +2384,40 @@
       a.download = `TSL_PUT_${app.signerId}_supplement_${Date.now()}.json`;
       a.click();
       setTimeout(() => URL.revokeObjectURL(u), 1500);
+    }
+
+    async function sendCompletionFeedback() {
+      const btn = document.getElementById('btnSendDoneFeedback');
+      const msg = document.getElementById('doneFeedbackMsg');
+      const ratingRaw = document.getElementById('doneRating')?.value ?? '';
+      const comment = (document.getElementById('doneComment')?.value || '').trim();
+      const signerComment = (document.getElementById('doneSignerComment')?.value || '').trim();
+      const evaluation = buildRecordingFeedbackPayload({
+        signerId: app.signerId,
+        sentence: `完成補錄全部 ${app.tasks.length} 題（${SUPPLEMENT_BATCH_NAME}）`,
+        ratingRaw,
+        comment,
+        signerComment,
+        createdAt: formatIsoTime(new Date())
+      });
+      btn.disabled = true; btn.textContent = '送出中...';
+      try {
+        if (app.endpoint) {
+          await fetch(app.endpoint, {
+            method: 'POST',
+            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+            body: JSON.stringify({
+              action: 'add_eval',
+              evaluation
+            })
+          });
+        }
+        msg.textContent = '✅ 非常感謝您的回饋！若上方已無「資料上傳中」提示，即可安全關閉此頁面。';
+        btn.textContent = '已送出';
+      } catch (e) {
+        btn.disabled = false; btn.textContent = '送出回饋';
+        msg.textContent = '網路稍慢，請再試一次。';
+      }
     }
 
     // Assistant Spacebar hotkey when &assist=eva is active
