@@ -404,7 +404,7 @@
     <section id="view-welcome" class="card space-y">
       <div>
         <h2>錄製前說明事項（請先閱讀）</h2>
-        <p class="muted" style="margin:4px 0 0;">感謝您協助本研究錄製台灣手語語料！全程共 <b id="welcomeTotalCount">29</b> 小題（26 句＋3 個地點單詞），請依畫面提示一題一題輕鬆比出即可。</p>
+        <p class="muted" style="margin:4px 0 0;">感謝您協助本研究錄製台灣手語語料！全程共 <b id="welcomeTotalCount">45</b> 小題（<span id="welcomeBreakdownText">42 句＋3 個地點單詞</span>），請依畫面提示一題一題輕鬆比出即可。</p>
       </div>
 
       <div class="subcard">
@@ -805,12 +805,12 @@
           ⏳ 資料上傳中，請不要關閉視窗（剩 <span id="donePendingCount">0</span> 筆）
         </div>
         <p id="doneSummaryText" class="muted" style="font-size:15px;margin-top:8px;">
-          您已順利完成全部 <b id="doneTotalCount">29</b> 題台灣手語語料錄製並安全回傳給研究者。
+          您已順利完成全部 <b id="doneTotalCount">45</b> 題台灣手語語料錄製並安全回傳給研究者。
         </p>
         <div id="offlineBackupBox" class="subcard hidden" style="margin-top:12px;border-color:var(--warn);text-align:center;">
           <div id="offlineBackupTitle" style="color:var(--warn);font-weight:700;font-size:14px;">⚠️ 提醒：此網頁開啟時未帶入研究者的「受試者專屬連結」，資料尚未自動上傳雲端！</div>
           <div style="margin-top:8px;">
-            <button class="btn btn-primary" onclick="downloadOfflineBackupJson()">⬇️ 下載本次 <span id="offlineTotalCount">29</span> 題骨架備份檔 (.json) 傳給研究者</button>
+            <button class="btn btn-primary" onclick="downloadOfflineBackupJson()">⬇️ 下載本次 <span id="offlineTotalCount">45</span> 題骨架備份檔 (.json) 傳給研究者</button>
           </div>
         </div>
       </div>
@@ -912,7 +912,7 @@
       assistedBy: '',
       assistMode: '',
       assistLockedFromUrl: false,
-      tasks: RECORDING_TASKS.map(t => ({ ...t })),
+      tasks: getFullGroup2Tasks(),
       submitCounts: {},
       taskIdx: 0,
       completed: new Set(),
@@ -1430,11 +1430,16 @@
     // 2b. READ ENCODED ENDPOINT FROM LINK (?k=...&signer=...&video=1)
     // =========================================================================
     (function bootstrapEndpoint() {
-      const total = RECORDING_TASKS.length;
+      const fullTasks = getFullGroup2Tasks();
+      const total = fullTasks.length;
+      const sentCount = fullTasks.filter(t => t.clipType !== 'word_loc').length;
+      const wordCount = fullTasks.filter(t => t.clipType === 'word_loc').length;
       const wTotal = document.getElementById('welcomeTotalCount');
+      const wBreakdown = document.getElementById('welcomeBreakdownText');
       const dTotal = document.getElementById('doneTotalCount');
       const oTotal = document.getElementById('offlineTotalCount');
       if (wTotal) wTotal.textContent = String(total);
+      if (wBreakdown) wBreakdown.textContent = `${sentCount} 句＋${wordCount} 個地點單詞`;
       if (dTotal) dTotal.textContent = String(total);
       if (oTotal) oTotal.textContent = String(total);
       const pill = document.getElementById('taskCounterPill');

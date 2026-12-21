@@ -164,7 +164,7 @@
         <div>
           <label class="field-label">題目清單切換（§10 / §11）</label>
           <select id="taskSetSelect" onchange="onTaskSetChange()">
-            <option value="group2_r1">第二組_第1輪（29 題）</option>
+            <option value="group2_r1" id="optGroup2R1">第二組_第1輪（45 題）</option>
             <option value="group1_table">第一組_桌上（S01–S09，依物體名稱對應）</option>
           </select>
           <div id="taskSetHint" class="muted" style="margin-top:4px;">切換為「第一組_桌上」時，會依物體名稱對應 SENTENCE_MAP（不依資料夾 S 編號），並自動填批次 <code>第一組_桌上_手機影片</code>。</div>
@@ -533,7 +533,14 @@
   </script>
 
   <script src="shared_frame.js"></script>
+  <script src="record_core.js"></script>
   <script>
+    (function syncUploadTaskSetLabel() {
+      const opt = document.getElementById('optGroup2R1');
+      if (opt && typeof TASK_SETS !== 'undefined' && TASK_SETS.group2_r1) {
+        opt.textContent = TASK_SETS.group2_r1.label;
+      }
+    })();
     const UPLOAD_QUEUE_DB_NAME = 'TSL_UPLOAD_QUEUE_DB_V1';
     const VIDEO_DIRECT_LIMIT_BYTES = 9 * 1024 * 1024;   // <= 9 MB direct upload
     const VIDEO_CHUNK_SIZE_BYTES = 3 * 1024 * 1024;     // 3 MB per chunk

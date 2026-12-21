@@ -117,12 +117,25 @@ const RECORDING_TASKS_G1_TABLE = RECORDING_TASKS_V1_OLD.map(t => {
   };
 });
 
+// Part 8: 共用 record_core.js 的 SUPPLEMENT_TASKS（P2-27～P2-42），組合成完整 45 題（P2-01～26 + P2-27～42 + P2-W1～W3），不重複定義陣列
+function getFullGroup2Tasks() {
+  const baseSentences = RECORDING_TASKS.filter(t => t.clipType !== 'word_loc').map(t => ({ ...t }));
+  const locWords = RECORDING_TASKS.filter(t => t.clipType === 'word_loc').map(t => ({ ...t }));
+  const extraGroup = (typeof RECORD_EXTRA_TASK_GROUP !== 'undefined' && RECORD_EXTRA_TASK_GROUP)
+    ? RECORD_EXTRA_TASK_GROUP
+    : '補充4物品';
+  const extra4 = (typeof SUPPLEMENT_TASKS !== 'undefined' && Array.isArray(SUPPLEMENT_TASKS))
+    ? SUPPLEMENT_TASKS.map(t => ({ ...t, taskGroup: extraGroup }))
+    : [];
+  return [...baseSentences, ...extra4, ...locWords];
+}
+
 const TASK_SETS = {
   group2_r1: {
     id: 'group2_r1',
-    label: '第二組_第1輪（29 題）',
+    get label() { return `第二組_第1輪（${getFullGroup2Tasks().length} 題）`; },
     defaultBatch: '第二組_第1輪_手機補登',
-    tasks: RECORDING_TASKS
+    get tasks() { return getFullGroup2Tasks(); }
   },
   group1_table: {
     id: 'group1_table',
@@ -140,7 +153,7 @@ function findTaskByIdAcrossSets(sentenceId, preferredSetId = 'group2_r1') {
   if (!sentenceId) return null;
   const pref = getTasksForSet(preferredSetId).find(t => t.sentenceId === sentenceId);
   if (pref) return pref;
-  return RECORDING_TASKS.find(t => t.sentenceId === sentenceId)
+  return getFullGroup2Tasks().find(t => t.sentenceId === sentenceId)
     || RECORDING_TASKS_G1_TABLE.find(t => t.sentenceId === sentenceId)
     || null;
 }
@@ -174,8 +187,9 @@ function mulberry32(a) {
 }
 
 function buildOrderedTasksForSigner(signerId) {
-  const sentences = RECORDING_TASKS.filter(t => t.clipType !== 'word_loc').map(t => ({ ...t }));
-  const locWords = RECORDING_TASKS.filter(t => t.clipType === 'word_loc').map(t => ({ ...t }));
+  const allTasks = getFullGroup2Tasks();
+  const sentences = allTasks.filter(t => t.clipType !== 'word_loc').map(t => ({ ...t }));
+  const locWords = allTasks.filter(t => t.clipType === 'word_loc').map(t => ({ ...t }));
   const rng = mulberry32(hashSeed(String(signerId || 'TEST01')));
   for (let i = sentences.length - 1; i > 0; i--) {
     const j = Math.floor(rng() * (i + 1));
@@ -184,12 +198,12 @@ function buildOrderedTasksForSigner(signerId) {
   return [...sentences, ...locWords];
 }
 
-// 3i 第 3.7 節：依檔名自動對應 29 題（支援 P2-05、05_xxx、蘋果_桌上、杯子_冰箱裡、桌子 等）
-function matchTaskFromFilename(filename, tasks = RECORDING_TASKS) {
+// 3i 第 3.7 節 & Part 8：依檔名自動對應完整題庫（45 題：P2-01～P2-42＋P2-W1～W3）
+function matchTaskFromFilename(filename, tasks = getFullGroup2Tasks()) {
   const raw = String(filename || '').replace(/\.[^.]+$/, '');
   if (!raw) return '';
 
-  // 1) Explicit sentenceId e.g. P2-05, P2_05, P2-W1, P2_W2
+  // 1) Explicit sentenceId e.g. P2-05, P2-27, P2_42, P2-W1, P2_W2
   const idMatch = raw.match(/P2[-_]?(W[1-3]|\d{1,2})\b/i);
   if (idMatch) {
     const token = idMatch[1].toUpperCase();
@@ -207,7 +221,11 @@ function matchTaskFromFilename(filename, tasks = RECORDING_TASKS) {
     { id: 'obj_orange', keys: ['橘子', 'orange'] },
     { id: 'obj_towel', keys: ['毛巾', 'towel'] },
     { id: 'obj_newspaper', keys: ['報紙', 'newspaper'] },
-    { id: 'obj_bowl', keys: ['手持碗', '碗', 'bowl'] }
+    { id: 'obj_bowl', keys: ['手持碗', '碗', 'bowl'] },
+    { id: 'obj_watermelon', keys: ['西瓜', 'watermelon'] },
+    { id: 'obj_pineapple', keys: ['鳳梨', 'pineapple'] },
+    { id: 'obj_pen', keys: ['筆', 'pen'] },
+    { id: 'obj_umbrella', keys: ['雨傘', 'umbrella'] }
   ];
   const spaceAliases = [
     { pl: 'shelf_top_level', keys: ['書櫃最上層', '書櫃最上面', '最上層', '最上面', '書櫃上層', 'shelf_top_level'] },
@@ -222,7 +240,14 @@ function matchTaskFromFilename(filename, tasks = RECORDING_TASKS) {
   let matchedObj = '';
   for (const oa of objAliases) {
     const src = (oa.id === 'obj_book') ? rawWithoutShelf : raw;
-    if (oa.keys.some(k => src.toLowerCase().includes(k.toLowerCase()))) {
+    const srcLow = src.toLowerCase();
+    if (oa.keys.some(k => {
+      const kl = k.toLowerCase();
+      if (/^[a-z]+$/.test(kl)) {
+        return new RegExp(`(?:^|[^a-z])${kl}(?:$|[^a-z])`, 'i').test(srcLow);
+      }
+      return srcLow.includes(kl);
+    })) {
       matchedObj = oa.id;
       break;
     }
@@ -297,9 +322,10 @@ function matchTaskForSet(fileName, folderName = '', taskSetId = 'group2_r1') {
   if (taskSetId === 'group1_table') {
     return matchGroup1TaskByObjectName(fileName, folderName);
   }
-  const byFile = matchTaskFromFilename(fileName, RECORDING_TASKS);
+  const fullGroup2 = getFullGroup2Tasks();
+  const byFile = matchTaskFromFilename(fileName, fullGroup2);
   if (byFile) return byFile;
-  return folderName ? matchTaskFromFilename(`${folderName}_${fileName}`, RECORDING_TASKS) : '';
+  return folderName ? matchTaskFromFilename(`${folderName}_${fileName}`, fullGroup2) : '';
 }
 
 // 每個檔案自動擷取受試者編號：例如 S06_T05.MOV / S06_T05_A.MOV → G1-T05；P01_蘋果_桌上.mp4 → P01

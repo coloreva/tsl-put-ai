@@ -1752,6 +1752,60 @@
       obj_umbrella: { id: 'S09', text: '雨傘放在桌子上' }
     };
 
+    // Part 8: 第二組完整 sentence_id 對照表（含 P2-27～P2-42 補充 4 物品，不動第一組 S01–S09）
+    const P2_SENTENCE_MAP = {
+      'P2-01': { objectId: 'obj_apple',      label: '蘋果放在桌子上',               ground: 'table',  relation: 'on',        placementLabel: 'table_on',        clipType: 'sentence', ruleId: 'rule_2', objectFeature: '較小圓形物' },
+      'P2-02': { objectId: 'obj_apple',      label: '蘋果放在桌子下面（地上）',       ground: 'table',  relation: 'under',     placementLabel: 'table_under',     clipType: 'sentence', ruleId: 'rule_2', objectFeature: '較小圓形物' },
+      'P2-03': { objectId: 'obj_apple',      label: '蘋果放在書櫃最上面那一層',       ground: 'shelf',  relation: 'top_level', placementLabel: 'shelf_top_level', clipType: 'sentence', ruleId: 'rule_2', objectFeature: '較小圓形物' },
+      'P2-04': { objectId: 'obj_apple',      label: '蘋果放進書櫃中間那一層',         ground: 'shelf',  relation: 'in',        placementLabel: 'shelf_in',        clipType: 'sentence', ruleId: 'rule_2', objectFeature: '較小圓形物' },
+      'P2-05': { objectId: 'obj_apple',      label: '蘋果放進冰箱裡面',               ground: 'fridge', relation: 'in',        placementLabel: 'fridge_in',       clipType: 'sentence', ruleId: 'rule_2', objectFeature: '較小圓形物' },
+      'P2-06': { objectId: 'obj_clothes',    label: '衣服放在桌子上',                 ground: 'table',  relation: 'on',        placementLabel: 'table_on',        clipType: 'sentence', ruleId: 'rule_1', objectFeature: '無固定形狀' },
+      'P2-07': { objectId: 'obj_clothes',    label: '衣服放在桌子下面（地上）',       ground: 'table',  relation: 'under',     placementLabel: 'table_under',     clipType: 'sentence', ruleId: 'rule_1', objectFeature: '無固定形狀' },
+      'P2-08': { objectId: 'obj_clothes',    label: '衣服放在書櫃最上面那一層',       ground: 'shelf',  relation: 'top_level', placementLabel: 'shelf_top_level', clipType: 'sentence', ruleId: 'rule_1', objectFeature: '無固定形狀' },
+      'P2-09': { objectId: 'obj_clothes',    label: '衣服放進書櫃中間那一層',         ground: 'shelf',  relation: 'in',        placementLabel: 'shelf_in',        clipType: 'sentence', ruleId: 'rule_1', objectFeature: '無固定形狀' },
+      'P2-10': { objectId: 'obj_book',       label: '書放在桌子上',                   ground: 'table',  relation: 'on',        placementLabel: 'table_on',        clipType: 'sentence', ruleId: 'rule_3', objectFeature: '平面 / 扁平物' },
+      'P2-11': { objectId: 'obj_book',       label: '書放在桌子下面（地上）',         ground: 'table',  relation: 'under',     placementLabel: 'table_under',     clipType: 'sentence', ruleId: 'rule_3', objectFeature: '平面 / 扁平物' },
+      'P2-12': { objectId: 'obj_book',       label: '書放在書櫃最上面那一層',         ground: 'shelf',  relation: 'top_level', placementLabel: 'shelf_top_level', clipType: 'sentence', ruleId: 'rule_3', objectFeature: '平面 / 扁平物' },
+      'P2-13': { objectId: 'obj_book',       label: '書放進書櫃中間那一層',           ground: 'shelf',  relation: 'in',        placementLabel: 'shelf_in',        clipType: 'sentence', ruleId: 'rule_3', objectFeature: '平面 / 扁平物' },
+      'P2-14': { objectId: 'obj_cup',        label: '用手拿著杯子，放在桌子上',       ground: 'table',  relation: 'on',        placementLabel: 'table_on',        clipType: 'sentence', ruleId: 'rule_3', objectFeature: '圓柱形（手拿著）' },
+      'P2-15': { objectId: 'obj_cup',        label: '用手拿著杯子，放在桌子下面（地上）', ground: 'table', relation: 'under',  placementLabel: 'table_under',     clipType: 'sentence', ruleId: 'rule_3', objectFeature: '圓柱形（手拿著）' },
+      'P2-16': { objectId: 'obj_cup',        label: '用手拿著杯子，放在書櫃最上面那一層', ground: 'shelf', relation: 'top_level', placementLabel: 'shelf_top_level', clipType: 'sentence', ruleId: 'rule_3', objectFeature: '圓柱形（手拿著）' },
+      'P2-17': { objectId: 'obj_cup',        label: '用手拿著杯子，放進書櫃中間那一層',   ground: 'shelf', relation: 'in',     placementLabel: 'shelf_in',        clipType: 'sentence', ruleId: 'rule_3', objectFeature: '圓柱形（手拿著）' },
+      'P2-18': { objectId: 'obj_cup',        label: '用手拿著杯子，放進冰箱裡面',     ground: 'fridge', relation: 'in',        placementLabel: 'fridge_in',       clipType: 'sentence', ruleId: 'rule_3', objectFeature: '圓柱形（手拿著）' },
+      'P2-19': { objectId: 'obj_orange',     label: '橘子放在桌子下面（地上）',       ground: 'table',  relation: 'under',     placementLabel: 'table_under',     clipType: 'sentence', ruleId: 'rule_2', objectFeature: '較小圓形物' },
+      'P2-20': { objectId: 'obj_orange',     label: '橘子放在書櫃最上面那一層',       ground: 'shelf',  relation: 'top_level', placementLabel: 'shelf_top_level', clipType: 'sentence', ruleId: 'rule_2', objectFeature: '較小圓形物' },
+      'P2-21': { objectId: 'obj_towel',      label: '毛巾放在桌子下面（地上）',       ground: 'table',  relation: 'under',     placementLabel: 'table_under',     clipType: 'sentence', ruleId: 'rule_1', objectFeature: '無固定形狀' },
+      'P2-22': { objectId: 'obj_towel',      label: '毛巾放在書櫃最上面那一層',       ground: 'shelf',  relation: 'top_level', placementLabel: 'shelf_top_level', clipType: 'sentence', ruleId: 'rule_1', objectFeature: '無固定形狀' },
+      'P2-23': { objectId: 'obj_newspaper',  label: '報紙放在桌子下面（地上）',       ground: 'table',  relation: 'under',     placementLabel: 'table_under',     clipType: 'sentence', ruleId: 'rule_3', objectFeature: '平面 / 薄片狀' },
+      'P2-24': { objectId: 'obj_newspaper',  label: '報紙放在書櫃最上面那一層',       ground: 'shelf',  relation: 'top_level', placementLabel: 'shelf_top_level', clipType: 'sentence', ruleId: 'rule_3', objectFeature: '平面 / 薄片狀' },
+      'P2-25': { objectId: 'obj_bowl',       label: '用手拿著碗，放在桌子下面（地上）', ground: 'table', relation: 'under',    placementLabel: 'table_under',     clipType: 'sentence', ruleId: 'rule_3', objectFeature: '碗形（手拿著）' },
+      'P2-26': { objectId: 'obj_bowl',       label: '用手拿著碗，放在書櫃最上面那一層', ground: 'shelf', relation: 'top_level', placementLabel: 'shelf_top_level', clipType: 'sentence', ruleId: 'rule_3', objectFeature: '碗形（手拿著）' },
+      'P2-27': { objectId: 'obj_watermelon', label: '西瓜放在桌子上',                 ground: 'table',  relation: 'on',        placementLabel: 'table_on',        clipType: 'sentence', ruleId: 'rule_3', objectFeature: '大型圓形物',   dhShape: 'Bent 5' },
+      'P2-28': { objectId: 'obj_watermelon', label: '西瓜放在桌子下面（地上）',       ground: 'table',  relation: 'under',     placementLabel: 'table_under',     clipType: 'sentence', ruleId: 'rule_3', objectFeature: '大型圓形物',   dhShape: 'Bent 5' },
+      'P2-29': { objectId: 'obj_watermelon', label: '西瓜放在書櫃最上面那一層',       ground: 'shelf',  relation: 'top_level', placementLabel: 'shelf_top_level', clipType: 'sentence', ruleId: 'rule_3', objectFeature: '大型圓形物',   dhShape: 'Bent 5' },
+      'P2-30': { objectId: 'obj_watermelon', label: '西瓜放進書櫃中間那一層',         ground: 'shelf',  relation: 'in',        placementLabel: 'shelf_in',        clipType: 'sentence', ruleId: 'rule_3', objectFeature: '大型圓形物',   dhShape: 'Bent 5' },
+      'P2-31': { objectId: 'obj_pineapple',  label: '鳳梨放在桌子上',                 ground: 'table',  relation: 'on',        placementLabel: 'table_on',        clipType: 'sentence', ruleId: 'rule_3', objectFeature: '較大的立體水果', dhShape: 'Bent 5' },
+      'P2-32': { objectId: 'obj_pineapple',  label: '鳳梨放在桌子下面（地上）',       ground: 'table',  relation: 'under',     placementLabel: 'table_under',     clipType: 'sentence', ruleId: 'rule_3', objectFeature: '較大的立體水果', dhShape: 'Bent 5' },
+      'P2-33': { objectId: 'obj_pineapple',  label: '鳳梨放在書櫃最上面那一層',       ground: 'shelf',  relation: 'top_level', placementLabel: 'shelf_top_level', clipType: 'sentence', ruleId: 'rule_3', objectFeature: '較大的立體水果', dhShape: 'Bent 5' },
+      'P2-34': { objectId: 'obj_pineapple',  label: '鳳梨放進書櫃中間那一層',         ground: 'shelf',  relation: 'in',        placementLabel: 'shelf_in',        clipType: 'sentence', ruleId: 'rule_3', objectFeature: '較大的立體水果', dhShape: 'Bent 5' },
+      'P2-35': { objectId: 'obj_pen',        label: '筆放在桌子上',                   ground: 'table',  relation: 'on',        placementLabel: 'table_on',        clipType: 'sentence', ruleId: 'rule_3', objectFeature: '長條形',       dhShape: '1' },
+      'P2-36': { objectId: 'obj_pen',        label: '筆放在桌子下面（地上）',         ground: 'table',  relation: 'under',     placementLabel: 'table_under',     clipType: 'sentence', ruleId: 'rule_3', objectFeature: '長條形',       dhShape: '1' },
+      'P2-37': { objectId: 'obj_pen',        label: '筆放在書櫃最上面那一層',         ground: 'shelf',  relation: 'top_level', placementLabel: 'shelf_top_level', clipType: 'sentence', ruleId: 'rule_3', objectFeature: '長條形',       dhShape: '1' },
+      'P2-38': { objectId: 'obj_pen',        label: '筆放進書櫃中間那一層',           ground: 'shelf',  relation: 'in',        placementLabel: 'shelf_in',        clipType: 'sentence', ruleId: 'rule_3', objectFeature: '長條形',       dhShape: '1' },
+      'P2-39': { objectId: 'obj_umbrella',   label: '雨傘放在桌子上',                 ground: 'table',  relation: 'on',        placementLabel: 'table_on',        clipType: 'sentence', ruleId: 'rule_3', objectFeature: '長條形',       dhShape: '1' },
+      'P2-40': { objectId: 'obj_umbrella',   label: '雨傘放在桌子下面（地上）',       ground: 'table',  relation: 'under',     placementLabel: 'table_under',     clipType: 'sentence', ruleId: 'rule_3', objectFeature: '長條形',       dhShape: '1' },
+      'P2-41': { objectId: 'obj_umbrella',   label: '雨傘放在書櫃最上面那一層',       ground: 'shelf',  relation: 'top_level', placementLabel: 'shelf_top_level', clipType: 'sentence', ruleId: 'rule_3', objectFeature: '長條形',       dhShape: '1' },
+      'P2-42': { objectId: 'obj_umbrella',   label: '雨傘放進書櫃中間那一層',         ground: 'shelf',  relation: 'in',        placementLabel: 'shelf_in',        clipType: 'sentence', ruleId: 'rule_3', objectFeature: '長條形',       dhShape: '1' },
+      'P2-W1': { objectId: '',               label: '桌子',                           ground: 'table',  relation: '',          placementLabel: 'table_word',      clipType: 'word_loc', ruleId: '',       objectFeature: '' },
+      'P2-W2': { objectId: '',               label: '書櫃',                           ground: 'shelf',  relation: '',          placementLabel: 'shelf_word',      clipType: 'word_loc', ruleId: '',       objectFeature: '' },
+      'P2-W3': { objectId: '',               label: '冰箱',                           ground: 'fridge', relation: '',          placementLabel: 'fridge_word',     clipType: 'word_loc', ruleId: '',       objectFeature: '' }
+    };
+
+    function lookupP2SentenceMeta(sentenceId) {
+      const key = String(sentenceId || '').trim().toUpperCase();
+      return key ? (P2_SENTENCE_MAP[key] || null) : null;
+    }
+
     // ===== 任務 1：參照物 (ground) 與空間關係 (relation) 擴充常數與相容補值 =====
     const GROUND_OPTIONS = [
       { value: 'table', zh: '桌子' },
@@ -10334,22 +10388,24 @@
         for (const r of (data.samples || [])) {
           const frames = unpackFramesFromSheet(r.compact_landmarks, r.handedness || 'right');
           if (!frames.length && !r.video_url) continue;
-          const isLocWord = (r.clip_type || 'sentence') === 'word_loc';
-          const obj = state.objects.find(o => o.id === r.object_id) || (isLocWord ? null : state.objects[0]);
-          const expDh = r.expected_dh_shape || r.dh_shape || obj?.handshape || '';
+          const p2Meta = lookupP2SentenceMeta(r.sentence_id);
+          const isLocWord = (r.clip_type || p2Meta?.clipType || 'sentence') === 'word_loc';
+          const resolvedObjId = isLocWord ? String(r.object_id || '') : (r.object_id || p2Meta?.objectId || '');
+          const obj = state.objects.find(o => o.id === resolvedObjId) || (isLocWord ? null : state.objects[0]);
+          const expDh = r.expected_dh_shape || r.dh_shape || p2Meta?.dhShape || obj?.handshape || '';
           const expNdh = r.expected_ndh_mode || r.ndh_mode || obj?.ndhMode || '';
           const ds = r.data_source || (String(r.sample_id || '').startsWith('demo_') ? 'demo' : 'real');
-          const ground = String(r.ground || '').trim() || 'table';
-          const relation = isLocWord ? String(r.relation || '').trim() : (String(r.relation || '').trim() || 'on');
-          const placementLabel = String(r.placement_label || '').trim() || (isLocWord ? `${ground}_word` : buildPlacementLabel(ground, relation));
+          const ground = String(r.ground || '').trim() || p2Meta?.ground || 'table';
+          const relation = isLocWord ? String(r.relation || '').trim() : (String(r.relation || '').trim() || p2Meta?.relation || 'on');
+          const placementLabel = String(r.placement_label || '').trim() || p2Meta?.placementLabel || (isLocWord ? `${ground}_word` : buildPlacementLabel(ground, relation));
           const smp = normalizeSamplePlacementFields({
             id: String(r.sample_id),
             dataSource: ds,
-            clipType: r.clip_type || 'sentence',
+            clipType: r.clip_type || p2Meta?.clipType || 'sentence',
             sentenceId: String(r.sentence_id || (r.clip_type === 'sentence' ? (SENTENCE_MAP[r.object_id]?.id || '') : '')),
-            label: String(r.label || '雲端語料'),
+            label: String(r.label || p2Meta?.label || '雲端語料'),
             signerId: String(r.signer_id || 'D01'),
-            objectId: isLocWord ? String(r.object_id || '') : (r.object_id || obj?.id || ''),
+            objectId: isLocWord ? String(r.object_id || '') : (resolvedObjId || obj?.id || ''),
             ground,
             relation,
             placementLabel,
@@ -10358,9 +10414,9 @@
             taskOrder: r.task_order ? Number(r.task_order) : '',
             groundSigned: String(r.ground_signed || ''),
             ndhRole: String(r.ndh_role || ''),
-            objectFeature: String(r.object_feature || obj?.shapeDesc || ''),
+            objectFeature: String(r.object_feature || p2Meta?.objectFeature || obj?.shapeDesc || ''),
             classifierTag: String(r.classifier_tag || obj?.classifierTag || ''),
-            ruleId: obj?.ruleId || '',
+            ruleId: p2Meta?.ruleId || obj?.ruleId || '',
             dhShape: expDh, expectedDhShape: expDh,
             observedDhShape: String(r.observed_dh_shape || ''),
             observedDhShapeChecked: String(r.observed_dh_shape_checked || '否'),
