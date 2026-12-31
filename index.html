@@ -294,9 +294,9 @@
               <label class="field-label">非主手角色 ndh_role（選填）</label>
               <select id="recNdhRoleSelect">
                 <option value="">（未填）</option>
-                <option value="參照物">參照物（例如平手當桌面）</option>
-                <option value="沒有用到">沒有用到</option>
-                <option value="其他">其他</option>
+                <option value="當參照物">當參照物</option>
+                <option value="放下了">放下了</option>
+                <option value="沒用">沒用</option>
               </select>
             </div>
           </div>
@@ -1029,8 +1029,37 @@
                 <option value="放下了">放下了</option>
               </select>
             </label>
-            <span class="muted" style="font-size:11px;">（存入試算表既有 N、O 欄，不新增欄位）</span>
+            <label style="font-size:12px;font-weight:700;display:inline-flex;align-items:center;gap:6px;">
+              <span>ground_form_manual（參照物怎麼表示）：</span>
+              <select id="manualGroundFormSelect" style="width:auto;min-width:185px;font-size:12.5px;">
+                <option value="">（空白）</option>
+                <option value="平掌代形詞">平掌代形詞（例：桌子）</option>
+                <option value="空中參考線">空中畫參考線（例：書櫃）</option>
+                <option value="立體空間">看不見的立體空間（例：冰箱）</option>
+                <option value="只打名詞">只打名詞</option>
+              </select>
+            </label>
+            <span class="muted" style="font-size:11px;">（ground_signed、ndh_role 存在 N、O 欄；參照物怎麼表示存在最後一欄）</span>
           </div>
+          <details style="font-size:12px;background:#faf8ff;border:1px solid rgba(128,90,213,0.22);border-radius:8px;padding:6px 10px;line-height:1.6;">
+            <summary style="cursor:pointer;font-weight:700;color:#553c9a;">📖 怎麼選？</summary>
+            <div style="margin-top:6px;">
+              <div style="font-weight:700;margin-bottom:2px;">非主手角色：只看打「放」的那一段</div>
+              <ul style="margin:0 0 8px 18px;padding:0;">
+                <li><b>當參照物</b>：非主手仍用手形代表參照物，並留在空間中。兩手<b>不必接觸</b>。東西放在平掌下面（桌下）也算。打完「書櫃」後，非主手還舉著不動也算。冰箱打開後，非主手還留著也算。</li>
+                <li><b>放下了</b>：前面用非主手打過地點，但打「放」時已經放下。</li>
+                <li><b>沒用</b>：整句都沒有用非主手表示地點。</li>
+                <li><b>空白</b>：還沒標，或看不清楚。</li>
+              </ul>
+              <div style="font-weight:700;margin-bottom:2px;">參照物怎麼表示（請依每段錄影實際看到的打法選，畫面上的「例」只是例子；書櫃不限一種，也可以用平掌當參照物）</div>
+              <ul style="margin:0 0 2px 18px;padding:0;">
+                <li><b>平掌代形詞</b>：手掌平放、掌心朝下，代表平面（例：桌子；書櫃／櫃子若用平掌也算）。</li>
+                <li><b>空中畫參考線</b>：在空中畫出層的線（例：書櫃）。</li>
+                <li><b>立體空間</b>：打開後，把東西放進裡面（例：冰箱）。</li>
+                <li><b>只打名詞</b>：只打名詞，沒有平掌，也沒有畫線。</li>
+              </ul>
+            </div>
+          </details>
           <!-- Part 13 B: 排除錄影品質不佳的語料（不刪除、可恢復；僅標記模式開啟時可排除） -->
           <div id="manualExcludeWrap" class="space-y-sm" style="padding-top:6px;border-top:1px dashed rgba(201,82,56,0.30);">
             <div class="row" style="gap:8px;flex-wrap:wrap;align-items:center;">
@@ -1305,9 +1334,9 @@
                 <label class="field-label">非主手角色 ndh_role（選填）</label>
                 <select id="learnVidNdhRoleSelect">
                   <option value="">（未填）</option>
-                  <option value="參照物">參照物（例如平手當桌面）</option>
-                  <option value="沒有用到">沒有用到</option>
-                  <option value="其他">其他</option>
+                  <option value="當參照物">當參照物</option>
+                  <option value="放下了">放下了</option>
+                  <option value="沒用">沒用</option>
                 </select>
               </div>
             </div>
@@ -1893,9 +1922,9 @@
     ];
     const NDH_ROLE_OPTIONS = [
       { value: '', zh: '（未填）' },
-      { value: '參照物', zh: '參照物（例如平手當桌面）' },
-      { value: '沒有用到', zh: '沒有用到' },
-      { value: '其他', zh: '其他' }
+      { value: '當參照物', zh: '當參照物' },
+      { value: '放下了', zh: '放下了' },
+      { value: '沒用', zh: '沒用' }
     ];
     const DEFAULT_PLACEMENT_COMBOS = [
       ['table', 'on'],
@@ -1936,6 +1965,7 @@
         : buildPlacementLabel(ground, relation);
       const groundSigned = String(s.groundSigned ?? s.ground_signed ?? '').trim();
       const ndhRole = String(s.ndhRole ?? s.ndh_role ?? '').trim();
+      const groundFormManual = String(s.groundFormManual ?? s.ground_form_manual ?? '').trim();
       const excludeStatus = String(s.excludeStatus ?? s.exclude_status ?? '').trim();
       const excludeReason = String(s.excludeReason ?? s.exclude_reason ?? '').trim();
       const excludeAt = String(s.excludeAt ?? s.exclude_at ?? '').trim();
@@ -1944,6 +1974,7 @@
       s.placementLabel = placementLabel;
       s.groundSigned = groundSigned;
       s.ndhRole = ndhRole;
+      s.groundFormManual = groundFormManual;
       s.excludeStatus = excludeStatus;
       s.excludeReason = excludeReason;
       s.excludeAt = excludeAt;
@@ -4289,8 +4320,8 @@
       }
       if (document.getElementById('recGroundSelect')) document.getElementById('recGroundSelect').value = s.ground || 'table';
       if (document.getElementById('recRelationSelect')) document.getElementById('recRelationSelect').value = s.relation || 'on';
-      if (document.getElementById('recGroundSignedSelect')) document.getElementById('recGroundSignedSelect').value = s.groundSigned || '';
-      if (document.getElementById('recNdhRoleSelect')) document.getElementById('recNdhRoleSelect').value = s.ndhRole || '';
+      setSelectValuePreserveLegacy(document.getElementById('recGroundSignedSelect'), s.groundSigned || '');
+      setSelectValuePreserveLegacy(document.getElementById('recNdhRoleSelect'), s.ndhRole || '');
       updateRecPlacementPreview();
       document.getElementById('recSignerId').value = s.signerId || 'D01';
       document.getElementById('recDhShape').value = s.dhShape || 'C';
@@ -4435,7 +4466,16 @@
     function exportFullDatabase() {
       const normalizedSamples = state.samples.map(s => {
         const n = normalizeSamplePlacementFields({ ...s });
-        return { ...n, placement_label: n.placementLabel, ground_signed: n.groundSigned, ndh_role: n.ndhRole };
+        return {
+          ...n,
+          placement_label: n.placementLabel,
+          ground_signed: n.groundSigned,
+          ndh_role: n.ndhRole,
+          ground_form_manual: n.groundFormManual,
+          exclude_status: n.excludeStatus,
+          exclude_reason: n.excludeReason,
+          exclude_at: n.excludeAt
+        };
       });
       triggerDownload(new Blob([JSON.stringify({ schema: 'tsl-put-v2.2', rules: state.rules, objects: state.objects, samples: normalizedSamples }, null, 2)], { type: 'application/json' }), 'tsl_put_db_backup.json');
     }
@@ -4454,6 +4494,7 @@
             ground: parsed.ground || 'table', relation: parsed.relation || 'on',
             groundSigned: parsed.ground_signed || parsed.groundSigned || '',
             ndhRole: parsed.ndh_role || parsed.ndhRole || '',
+            groundFormManual: parsed.ground_form_manual || parsed.groundFormManual || '',
             dhShape: 'Open O', expectedDhShape: 'Open O', observedDhShape: '', dhPalm: 'up',
             ndhMode: 'Open B_down', expectedNdhMode: 'Open B_down', observedNdhMode: '',
             reviewStatus: '待人工確認', consentSigned: '', useForTraining: '否',
@@ -4471,7 +4512,7 @@
         id: 'demo_' + o.id, dataSource: 'demo', clipType: 'sentence',
         sentenceId: SENTENCE_MAP[o.id]?.id || '', label: `${o.name}放在桌子上`,
         signerId: 'DEMO', objectId: o.id, ruleId: o.ruleId,
-        ground: 'table', relation: 'on', placementLabel: 'table_on', groundSigned: '有', ndhRole: '參照物',
+        ground: 'table', relation: 'on', placementLabel: 'table_on', groundSigned: '有', ndhRole: '當參照物',
         objectFeature: o.shapeDesc || '', classifierTag: o.classifierTag || '',
         dhShape: o.handshape, expectedDhShape: o.handshape, observedDhShape: o.handshape,
         dhPalm: o.palm, dhAperture: '', intendedSize: '',
@@ -4857,7 +4898,15 @@
         const sentId = (s.sentenceId || '').toLowerCase();
         return (s.label||'').toLowerCase().includes(q) || (s.signerId||'').toLowerCase().includes(q) || (s.dhShape||'').toLowerCase().includes(q) || feat.includes(q) || tag.includes(q) || rev.includes(q) || ds.includes(q) || pl.includes(q) || plZh.includes(q) || bat.includes(q) || sentId.includes(q);
       });
-      const mkOpts = (arr, cur) => arr.map(([v, lbl]) => `<option value="${v}" ${v === (cur || '') ? 'selected' : ''}>${lbl}</option>`).join('');
+      const mkOpts = (arr, cur, preserveLegacy = false) => {
+        const curVal = String(cur ?? '');
+        const escHtml = (x) => String(x).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+        let html = arr.map(([v, lbl]) => `<option value="${escHtml(v)}" ${v === curVal ? 'selected' : ''}>${escHtml(lbl)}</option>`).join('');
+        if (preserveLegacy && curVal !== '' && !arr.some(([v]) => v === curVal)) {
+          html += `<option value="${escHtml(curVal)}" selected>${escHtml(curVal)}（原紀錄值）</option>`;
+        }
+        return html;
+      };
       const groundOpts = GROUND_OPTIONS.map(g => [g.value, `${g.value} — ${g.zh}`]);
       const relationOpts = RELATION_OPTIONS.map(r => [r.value, `${r.value} — ${r.zh}`]);
       const ndhRoleOpts = NDH_ROLE_OPTIONS.map(n => [n.value, n.zh]);
@@ -4893,7 +4942,7 @@
           <div class="between">
             <div>
               <b>${s.label}</b> ${statusPills} ${isOv ? '<span class="pill" style="background:var(--primary);color:#fff;border-color:var(--primary);">重錄覆蓋中</span>' : ''}
-              <div class="muted">代號 <b>${sid}</b> · 預期 ${formatHandshapeTag(expSh)}${obsSh ? ` / 實際 <b>${formatHandshapeTag(obsSh)}</b>` : ''}${putSpanTxt}${s.groundSigned ? ` · 參照物打出:${s.groundSigned}` : ''}${s.ndhRole ? ` · 副手:${s.ndhRole}` : ''} · 同意:${consent||'未填'} · 訓練:${useTrain} · ${s.frameCount}f</div>
+              <div class="muted">代號 <b>${sid}</b> · 預期 ${formatHandshapeTag(expSh)}${obsSh ? ` / 實際 <b>${formatHandshapeTag(obsSh)}</b>` : ''}${putSpanTxt}${s.groundSigned ? ` · 參照物打出:${s.groundSigned}` : ''}${s.ndhRole ? ` · 副手:${s.ndhRole}` : ''}${s.groundFormManual ? ` · 參照物表示:${s.groundFormManual}` : ''} · 同意:${consent||'未填'} · 訓練:${useTrain} · ${s.frameCount}f</div>
             </div>
             <span class="pill">${typeBadge}</span>
           </div>
@@ -4905,8 +4954,8 @@
             <div class="grid-2" style="background:rgba(46,125,91,0.06);padding:8px;border-radius:8px;">
               <div><label class="field-label">參照物 ground（必填）</label><select id="editGround_${s.id}">${mkOpts(groundOpts, s.ground)}</select></div>
               <div><label class="field-label">空間關係 relation（必填）</label><select id="editRelation_${s.id}">${mkOpts(relationOpts, s.relation)}</select></div>
-              <div><label class="field-label">參照物有沒有打出 ground_signed</label><select id="editGroundSigned_${s.id}">${mkOpts([['','（未填）'],['有','有'],['沒有','沒有']], s.groundSigned)}</select></div>
-              <div><label class="field-label">非主手角色 ndh_role</label><select id="editNdhRole_${s.id}">${mkOpts(ndhRoleOpts, s.ndhRole)}</select></div>
+              <div><label class="field-label">參照物有沒有打出 ground_signed</label><select id="editGroundSigned_${s.id}">${mkOpts([['','（未填）'],['有','有'],['沒有','沒有']], s.groundSigned, true)}</select></div>
+              <div><label class="field-label">非主手角色 ndh_role</label><select id="editNdhRole_${s.id}">${mkOpts(ndhRoleOpts, s.ndhRole, true)}</select></div>
             </div>
             <div class="grid-3">
               <div><label class="field-label">關聯物件（自動填預期手形）</label><select id="editObj_${s.id}">${state.objects.map(o => `<option value="${o.id}" ${o.id===s.objectId?'selected':''}>${o.name}（${o.shapeDesc || ''} · ${o.classifierTag || formatHandshapeTag(o.handshape)}）</option>`).join('')}</select></div>
@@ -6378,6 +6427,7 @@
       const typeSel = document.getElementById('manualPutTypeSelect');
       const gsSel = document.getElementById('manualGroundSignedSelect');
       const nrSel = document.getElementById('manualNdhRoleSelect');
+      const gfSel = document.getElementById('manualGroundFormSelect');
       const legacyNote = document.getElementById('manualPutLegacyNote');
       const pill = document.getElementById('manualMarkStatusPill');
       const msg = document.getElementById('manualMarkSyncMsg');
@@ -6389,6 +6439,7 @@
         populateManualPutSubtypeSelect('', '');
         setSelectValuePreserveLegacy(gsSel, '');
         setSelectValuePreserveLegacy(nrSel, '');
+        setSelectValuePreserveLegacy(gfSel, '');
         if (legacyNote) { legacyNote.textContent = ''; legacyNote.classList.add('hidden'); }
         if (pill) { pill.textContent = '尚未選擇樣本'; pill.style.color = ''; }
         updateExcludeSampleUI(null);
@@ -6399,12 +6450,14 @@
       const norm = normalizeManualPutFields(sample.putTypeManual, sample.putSubtypeManual ?? sample.put_subtype_manual);
       const gs = String(sample.groundSigned ?? sample.ground_signed ?? '').trim();
       const nr = String(sample.ndhRole ?? sample.ndh_role ?? '').trim();
+      const gf = String(sample.groundFormManual ?? sample.ground_form_manual ?? '').trim();
       startInp.value = (sMs !== '' && sMs !== null && sMs !== undefined && !isNaN(Number(sMs))) ? Math.round(Number(sMs)) : '';
       endInp.value = (eMs !== '' && eMs !== null && eMs !== undefined && !isNaN(Number(eMs))) ? Math.round(Number(eMs)) : '';
       setSelectValuePreserveLegacy(typeSel, norm.type);
       populateManualPutSubtypeSelect(norm.type, norm.subtype);
       setSelectValuePreserveLegacy(gsSel, gs);
       setSelectValuePreserveLegacy(nrSel, nr);
+      setSelectValuePreserveLegacy(gfSel, gf);
       if (legacyNote) {
         if (norm.isLegacyManip) {
           legacyNote.textContent = '（原試算表為舊值「操弄」，已自動顯示為代形詞放＋D；按儲存才改寫試算表）';
@@ -6656,6 +6709,17 @@
       if (eInp) eInp.value = '';
     }
 
+    // Part 14 D: 數字版本比較（避免字串比較把 v2.9 誤判成比 v2.18 新）
+    function isAppsScriptVersionAtLeast(verStr, minMajor, minMinor) {
+      const m = String(verStr || '').trim().match(/^v?(\d+)\.(\d+)/i);
+      if (!m) return false;
+      const maj = parseInt(m[1], 10);
+      const min = parseInt(m[2], 10);
+      if (isNaN(maj) || isNaN(min)) return false;
+      if (maj !== minMajor) return maj > minMajor;
+      return min >= minMinor;
+    }
+
     async function syncManualPutMarkToGs(sample) {
       const ep = getGsEndpoint();
       if (!ep) return { ok: false, noEndpoint: true, error: '尚未綁定 Google Apps Script 網址' };
@@ -6671,7 +6735,8 @@
             put_type_manual: sample.putTypeManual || '',
             put_subtype_manual: String(sample.putSubtypeManual ?? '').trim(),
             ground_signed: String(sample.groundSigned ?? '').trim(),
-            ndh_role: String(sample.ndhRole ?? '').trim()
+            ndh_role: String(sample.ndhRole ?? '').trim(),
+            ground_form_manual: String(sample.groundFormManual ?? '').trim()
           })
         });
         const data = await res.json();
@@ -6696,6 +6761,7 @@
         : '';
       const groundSigned = String(document.getElementById('manualGroundSignedSelect')?.value ?? '').trim();
       const ndhRole = String(document.getElementById('manualNdhRoleSelect')?.value ?? '').trim();
+      const groundFormManual = String(document.getElementById('manualGroundFormSelect')?.value ?? '').trim();
 
       const startVal = rawStart !== '' ? Math.round(Number(rawStart)) : '';
       const endVal = rawEnd !== '' ? Math.round(Number(rawEnd)) : '';
@@ -6710,6 +6776,7 @@
       smp.putSubtypeManual = putSubtype;
       smp.groundSigned = groundSigned;
       smp.ndhRole = ndhRole;
+      smp.groundFormManual = groundFormManual;
       await idbPut('samples', smp);
       refreshRecognizerSelects();
       loadManualPutMarkUI(smp);
@@ -6721,16 +6788,21 @@
       try {
         const res = await syncManualPutMarkToGs(smp);
         if (res?.ok) {
-          const extra = [
-            putSubtype ? `小類:${putSubtype}` : '',
-            groundSigned ? `參照物:${groundSigned}` : '',
-            ndhRole ? `非主手:${ndhRole}` : ''
-          ].filter(Boolean).join(' · ');
-          if (msg) msg.textContent = `✅ 已儲存並同步至 Google 試算表！（${putType || '未設類型'}${startVal !== '' ? ` · ${startVal}–${endVal}ms` : ''}${extra ? ` · ${extra}` : ''}）`;
+          if (groundFormManual !== '' && !isAppsScriptVersionAtLeast(res?.version, 2, 18)) {
+            if (msg) msg.textContent = '⚠️ Apps Script 還沒更新到 v2.18，「參照物怎麼表示」沒有存進試算表（其他欄位已存於本機與試算表）。';
+          } else {
+            const extra = [
+              putSubtype ? `小類:${putSubtype}` : '',
+              groundSigned ? `參照物:${groundSigned}` : '',
+              ndhRole ? `非主手:${ndhRole}` : '',
+              groundFormManual ? `參照物表示:${groundFormManual}` : ''
+            ].filter(Boolean).join(' · ');
+            if (msg) msg.textContent = `✅ 已儲存並同步至 Google 試算表！（${putType || '未設類型'}${startVal !== '' ? ` · ${startVal}–${endVal}ms` : ''}${extra ? ` · ${extra}` : ''}）`;
+          }
         } else if (res?.noEndpoint) {
           if (msg) msg.textContent = '✅ 已存於本機（尚未綁定試算表網址；綁定後可點「☁️ 同步全部標記」）。';
         } else if (String(res?.error || '').includes('Unknown action')) {
-          if (msg) msg.textContent = '⚠️ 已存於本機，但 Apps Script 尚未升級至 v2.10（請更新並以「管理部署作業→建立新版本」重新部署後再按「☁️ 同步全部標記」）。';
+          if (msg) msg.textContent = '⚠️ 已存於本機，但 Apps Script 尚未升級至 v2.18（請更新並以「管理部署作業→建立新版本」重新部署後再按「☁️ 同步全部標記」）。';
         } else {
           if (msg) msg.textContent = `⚠️ 本機已存，試算表同步失敗：${res?.error || '未知錯誤'}`;
         }
@@ -6754,6 +6826,7 @@
           (s.putEndMsManual !== '' && s.putEndMsManual !== undefined && s.putEndMsManual !== null) ||
           String(s.groundSigned || '').trim() !== '' ||
           String(s.ndhRole || '').trim() !== '' ||
+          String(s.groundFormManual || '').trim() !== '' ||
           String(s.excludeStatus || '').trim() !== '' ||
           String(s.excludeReason || '').trim() !== ''
         )
@@ -6762,6 +6835,7 @@
         alert('本機目前沒有任何已填寫的人工標記或排除紀錄。');
         return;
       }
+      const hasGroundForm = marked.some(s => String(s.groundFormManual || '').trim() !== '');
       const btn = document.getElementById('btnSyncAllManualMarks');
       if (btn) { btn.disabled = true; btn.textContent = '⏳ 同步中...'; }
       if (msg) msg.textContent = `正在批次同步 ${marked.length} 筆人工標記與排除紀錄至 Google 試算表...`;
@@ -6779,6 +6853,7 @@
               put_subtype_manual: String(s.putSubtypeManual ?? '').trim(),
               ground_signed: String(s.groundSigned ?? '').trim(),
               ndh_role: String(s.ndhRole ?? '').trim(),
+              ground_form_manual: String(s.groundFormManual ?? '').trim(),
               exclude_status: String(s.excludeStatus ?? '').trim(),
               exclude_reason: String(s.excludeReason ?? '').trim(),
               exclude_at: String(s.excludeAt ?? '').trim()
@@ -6787,9 +6862,13 @@
         });
         const data = await res.json();
         if (data?.ok) {
-          if (msg) msg.textContent = `✅ 已批次同步 ${data.updated ?? marked.length} 筆人工標記（含小類與 N/O 空間欄）回 Google 試算表！${data.not_found ? `（${data.not_found} 筆尚未存在於試算表）` : ''}`;
+          if (hasGroundForm && !isAppsScriptVersionAtLeast(data?.version, 2, 18)) {
+            if (msg) msg.textContent = '⚠️ Apps Script 還沒更新到 v2.18，「參照物怎麼表示」沒有存進試算表（其餘標記已同步）。';
+          } else {
+            if (msg) msg.textContent = `✅ 已批次同步 ${data.updated ?? marked.length} 筆人工標記（含小類、N/O 空間欄與參照物表示）回 Google 試算表！${data.not_found ? `（${data.not_found} 筆尚未存在於試算表）` : ''}`;
+          }
         } else {
-          if (msg) msg.textContent = `⚠️ 批次同步失敗：${data?.error || '請確認 Apps Script 已升級至 v2.10'}`;
+          if (msg) msg.textContent = `⚠️ 批次同步失敗：${data?.error || '請確認 Apps Script 已升級至 v2.18'}`;
         }
       } catch (err) {
         if (msg) msg.textContent = `⚠️ 批次同步失敗：${err?.message || String(err)}`;
@@ -10887,7 +10966,8 @@
             trigger_hand: s.triggerHand || '',
             exclude_status: String(s.excludeStatus || '').trim(),
             exclude_reason: String(s.excludeReason || '').trim(),
-            exclude_at: String(s.excludeAt || '').trim()
+            exclude_at: String(s.excludeAt || '').trim(),
+            ground_form_manual: String(s.groundFormManual || '').trim()
           };
         })()
       };
@@ -11243,6 +11323,7 @@
             excludeStatus: String(r.exclude_status || '').trim(),
             excludeReason: String(r.exclude_reason || '').trim(),
             excludeAt: String(r.exclude_at || '').trim(),
+            groundFormManual: String(r.ground_form_manual || '').trim(),
             frames
           });
           state.samples = state.samples.filter(x => x.id !== smp.id);
@@ -11736,12 +11817,13 @@
       if (!state.samples.length) return;
       const cols = [
         'sample_id','signer_id','data_source','clip_type','sentence_id','label','object_id',
-        'ground','relation','placement_label','ground_signed','ndh_role',
+        'ground','relation','placement_label','ground_signed','ndh_role','ground_form_manual',
         'object_feature','classifier_tag','rule_code',
         'expected_dh_shape','observed_dh_shape','observed_dh_shape_checked','dh_palm','dh_aperture','intended_size','expected_ndh_mode','observed_ndh_mode',
         'handedness','fps','frame_count','start_ms','end_ms','duration_ms','put_start_ms','put_end_ms','ndh_hold_pct','path_dy','brow_up_max','put_status','is_put_verified',
         'actual_order','order_type','referent_mentioned_before','review_status','use_for_training','consent_signed',
-        'source_file','source_note','created_at','video_url','landmarks_file_url'
+        'source_file','source_note','created_at','video_url','landmarks_file_url',
+        'exclude_status','exclude_reason','exclude_at'
       ];
       const esc = v => `"${String(v ?? '').replace(/"/g, '""')}"`;
       const rows = state.samples.map(s => {
