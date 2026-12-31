@@ -773,129 +773,189 @@ function packFramesForSheet(frames, maxFrames = 128, fpsHint = TARGET_FPS) {
   return out;
 }
 
-// 3g: FPS-scaled PUT metrics (reference 15 FPS -> k = effectiveFps / 15)
-function computePutMetrics(frames, clipType, fpsHint = TARGET_FPS) {
+// 第 12 部分：找「放」的停住點。不看兩手距離、不看有沒有接觸。
+// 看 4 件事：主手先移動、主手停住、非主手穩定（沒有非主手給中間分）、在句子後段。
+// 限制：
+// 1. 進步主要來自「在句子後段」（wLate）。我們的句子「放」都在後面，所以有效；換成別的句型不一定有效。
+// 2. wLate 是看著這 41 筆調的，桌下只有 2 筆人工標記，要再標更多才能確定。
+// 3. 還沒解決：地點單詞（桌子／書櫃／冰箱）仍大多被判成「放」（現在 31/36，改後 29/36）。這是另一個問題，之後再做。
+const PUT_FIND = { wMove: 1, wHold: 1, wNdh: 1, wLate: 1.5, restY: 0.80, ndhMissing: 0.4 };
+function findPutHold(allFrames, tsOf, ar) {
+  const fr = allFrames.map((f, i) => ({
+    t: tsOf(f, i), d: getPalmCenter(f.dominant),
+    n: (f.nonDominant && !f.nonDominant.occluded) ? getPalmCenter(f.nonDominant) : null,
+    w: Number(f.pose?.shWidth) || 0
+  }));
+  const med = (a) => { const b = a.slice().sort((p, q) => p - q); return b.length ? b[b.length >> 1] : null; };
+  const dist = (p, q) => Math.hypot((p.x - q.x) * ar, p.y - q.y);
+  const W = (med(fr.map(f => f.w).filter(w => w > 0.08)) || 0.25) * ar; // 肩寬當單位
+  // 去掉頭尾「兩手都放下」的休息時間。只有一隻手低不算休息（桌下的「放」主手很低）
+  const low = (p) => !p || p.y > PUT_FIND.restY;
+  const up = fr.map(f => !(low(f.d) && low(f.n)));
+  let a = up.indexOf(true), b = up.lastIndexOf(true);
+  if (a < 0) { a = 0; b = fr.length - 1; }
+  const T0 = fr[a].t, span = Math.max(1, fr[b].t - T0);
+  const pathPerSec = (k, t0, t1) => {
+    const w = fr.filter(f => f[k] && f.t >= t0 && f.t <= t1);
+    if (w.length < 2) return null;
+    let L = 0;
+    for (let i = 1; i < w.length; i++) L += dist(w[i - 1][k], w[i][k]);
+    return (L / W) / Math.max(0.1, (w[w.length - 1].t - w[0].t) / 1000);
+  };
+  let best = null;
+  for (let i = a; i <= b; i++) {
+    const f = fr[i];
+    const late = (f.t - T0) / span;
+    if (!f.d || late < 0.18) continue;
+    let disp = 0;
+    for (const g of fr) if (g.d && g.t >= f.t - 1000 && g.t <= f.t) disp = Math.max(disp, dist(g.d, f.d) / W);
+    const move = Math.min(1, disp / 0.6);
+    const spd = pathPerSec('d', f.t - 120, f.t + 300);
+    const hold = Math.max(0, 1 - (spd === null ? 0.8 : spd) / 2.0);
+    const nWin = fr.filter(g => g.n && g.t >= f.t - 700 && g.t <= f.t + 300);
+    const nUp = nWin.length >= 2 && med(nWin.map(g => g.n.y)) <= PUT_FIND.restY;
+    const nSpd = nUp ? pathPerSec('n', f.t - 700, f.t + 300) : null;
+    const ndh = nUp ? Math.max(0, 1 - nSpd / 1.5) : PUT_FIND.ndhMissing;
+    const score = PUT_FIND.wMove * move + PUT_FIND.wHold * hold + PUT_FIND.wNdh * ndh + PUT_FIND.wLate * late;
+    if (!best || score > best.score) best = { score, ts: f.t, move, hold, ndh, late, ndhUp: nUp };
+  }
+  return best;
+}
+
+// 3g / Part 12: FPS-independent PUT metrics using findPutHold (no proximity/nearNdh requirement)
+function computePutMetrics(frames, clipType, fpsHint = TARGET_FPS, aspectRatio = null) {
   if (clipType !== 'sentence') {
     return { observedDh: '', observedNdh: '', ndhHoldPct: 0, pathDy: 0, putStartMs: 0, putEndMs: 0, putStatus: '不適用（單詞/手形）', isPutVerified: false };
   }
-  const rawValid = (frames || []).filter(f => f && f.dominant);
-  if (rawValid.length < 5) {
+  const sourceFrames = Array.isArray(frames) ? frames.filter(Boolean) : [];
+  const rawValid = sourceFrames.filter(f => f && f.dominant && getPalmCenter(f.dominant));
+  if (rawValid.length < 4) {
     return { observedDh: '', observedNdh: '非主手未偵測到', ndhHoldPct: 0, pathDy: 0, putStartMs: 0, putEndMs: 0, putStatus: '非主手未偵測到', isPutVerified: false };
   }
-  const FPS_REF = 15;
+  const ar = (typeof aspectRatio === 'number' && aspectRatio > 0.2 && isFinite(aspectRatio)) ? aspectRatio : (4 / 3);
+  const isoDist = (p0, p1) => Math.hypot((p1.x - p0.x) * ar, p1.y - p0.y);
   const effectiveFps = inferEffectiveFps(rawValid, fpsHint);
-  const k = clamp(effectiveFps / FPS_REF, 0.5, 4.0);
   const stepMs = 1000 / Math.max(1, effectiveFps);
   const getTs = (f, idx) => (typeof f.timestampMs === 'number' && !isNaN(f.timestampMs)) ? Math.round(f.timestampMs) : Math.round(idx * stepMs);
+  const tsArr = rawValid.map((f, i) => getTs(f, i));
+  const t0 = tsArr[0], tEnd = tsArr[tsArr.length - 1];
+  const totalSpanMs = Math.max(1, tEnd - t0);
 
-  let lastNdh = null, lastNdhIdx = -999;
-  const occStart = Math.floor(rawValid.length * 0.30);
-  const occMaxFrames = Math.round(15 * k);
+  let lastNdh = null, lastNdhTs = -1e9;
+  const occStartTs = t0 + totalSpanMs * 0.25;
   const valid = rawValid.map((f, i) => {
+    const ts = tsArr[i];
     if (f.nonDominant && getPalmCenter(f.nonDominant)) {
-      lastNdh = f.nonDominant; lastNdhIdx = i;
-      return f;
+      lastNdh = f.nonDominant;
+      lastNdhTs = ts;
+      return { ...f, _ts: ts };
     }
-    if (i >= occStart && lastNdh && (i - lastNdhIdx) <= occMaxFrames) {
+    if (ts >= occStartTs && lastNdh && (ts - lastNdhTs) <= 1200) {
       const dp = getPalmCenter(f.dominant), np = getPalmCenter(lastNdh);
-      if (dp && np && Math.hypot(dp.x - np.x, dp.y - np.y) < 0.30) {
-        return { ...f, nonDominant: lastNdh };
+      if (dp && np && isoDist(dp, np) < 0.30 * ar) {
+        return { ...f, _ts: ts, nonDominant: { ...lastNdh, occluded: true } };
       }
     }
-    return f;
+    return { ...f, _ts: ts };
   });
 
-  const ndhAll = valid.filter(f => f.nonDominant);
-  if (ndhAll.length < 2) {
-    let bestDrop = 0, dropStart = 0, dropEnd = valid.length - 1;
-    const dropSpan = Math.round(18 * k);
-    for (let i = 0; i < valid.length; i++) {
-      const y0 = getPalmCenter(valid[i].dominant)?.y ?? 0;
-      for (let j = i + 1; j < Math.min(valid.length, i + dropSpan); j++) {
-        const dy = (getPalmCenter(valid[j].dominant)?.y ?? 0) - y0;
-        if (dy > bestDrop) { bestDrop = dy; dropStart = i; dropEnd = j; }
-      }
+  const localSpeedAt = (centerTs, halfMs, handKey = 'dominant') => {
+    const win = valid.filter(f => Math.abs(f._ts - centerTs) <= halfMs && f[handKey] && getPalmCenter(f[handKey]));
+    if (win.length < 2) return 0.28;
+    let totD = 0, totT = 0;
+    for (let i = 1; i < win.length; i++) {
+      const p0 = getPalmCenter(win[i - 1][handKey]), p1 = getPalmCenter(win[i][handKey]);
+      const dtSec = Math.max(0.02, (win[i]._ts - win[i - 1]._ts) / 1000);
+      totD += isoDist(p0, p1);
+      totT += dtSec;
     }
-    const dropSlice = bestDrop >= 0.04 ? valid.slice(dropStart, dropEnd + 1) : [];
-    return {
-      observedDh: dropSlice.length ? majorityVote(dropSlice.map(f => f.dominant.handshape), '') : '',
-      observedNdh: '非主手未偵測到',
-      ndhHoldPct: 0, pathDy: r3(bestDrop), putStartMs: 0, putEndMs: 0,
-      putStatus: '非主手未偵測到',
-      isPutVerified: false
-    };
+    return totD / Math.max(0.05, totT);
+  };
+
+  let bestIdx = Math.min(valid.length - 1, Math.floor(valid.length * 0.65));
+  const putHold = findPutHold(sourceFrames, getTs, ar);
+  if (putHold) {
+    let gap = Infinity;
+    valid.forEach((f, i) => { const g = Math.abs(f._ts - putHold.ts); if (g < gap) { gap = g; bestIdx = i; } });
   }
 
-  let bestIdx = valid.length - 1, bestScore = Infinity;
-  const searchStart = Math.floor(valid.length * 0.15);
-  for (let i = searchStart; i < valid.length; i++) {
-    if (!valid[i].nonDominant) continue;
-    const dp = getPalmCenter(valid[i].dominant), np = getPalmCenter(valid[i].nonDominant);
-    if (!dp || !np) continue;
-    const hx = Math.abs(dp.x - np.x), vy = np.y - dp.y;
-    const vp = vy < -0.08 ? Math.abs(vy + 0.08) * 2.5 : Math.abs(vy - 0.04);
-    const isTablePose = (valid[i].dominant.handshape === 'Open B' && valid[i].dominant.palm === 'down');
-    const palmPen = isTablePose ? 0.22 : (valid[i].dominant.palm === 'up' || valid[i].dominant.palm === 'in' ? 0 : 0.03);
-    const buoyBonus = valid[i].nonDominant.handshape === 'Open B' ? -0.05 : 0;
-    const sc = Math.hypot(hx, vp) + palmPen + buoyBonus;
-    if (sc < bestScore) { bestScore = sc; bestIdx = i; }
-  }
+  const contactTs = valid[bestIdx]._ts;
+  const contactWin = valid.filter(f => f._ts >= (contactTs - 400) && f._ts <= (contactTs + 350));
+  const ndhWin = contactWin.filter(f => f.nonDominant && getPalmCenter(f.nonDominant));
 
-  const contactTs = getTs(valid[bestIdx], bestIdx);
-  const backFrames = Math.round(24 * k);
+  let ndhHoldPct = 0, ndhPalm = 'none', ndhShape = '無';
+  const ndhDetected = ndhWin.length >= 2;
+  if (ndhDetected) {
+    const speeds = [];
+    for (let i = 1; i < ndhWin.length; i++) {
+      const p0 = getPalmCenter(ndhWin[i - 1].nonDominant), p1 = getPalmCenter(ndhWin[i].nonDominant);
+      const dtSec = Math.max(0.02, (ndhWin[i]._ts - ndhWin[i - 1]._ts) / 1000);
+      speeds.push(isoDist(p0, p1) / dtSec);
+    }
+    speeds.sort((a, b) => a - b);
+    const medSpd = speeds[Math.floor(speeds.length * 0.5)] || 0;
+    ndhHoldPct = Math.max(0, Math.min(100, Math.round((1 - medSpd / 0.65) * 100)));
+    ndhPalm = majorityVote(ndhWin.map(f => f.nonDominant.palm), ndhWin[ndhWin.length - 1].nonDominant.palm);
+    ndhShape = majorityVote(ndhWin.map(f => f.nonDominant.handshape), 'Open B');
+  }
+  const observedNdh = ndhDetected ? `${ndhShape}_${ndhPalm}` : '非主手未偵測到';
+
+  const contactDh = getPalmCenter(valid[bestIdx].dominant);
   let putStartIdx = Math.max(0, bestIdx - 1);
-  let minDhY = getPalmCenter(valid[bestIdx].dominant)?.y ?? 1;
-  for (let i = bestIdx; i >= Math.max(0, bestIdx - backFrames); i--) {
-    if (contactTs - getTs(valid[i], i) > 1200) break;
-    const py = getPalmCenter(valid[i].dominant)?.y;
-    if (py !== undefined && py <= minDhY) { minDhY = py; putStartIdx = i; }
+  let minDhY = contactDh.y;
+  let maxApproachDist = 0;
+  for (let i = bestIdx; i >= 0; i--) {
+    if (contactTs - valid[i]._ts > 1500) break;
+    const p = getPalmCenter(valid[i].dominant);
+    if (p.y <= minDhY) minDhY = p.y;
+    const d = isoDist(contactDh, p);
+    if (d > maxApproachDist) {
+      maxApproachDist = d;
+      putStartIdx = i;
+    }
   }
-
-  const fwdMin = Math.max(1, Math.round(2 * k));
-  const fwdMax = Math.round(11 * k);
-  const stepMoveThresh = 0.038 / k;
-  let putEndIdx = Math.min(valid.length - 1, bestIdx + fwdMin);
-  for (let i = bestIdx + 1; i < Math.min(valid.length, bestIdx + fwdMax); i++) {
-    if (getTs(valid[i], i) - contactTs > 600) break;
+  let putEndIdx = bestIdx;
+  for (let i = bestIdx + 1; i < valid.length; i++) {
+    const dtFromC = valid[i]._ts - contactTs;
+    if (dtFromC > 700) break;
     const pPrev = getPalmCenter(valid[i - 1].dominant), pCur = getPalmCenter(valid[i].dominant);
-    if (pPrev && pCur && Math.hypot(pCur.x - pPrev.x, pCur.y - pPrev.y) < stepMoveThresh) {
+    const dtSec = Math.max(0.02, (valid[i]._ts - valid[i - 1]._ts) / 1000);
+    const stepSpd = isoDist(pPrev, pCur) / dtSec;
+    if (dtFromC <= 130 || stepSpd < 0.55) {
       putEndIdx = i;
-    } else if (i > bestIdx + fwdMin) {
+    } else {
       break;
     }
   }
   const putSegment = valid.slice(putStartIdx, putEndIdx + 1);
-  const putStartMs = getTs(valid[putStartIdx], putStartIdx);
-  const putEndMs = getTs(valid[putEndIdx], putEndIdx);
+  const putStartMs = valid[putStartIdx]._ts;
+  const putEndMs = valid[putEndIdx]._ts;
   const observedDh = majorityVote(putSegment.map(f => f.dominant.handshape), valid[bestIdx].dominant.handshape || '');
 
-  const winHalf = Math.round(6 * k);
-  const win = valid.slice(Math.max(0, bestIdx - winHalf), Math.min(valid.length, bestIdx + winHalf));
-  const ndhWin = win.filter(f => f.nonDominant);
-  if (ndhWin.length < 2) {
-    return { observedDh, observedNdh: '非主手未偵測到', ndhHoldPct: 0, pathDy: 0, putStartMs, putEndMs, putStatus: '非主手未偵測到', isPutVerified: false };
-  }
-  const ndhShape = majorityVote(ndhWin.map(f => f.nonDominant.handshape), 'Open B');
-  const ndhPalm = majorityVote(ndhWin.map(f => f.nonDominant.palm), 'down');
-  const observedNdh = `${ndhShape}_${ndhPalm}`;
+  const peakDropDy = Math.max(0, contactDh.y - minDhY);
+  const motionScore = Math.max(0, Math.min(1, Math.max(peakDropDy / 0.045, maxApproachDist / 0.09)));
 
-  const steps = [];
-  for (let i = 1; i < ndhWin.length; i++) {
-    const p0 = getPalmCenter(ndhWin[i - 1].nonDominant), p1 = getPalmCenter(ndhWin[i].nonDominant);
-    if (p0 && p1) steps.push(Math.hypot(p1.x - p0.x, p1.y - p0.y));
+  const holdSlice = valid.filter(f => f._ts >= (contactTs - 150) && f._ts <= (contactTs + 350));
+  let holdTotD = 0, holdTotT = 0;
+  for (let i = 1; i < holdSlice.length; i++) {
+    const p0 = getPalmCenter(holdSlice[i - 1].dominant), p1 = getPalmCenter(holdSlice[i].dominant);
+    const dtSec = Math.max(0.02, (holdSlice[i]._ts - holdSlice[i - 1]._ts) / 1000);
+    holdTotD += isoDist(p0, p1);
+    holdTotT += dtSec;
   }
-  steps.sort((a, b) => a - b);
-  const med = steps.length ? steps[Math.floor(steps.length * 0.5)] : 1;
-  const ndhHoldPct = Math.max(0, Math.min(100, Math.round((1 - med * 24 * k) * 100)));
+  const holdSpd = holdTotT > 0.03 ? (holdTotD / holdTotT) : localSpeedAt(contactTs, 250, 'dominant');
+  const holdScore = Math.max(0, Math.min(1, 1 - Math.max(0, holdSpd - 0.12) / 0.60));
+  const ndhScore = ndhDetected ? (ndhHoldPct / 100) : 0.25;
 
-  const cDh = getPalmCenter(valid[bestIdx].dominant), cNdh = getPalmCenter(valid[bestIdx].nonDominant);
-  const pathDy = r3(Math.max(0, (cDh?.y || 0) - minDhY));
-  const nearNdh = Boolean(cDh && cNdh && Math.abs(cDh.x - cNdh.x) < 0.24 && (cNdh.y - cDh.y) >= -0.08 && (cNdh.y - cDh.y) <= 0.28);
-  const isPutVerified = (ndhHoldPct >= 50) && nearNdh && (pathDy >= 0.045 || (ndhPalm === 'up' && Math.abs(cDh.x - cNdh.x) < 0.18));
+  const putScore = r3(0.35 * motionScore + 0.30 * holdScore + 0.35 * ndhScore);
+  const isPutVerified = putScore >= 0.50;
+  const putStatus = isPutVerified
+    ? (ndhDetected ? '已驗證為放' : '已驗證為放（僅主手）')
+    : (ndhDetected ? '非放動作' : '非主手未偵測到');
+  const pathDy = r3(peakDropDy);
   return {
     observedDh, observedNdh, ndhHoldPct, pathDy, putStartMs, putEndMs,
-    putStatus: isPutVerified ? '已驗證為放' : '非放動作',
-    isPutVerified
+    putStatus, isPutVerified
   };
 }
 
@@ -966,9 +1026,16 @@ function buildIdenticalSheetRow(task, sampleId, frames, taskOrder = 1, ctx = nul
   const endMs = Math.round(frames[frames.length - 1]?.timestampMs || 0);
   const actualFps = c.actualFps || inferEffectiveFps(frames, TARGET_FPS);
   const maxBrow = frames.reduce((m, f) => Math.max(m, f?.face?.browInnerUp ?? f?.face?.browUp ?? 0), 0);
-  const m = computePutMetrics(frames, task.clipType, actualFps);
+  const vWidth = c.videoWidth || 0;
+  const vHeight = c.videoHeight || 0;
+  const origWidth = c.origWidth !== undefined ? c.origWidth : (vWidth || '');
+  const origHeight = c.origHeight !== undefined ? c.origHeight : (vHeight || '');
+  const arW = Number(origWidth) || Number(vWidth) || 0;
+  const arH = Number(origHeight) || Number(vHeight) || 0;
+  const aspectRatio = (arW > 0 && arH > 0) ? (arW / arH) : (4 / 3);
+  const m = computePutMetrics(frames, task.clipType, actualFps, aspectRatio);
   const nm = computeNonManualSummary(frames, m.putStartMs, m.putEndMs);
-  const reviewStatus = (task.clipType === 'sentence' && m.putStatus !== '已驗證為放') ? '待人工確認' : '正常';
+  const reviewStatus = (task.clipType === 'sentence' && !m.isPutVerified) ? '待人工確認' : '正常';
   const ground = String(task.ground || 'table').trim() || 'table';
   const relation = task.clipType === 'word_loc'
     ? String(task.relation || '').trim()
@@ -983,7 +1050,7 @@ function buildIdenticalSheetRow(task, sampleId, frames, taskOrder = 1, ctx = nul
   const posePct = st.total ? Math.round((st.pose / denom) * 100) : Math.round((frames.filter(f => f?.pose).length / Math.max(1, frames.length)) * 100);
   const camDistProxy = st.shWidths?.length
     ? r3(st.shWidths.reduce((a, b) => a + b, 0) / st.shWidths.length)
-    : (frames.some(f => f?.pose?.shWidth) ? r3(frames.filter(f => f?.pose?.shWidth).reduce((a, f) => a + f.pose.shWidth, 0) / frames.filter(f => f?.pose?.shWidth).length) : '');
+    : (frames.some(f => f?.pose?.shWidth) ? r3(frames.filter(f => f?.pose?.shWidth).reduce((a, b) => a + b.pose.shWidth, 0) / frames.filter(f => f?.pose?.shWidth).length) : '');
   const brightnessMean = st.lumaSamples?.length
     ? r1(st.lumaSamples.reduce((a, b) => a + b, 0) / st.lumaSamples.length)
     : '';
@@ -996,10 +1063,6 @@ function buildIdenticalSheetRow(task, sampleId, frames, taskOrder = 1, ctx = nul
     ? c.videoUploadStatus
     : (c.skeletonOnly ? 'skeleton_only' : (c.endpoint ? 'queued' : 'practice_local_only'));
 
-  const vWidth = c.videoWidth || 0;
-  const vHeight = c.videoHeight || 0;
-  const origWidth = c.origWidth !== undefined ? c.origWidth : (vWidth || '');
-  const origHeight = c.origHeight !== undefined ? c.origHeight : (vHeight || '');
   const inferredOrient = (Number(origWidth) > 0 && Number(origHeight) > 0)
     ? (Number(origHeight) > Number(origWidth) ? 'portrait' : 'landscape')
     : '';

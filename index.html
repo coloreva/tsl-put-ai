@@ -853,6 +853,7 @@
               <div class="muted">AI 兩步辨識結果</div>
               <div id="recogFinalSentence" style="font-size:17px;font-weight:800;">—</div>
               <div id="recogPlacementCompare" style="font-size:12px;margin-top:3px;"></div>
+              <div id="recogHandRelLine" class="muted" style="font-size:12px;margin-top:2px;"></div>
             </div>
             <div id="recogVerdictCompactLine" class="hidden" style="flex:1;font-size:13px;font-weight:800;line-height:1.4;align-self:center;">AI 判斷：—</div>
             <div class="row" style="gap:6px;align-items:center;flex-shrink:0;">
@@ -1081,6 +1082,10 @@
             <div class="meter-track"><div id="m4Bar" class="meter-fill" style="width:0%"></div></div>
             <div id="m4Sub" class="muted">肩寬正規化落點分類（桌上／桌下／書櫃上層／書櫃中層／冰箱裡）</div>
           </div>
+          <div class="subcard">
+            <div class="between"><span style="font-size:12px;font-weight:700;">主手和非主手</span><span id="mHandRelVal" style="font-family:monospace;font-weight:700;">—</span></div>
+            <div class="muted" style="font-size:11.5px;margin-top:2px;">停住時高度差（門檻 0.3 個肩寬；僅供檢視，不影響是否為「放」）</div>
+          </div>
           <div>
             <div class="muted" style="font-weight:700;margin-bottom:6px;">推理紀錄</div>
             <div id="reasoningTrace" class="subcard trace-box">請於左側選擇任一真實樣本開始分析。</div>
@@ -1295,8 +1300,8 @@
               <div class="between"><span class="muted">向下位移門檻 (Δy)</span><span id="tolDyVal" style="font-size:12px;font-family:monospace;font-weight:700;">0.08（標準）</span></div>
               <input id="tolDySlider" type="range" min="4" max="15" value="8" style="width:100%;" oninput="updateToleranceConfig()" />
             </div>
-            <div>
-              <div class="between"><span class="muted">接觸與手形寬容度</span><span id="tolContactVal" style="font-size:12px;font-family:monospace;font-weight:700;">中（±25%）</span></div>
+            <div class="hidden" aria-hidden="true">
+              <div class="between"><span class="muted">停住點寬容度（已停用）</span><span id="tolContactVal" style="font-size:12px;font-family:monospace;font-weight:700;">中（±25%）</span></div>
               <input id="tolContactSlider" type="range" min="15" max="45" value="25" style="width:100%;" oninput="updateToleranceConfig()" />
             </div>
           </div>
@@ -2003,7 +2008,7 @@
       const ds = s.dataSource || (String(s.id || '').startsWith('demo_') || String(s.id || '').startsWith('ms_') ? 'demo' : 'real');
       const rev = s.reviewStatus || '正常';
       const consent = String(s.consentSigned || '');
-      const putOk = !s.putStatus || s.putStatus === '已驗證為放';
+      const putOk = !s.putStatus || String(s.putStatus).startsWith('已驗證為放');
       const useTrain = s.useForTraining || ((ds === 'real' && rev === '正常' && putOk && consent === '是') ? '是' : '否');
       return ds === 'real' && rev === '正常' && putOk && consent === '是' && useTrain === '是' && (s.clipType || 'sentence') === 'sentence';
     }
@@ -2061,11 +2066,11 @@
     const PUT_SCORE_WEIGHTS = { motion: 0.35, hold: 0.30, ndh: 0.35 };
     const PUT_TIME_MS = {
       occCarryMs: 1200,         // 非主手交叉遮擋記憶延伸（原 18 格 @15fps）
-      contactWinBeforeMs: 400,  // 接觸視窗前段（原 6 格）
-      contactWinAfterMs: 350,   // 接觸視窗後段（原 5 格）
+      contactWinBeforeMs: 400,  // 停住點視窗前段（原 6 格）
+      contactWinAfterMs: 350,   // 停住點視窗後段（原 5 格）
       backSearchMs: 1500,       // 往前尋找放置動作起點（原 24 格）
-      fwdMinMs: 130,            // 接觸後至少延伸（原 2 格）
-      fwdMaxMs: 700,            // 接觸後定格延伸上限（原 11 格）
+      fwdMinMs: 130,            // 停住點後至少延伸（原 2 格）
+      fwdMaxMs: 700,            // 停住點後定格延伸上限（原 11 格）
       holdBeforeMs: 150,        // hold 穩定度視窗前段（原 -2 格）
       holdAfterMs: 350          // hold 穩定度視窗後段（原 +5 格）
     };
@@ -2482,6 +2487,55 @@
       return sliced.length >= 2 ? sliced : frames;
     }
 
+    // 第 12 部分：找「放」的停住點。不看兩手距離、不看有沒有接觸。
+    // 看 4 件事：主手先移動、主手停住、非主手穩定（沒有非主手給中間分）、在句子後段。
+    // 限制：
+    // 1. 進步主要來自「在句子後段」（wLate）。我們的句子「放」都在後面，所以有效；換成別的句型不一定有效。
+    // 2. wLate 是看著這 41 筆調的，桌下只有 2 筆人工標記，要再標更多才能確定。
+    // 3. 還沒解決：地點單詞（桌子／書櫃／冰箱）仍大多被判成「放」（現在 31/36，改後 29/36）。這是另一個問題，之後再做。
+    const PUT_FIND = { wMove: 1, wHold: 1, wNdh: 1, wLate: 1.5, restY: 0.80, ndhMissing: 0.4 };
+    function findPutHold(allFrames, tsOf, ar) {
+      const fr = allFrames.map((f, i) => ({
+        t: tsOf(f, i), d: getPalmCenter(f.dominant),
+        n: (f.nonDominant && !f.nonDominant.occluded) ? getPalmCenter(f.nonDominant) : null,
+        w: Number(f.pose?.shWidth) || 0
+      }));
+      const med = (a) => { const b = a.slice().sort((p, q) => p - q); return b.length ? b[b.length >> 1] : null; };
+      const dist = (p, q) => Math.hypot((p.x - q.x) * ar, p.y - q.y);
+      const W = (med(fr.map(f => f.w).filter(w => w > 0.08)) || 0.25) * ar; // 肩寬當單位
+      // 去掉頭尾「兩手都放下」的休息時間。只有一隻手低不算休息（桌下的「放」主手很低）
+      const low = (p) => !p || p.y > PUT_FIND.restY;
+      const up = fr.map(f => !(low(f.d) && low(f.n)));
+      let a = up.indexOf(true), b = up.lastIndexOf(true);
+      if (a < 0) { a = 0; b = fr.length - 1; }
+      const T0 = fr[a].t, span = Math.max(1, fr[b].t - T0);
+      const pathPerSec = (k, t0, t1) => {
+        const w = fr.filter(f => f[k] && f.t >= t0 && f.t <= t1);
+        if (w.length < 2) return null;
+        let L = 0;
+        for (let i = 1; i < w.length; i++) L += dist(w[i - 1][k], w[i][k]);
+        return (L / W) / Math.max(0.1, (w[w.length - 1].t - w[0].t) / 1000);
+      };
+      let best = null;
+      for (let i = a; i <= b; i++) {
+        const f = fr[i];
+        const late = (f.t - T0) / span;
+        if (!f.d || late < 0.18) continue;
+        let disp = 0;
+        for (const g of fr) if (g.d && g.t >= f.t - 1000 && g.t <= f.t) disp = Math.max(disp, dist(g.d, f.d) / W);
+        const move = Math.min(1, disp / 0.6);
+        const spd = pathPerSec('d', f.t - 120, f.t + 300);
+        const hold = Math.max(0, 1 - (spd === null ? 0.8 : spd) / 2.0);
+        const nWin = fr.filter(g => g.n && g.t >= f.t - 700 && g.t <= f.t + 300);
+        const nUp = nWin.length >= 2 && med(nWin.map(g => g.n.y)) <= PUT_FIND.restY;
+        const nSpd = nUp ? pathPerSec('n', f.t - 700, f.t + 300) : null;
+        const ndh = nUp ? Math.max(0, 1 - nSpd / 1.5) : PUT_FIND.ndhMissing;
+        const score = PUT_FIND.wMove * move + PUT_FIND.wHold * hold + PUT_FIND.wNdh * ndh + PUT_FIND.wLate * late;
+        if (!best || score > best.score) best = { score, ts: f.t, move, hold, ndh, late, ndhUp: nUp };
+      }
+      return best;
+    }
+
     function analyzeLandmarkSequence(frames, contextObjectId, fpsHint = null, options = {}) {
       if (!frames || frames.length < 4) {
         return {
@@ -2559,39 +2613,12 @@
         return totD / Math.max(0.05, totT);
       };
 
-      // 1. 任務 2：不限上下位置之接觸／落點搜尋（18%～92% 時間區間，避開片尾雙手放下休息；主手在非主手上方或下方皆接受！）
-      const searchStartTs = t0 + totalSpanMs * 0.18;
-      const searchEndTs = t0 + totalSpanMs * 0.92;
+      // 1. 第 12 部分：用 findPutHold() 找「放」的停住點（不看兩手距離、不看有沒有接觸）
       let bestIdx = Math.min(valid.length - 1, Math.floor(valid.length * 0.65));
-      let bestDist = Infinity;
-      let dualCount = 0;
-
-      for (let i = 0; i < valid.length; i++) {
-        const f = valid[i];
-        if (f._ts < searchStartTs || f._ts > searchEndTs || !f.nonDominant) continue;
-        const dp = getPalmCenter(f.dominant), np = getPalmCenter(f.nonDominant);
-        if (!dp || !np) continue;
-        dualCount++;
-        const hx = Math.abs(dp.x - np.x) * ar;
-        const absVy = Math.abs(dp.y - np.y); // 上方或下方皆一視同仁，把上下差留給第二步 classifyPlacement！
-        const dhSpd = localSpeedAt(f._ts, 180, 'dominant');
-        const ndhSpd = localSpeedAt(f._ts, 200, 'nonDominant');
-        const buoyBonus = (f.nonDominant.handshape === 'Open B') ? -0.02 : 0;
-        const score = Math.hypot(hx, absVy * 0.72) + dhSpd * 0.22 + ndhSpd * 0.18 + buoyBonus;
-        if (score < bestDist) {
-          bestDist = score;
-          bestIdx = i;
-        }
-      }
-
-      // 若非主手未出現（< 2 幀），改於 25%～90% 找主手停駐點（不直接判非放！）
-      if (dualCount < 2) {
-        let bestSpd = Infinity;
-        for (let i = 0; i < valid.length; i++) {
-          if (valid[i]._ts < t0 + totalSpanMs * 0.25 || valid[i]._ts > t0 + totalSpanMs * 0.90) continue;
-          const s = localSpeedAt(valid[i]._ts, 200, 'dominant');
-          if (s < bestSpd) { bestSpd = s; bestIdx = i; }
-        }
+      const putHold = findPutHold(sourceFrames, getTs, ar);
+      if (putHold) {
+        let gap = Infinity;
+        valid.forEach((f, i) => { const g = Math.abs(f._ts - putHold.ts); if (g < gap) { gap = g; bestIdx = i; } });
       }
 
       const contactTs = valid[bestIdx]._ts;
@@ -2617,7 +2644,7 @@
       }
       const observedNdh = ndhDetected ? `${ndhShape}_${ndhPalm}` : '非主手未偵測到';
       trace.push(ndhDetected
-        ? `① 非主手（接觸視窗 ${contactTs}ms ±0.4s）：${formatHandshapeTag(ndhShape)}（掌心${ndhPalm === 'down' ? '朝下' : ndhPalm === 'up' ? '朝上' : '朝側'}），穩定度 ${ndhHoldScore}%`
+        ? `① 非主手（停住點視窗 ${contactTs}ms ±0.4s）：${formatHandshapeTag(ndhShape)}（掌心${ndhPalm === 'down' ? '朝下' : ndhPalm === 'up' ? '朝上' : '朝側'}），穩定度 ${ndhHoldScore}%`
         : '① 非主手未偵測到，只用主手判斷（給予較低非主手權重，不直接否定為非放）');
 
       // ② 「放」動作時段 [putStartMs .. putEndMs]（全改用毫秒：回溯 1500ms、定格 130～700ms）
@@ -2655,13 +2682,13 @@
       const dhShape = majorityVote(putSegment.map(f => f.dominant.handshape), valid[bestIdx].dominant.handshape);
       const dhPalm = majorityVote(putSegment.map(f => f.dominant.palm), valid[bestIdx].dominant.palm);
       const spec = HANDSHAPE_SPECS[dhShape] || HANDSHAPE_SPECS['Open O'];
-      trace.push(`② 「放」動作時段（${putStartMs}ms → ${putEndMs}ms，共 ${putSegment.length} 幀）主手手形：${formatHandshapeTag(dhShape)} (${dhShape}) · 掌心${dhPalm === 'up' ? '朝上' : dhPalm === 'down' ? '朝下' : '朝側'}`);
+      trace.push(`② 「放」動作時段（${putStartMs}ms → ${putEndMs}ms，停住點 ${contactTs}ms，共 ${putSegment.length} 幀）主手手形：${formatHandshapeTag(dhShape)} (${dhShape}) · 掌心${dhPalm === 'up' ? '朝上' : dhPalm === 'down' ? '朝下' : '朝側'}`);
 
-      // ③ 任務 2：0～1 連續加權 putScore（移動 motion + 停駐 hold + 非主手關係 ndh，皆以毫秒、速度與長寬比校正計算）
+      // ③ 任務 2：0～1 連續加權 putScore（移動 motion + 停駐 hold + 非主手穩定 ndh，不以兩手距離加分）
       const peakDropDy = Math.max(0, contactDh.y - minDhY);
       const motionScore = Math.max(0, Math.min(1, Math.max(peakDropDy / 0.045, maxApproachDist / 0.09)));
 
-      // Hold 視窗（接觸前 150ms ～ 接觸後 350ms）
+      // Hold 視窗（停住點前 150ms ～ 停住點後 350ms）
       const holdSlice = valid.filter(f => f._ts >= (contactTs - PUT_TIME_MS.holdBeforeMs) && f._ts <= (contactTs + PUT_TIME_MS.holdAfterMs));
       let holdTotD = 0, holdTotT = 0;
       for (let i = 1; i < holdSlice.length; i++) {
@@ -2678,15 +2705,22 @@
       const contactNdh = (valid[bestIdx].nonDominant && getPalmCenter(valid[bestIdx].nonDominant))
         ? getPalmCenter(valid[bestIdx].nonDominant)
         : (ndhWin.length ? getPalmCenter(ndhWin[ndhWin.length - 1].nonDominant) : null);
-      let hx = 1, vy = 0, nearNdh = false, ndhScore = 0.25;
+      let hx = 1, vy = 0, ndhScore = 0.25;
       if (ndhDetected && contactNdh) {
         hx = Math.abs(contactDh.x - contactNdh.x) * ar;
         vy = contactNdh.y - contactDh.y; // 正＝主手在非主手上方，負＝主手在非主手下方（兩者皆可！）
-        const hxLim = 0.35 * ar * (1 + tol.contactRatio * 0.4);
-        const vyLim = 0.40 * (1 + tol.contactRatio * 0.4);
-        nearNdh = hx < hxLim && Math.abs(vy) < vyLim;
-        const proxScore = Math.max(0, Math.min(1, 1 - Math.hypot(hx / hxLim, Math.abs(vy) / vyLim) * 0.55));
-        ndhScore = 0.55 * (ndhHoldScore / 100) + 0.45 * proxScore;
+        ndhScore = ndhHoldScore / 100; // 第 12 部分：不再用兩手距離加分
+      }
+
+      // 第 12 部分 C：主手和非主手上下關係（僅供檢視，不當成是不是放的條件；門檻 0.3 個肩寬）
+      const shWList = sourceFrames.map(f => Number(f?.pose?.shWidth) || 0).filter(w => w > 0.08).sort((a, b) => a - b);
+      const holdShW = (shWList.length ? shWList[shWList.length >> 1] : 0.25) * ar;
+      let handVerticalRel = '沒有非主手', handVerticalDyShW = null, handVerticalRelDetail = '沒有非主手';
+      if (ndhDetected && contactNdh && contactNdh.y <= PUT_FIND.restY) {
+        const dyShW = (contactNdh.y - contactDh.y) / Math.max(0.05, holdShW);
+        handVerticalDyShW = r3(dyShW);
+        handVerticalRel = dyShW >= 0.3 ? '上面' : (dyShW <= -0.3 ? '下面' : '差不多高');
+        handVerticalRelDetail = `${handVerticalRel}（${dyShW >= 0 ? '+' : ''}${dyShW.toFixed(2)} 肩寬）`;
       }
 
       const putScore = r3(
@@ -2700,7 +2734,7 @@
         : (ndhDetected ? '非放動作' : '非主手未偵測到');
       const trajScore = Math.round(putScore * 100);
 
-      trace.push(`③ 放動作信心分數 putScore = ${putScore.toFixed(2)}（門檻 ≥ 0.50 → ${isPut ? '✅ 判定為「放」' : '⚠️ 非「放」'}；移動 ${(motionScore*100).toFixed(0)}% · 定格 ${(holdScore*100).toFixed(0)}% · 非主手 ${(ndhScore*100).toFixed(0)}% · hx=${hx.toFixed(2)}, vy=${vy.toFixed(2)}, 路徑=${maxApproachDist.toFixed(2)}）`);
+      trace.push(`③ 放動作信心分數 putScore = ${putScore.toFixed(2)}（門檻 ≥ 0.50 → ${isPut ? '✅ 判定為「放」' : '⚠️ 非「放」'}；移動 ${(motionScore*100).toFixed(0)}% · 定格 ${(holdScore*100).toFixed(0)}% · 非主手 ${(ndhScore*100).toFixed(0)}% · 停住點 ${contactTs}ms · 路徑=${maxApproachDist.toFixed(2)}；主手和非主手：${handVerticalRelDetail}）`);
 
       // 不限語序單詞庫比對（僅當有真實單詞樣本時）
       const wordNouns = state.samples.filter(s => s.clipType === 'word_noun' && s.frames?.length >= 4 && s.dataSource !== 'demo');
@@ -2784,13 +2818,14 @@
         putStatus, sentence, ndhHoldScore, aspectRatio: r3(ar),
         putStartMs, putEndMs, contactTs, effectiveFps: r1(effectiveFps),
         observedDh: dhShape, observedNdh, detectedOrderType,
+        handVerticalRel, handVerticalDyShW, handVerticalRelDetail,
         placement: placementRes,
         predictedPlacement: placementRes?.predictedPlacement || '',
         predictedPlacementZh: placementRes?.predictedZh || '',
         ndhSummary: ndhDetected ? `${formatHandshapeTag(ndhShape)} · 掌心${ndhPalm === 'down' ? '朝下' : ndhPalm === 'up' ? '朝上' : '朝側'} (穩 ${ndhHoldScore}%)` : '非主手未偵測到（改由主手判斷）',
         dhShape, dhSummary: `${formatHandshapeTag(dhShape)} (${dhShape}) · 掌心${dhPalm === 'up' ? '朝上' : dhPalm === 'down' ? '朝下' : '朝側'}`,
         shapeScore: 92, trajScore,
-        trajSummary: `putScore=${putScore.toFixed(2)} · Δy=+${peakDropDy.toFixed(2)} · 路徑 ${maxApproachDist.toFixed(2)} · 掌心距 ${hx.toFixed(2)}`,
+        trajSummary: `putScore=${putScore.toFixed(2)} · 停住點 ${contactTs}ms · Δy=+${peakDropDy.toFixed(2)} · 路徑 ${maxApproachDist.toFixed(2)}`,
         ruleScore,
         ruleSummary: placementRes?.predictedZh
           ? `AI 判斷：${placementRes.predictedZh}（信心 ${placementRes.confidence}%）`
@@ -5122,6 +5157,11 @@
             : `<span style="color:var(--primary);">AI 判斷：非「放」 ⚠️</span>`;
         }
       }
+      const handRelLine = document.getElementById('recogHandRelLine');
+      const handRelText = res.handVerticalRelDetail || res.handVerticalRel || '—';
+      if (handRelLine) handRelLine.textContent = `主手和非主手：${handRelText}`;
+      const mHandRelVal = document.getElementById('mHandRelVal');
+      if (mHandRelVal) mHandRelVal.textContent = handRelText;
       if (pillEl) pillEl.textContent = res.isPut ? `putScore ${res.putScore.toFixed(2)}` : `非放 (${res.putScore.toFixed(2)})`;
       if (traceEl) traceEl.innerHTML = (res.trace || []).map(l => `<div>${l}</div>`).join('');
       [['m1', res.ndhHoldScore, res.ndhSummary], ['m2', res.shapeScore, res.dhSummary], ['m3', res.trajScore, res.trajSummary], ['m4', res.ruleScore, res.ruleSummary]].forEach(([k, v, sub]) => {
@@ -6602,6 +6642,8 @@
               document.getElementById(k+'Bar').style.width = `${val}%`;
               document.getElementById(k+'Sub').textContent = sub;
             });
+            const mHandRelVal = document.getElementById('mHandRelVal');
+            if (mHandRelVal) mHandRelVal.textContent = res.handVerticalRelDetail || res.handVerticalRel || '—';
           }
           if (idx >= frames.length - 1) {
             state.recogPaused = true;
