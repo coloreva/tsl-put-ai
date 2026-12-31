@@ -506,43 +506,48 @@
             <p class="muted" style="margin:0;">僅使用真實語料（排除 demo、duplicate 與 <code>PILOT-</code> 開頭試錄），嚴格盲測（不傳物體名稱），預設使用「有效片段（不含前後 1 秒）」並同時列出原始整段對照｜<b>已做長寬比校正</b></p>
           </div>
           <div class="row" style="gap:6px;flex-wrap:wrap;">
-            <select id="qaTrimModeSelect" style="width:auto;font-size:12px;border-color:var(--primary);font-weight:700;" onchange="if(state.lastQuickAnalysis) runQuickPresentationAnalysis()" title="有效片段＝主手 21 點離邊緣 ≥ 5% 連續 3 格（不含前後 1 秒），避免伸手按停止干擾 AI 判斷">
+            <select id="qaTrimModeSelect" style="width:auto;font-size:12px;border-color:var(--primary);font-weight:700;" onchange="if(state.lastQuickAnalysis) triggerQuickPresentationAnalysis()" title="有效片段＝主手 21 點離邊緣 ≥ 5% 連續 3 格（不含前後 1 秒），避免伸手按停止干擾 AI 判斷">
               <option value="trimmed" selected>分析範圍：有效片段（預設）</option>
               <option value="raw">分析範圍：原始整段</option>
             </select>
-            <select id="qaMethodSelect" style="width:auto;font-size:12px;" onchange="if(state.lastQuickAnalysis) runQuickPresentationAnalysis()">
+            <select id="qaMethodSelect" style="width:auto;font-size:12px;" onchange="if(state.lastQuickAnalysis) triggerQuickPresentationAnalysis()">
+              <option value="forest" selected>分類方法：隨機森林＋打法線索（新）</option>
               <option value="prototype">分類方法：最近原型（Nearest Prototype）</option>
               <option value="knn3">分類方法：k=3 最近鄰（k-NN）</option>
             </select>
-            <select id="qaFeatureSetSelect" style="width:auto;font-size:12px;" onchange="if(state.lastQuickAnalysis) runQuickPresentationAnalysis()">
+            <select id="qaFeatureSetSelect" style="width:auto;font-size:12px;" onchange="if(state.lastQuickAnalysis) triggerQuickPresentationAnalysis()">
               <option value="all">特徵組合：全部特徵</option>
               <option value="height_only">特徵組合：只看高度（dhY_rel_shoulder, min_dhY_sh）</option>
               <option value="height_ndh">特徵組合：高度＋雙手關係（＋dh_minus_ndh_y）</option>
             </select>
             <label style="font-size:12px;display:inline-flex;align-items:center;gap:4px;cursor:pointer;" title="依每位受試者自己的所有句子特徵中位數與標準差校正（不含答案標籤）">
-              <input id="qaSignerNorm" type="checkbox" checked onchange="if(state.lastQuickAnalysis) runQuickPresentationAnalysis()" /> 每人標準化（依每位受試者自己的手語空間校正）
+              <input id="qaSignerNorm" type="checkbox" checked onchange="if(state.lastQuickAnalysis) triggerQuickPresentationAnalysis()" /> 每人標準化（依每位受試者自己的手語空間校正）
             </label>
-            <select id="qaBatchFilterSelect" style="width:auto;font-size:12px;" onchange="if(state.lastQuickAnalysis) runQuickPresentationAnalysis()" title="篩選全部批次、僅補錄（補錄_4物品_1220）或僅正式批">
+            <select id="qaBatchFilterSelect" style="width:auto;font-size:12px;" onchange="if(state.lastQuickAnalysis) triggerQuickPresentationAnalysis()" title="篩選全部批次、僅補錄（補錄_4物品_1220）或僅正式批">
               <option value="all" selected>批次：全部（含補錄）</option>
               <option value="supplement">批次：僅補錄（補錄_4物品_1220）</option>
               <option value="main">批次：僅正式批（不含補錄）</option>
             </select>
-            <select id="qaTakeModeSelect" style="width:auto;font-size:12px;border-color:var(--sage);font-weight:700;" onchange="if(state.lastQuickAnalysis) runQuickPresentationAnalysis()" title="同一受試者同一題有多個 take（例如重錄 T1／T2）時的分析取樣方式">
+            <select id="qaTakeModeSelect" style="width:auto;font-size:12px;border-color:var(--sage);font-weight:700;" onchange="if(state.lastQuickAnalysis) triggerQuickPresentationAnalysis()" title="同一受試者同一題有多個 take（例如重錄 T1／T2）時的分析取樣方式">
               <option value="latest" selected>重錄取樣：只用最新 take（預設）</option>
               <option value="first">重錄取樣：只用第一次</option>
               <option value="all">重錄取樣：全部</option>
             </select>
             <label style="font-size:12px;display:inline-flex;align-items:center;gap:4px;cursor:pointer;">
-              <input id="qaOnlyPBatch" type="checkbox" checked onchange="if(state.lastQuickAnalysis) runQuickPresentationAnalysis()" /> 僅第 1 批 P 開頭受試者
+              <input id="qaOnlyPBatch" type="checkbox" checked onchange="if(state.lastQuickAnalysis) triggerQuickPresentationAnalysis()" /> 僅第 1 批 P 開頭受試者
             </label>
             <label style="font-size:12px;display:inline-flex;align-items:center;gap:4px;cursor:pointer;" title="預設排除舊的 D01／D02 受試者；勾選後可納入對照">
-              <input id="qaIncludeOldD" type="checkbox" onchange="if(state.lastQuickAnalysis) runQuickPresentationAnalysis()" /> 包含舊 D 資料
+              <input id="qaIncludeOldD" type="checkbox" onchange="if(state.lastQuickAnalysis) triggerQuickPresentationAnalysis()" /> 包含舊 D 資料
             </label>
             <label style="font-size:12px;display:inline-flex;align-items:center;gap:4px;cursor:pointer;" title="預設不算已標記「排除」的語料；勾選後納入計算以利對照">
-              <input id="qaIncludeExcluded" type="checkbox" onchange="if(state.lastQuickAnalysis) runQuickPresentationAnalysis()" /> 包含已排除的語料
+              <input id="qaIncludeExcluded" type="checkbox" onchange="if(state.lastQuickAnalysis) triggerQuickPresentationAnalysis()" /> 包含已排除的語料
             </label>
-            <button id="btnRunQuickAnalysis" class="btn btn-primary btn-sm" onclick="runQuickPresentationAnalysis()">📊 產生分析報告</button>
+            <button id="btnRunQuickAnalysis" class="btn btn-primary btn-sm" onclick="triggerQuickPresentationAnalysis()">📊 產生分析報告</button>
           </div>
+        </div>
+
+        <div id="qaLoadingNotice" class="subcard hidden" style="text-align:center;padding:14px;background:#eef6ff;border-color:#9dc4f2;color:#1d4e89;font-weight:700;font-size:13px;">
+          ⏳ 分析中…正在計算隨機森林與 LOSO 盲測報告，約需數秒，請稍候…
         </div>
 
         <div id="qaEmptyHint" class="subcard muted" style="text-align:center;padding:18px;">
@@ -593,6 +598,16 @@
             <div class="muted" style="font-size:11px;">
               ※ 注意：<code>min_dhY_sh</code>（整句最高點）在「完整句子」模式下<b>此特徵可能含處所詞資訊</b>（如打「書櫃」詞彙時手部位置）；「只剩放片段」僅使用放動作時段內影格，可用來對照純動作空間辨識力。每人標準化僅針對空間種類（<code>placement_label</code>）達 3 種以上之受試者執行（中位數與標準差 ≥ 0.05，不含答案標籤），少於 3 種者保留原始特徵。
             </div>
+          </div>
+
+          <!-- Part 15: 目前方法與語料的限制說明 -->
+          <div id="qaLimitationsNotice" class="subcard space-y-sm" style="background:#fffdf7;border-color:#e5c37e;">
+            <div style="font-weight:700;font-size:13px;color:#8a5300;">⚠️ 目前方法與語料的限制說明</div>
+            <ul class="muted" style="margin:0;padding-left:18px;font-size:12px;line-height:1.65;color:#5c4520;">
+              <li><b>線索挑選與評估共用同一批語料</b>：這 411 句也用來挑選打法線索，因此真正的正確率可能比畫面上的數字略低一點，需用新錄的語料再確認。</li>
+              <li><b>「冰箱裡」變差</b>：冰箱語料只有 22 句，而且正面影片看不到「往裡面」的深度。</li>
+              <li><b>地點單詞誤報尚未解決</b>：單詞「桌子／書櫃／冰箱」仍常被判成「放」，本次未解決（曾測試用「放之前非主手不動」區分，但會少抓太多真的「放」，故未採用）。</li>
+            </ul>
           </div>
 
           <div class="grid-12" style="gap:14px;">
@@ -2186,6 +2201,163 @@
     };
     const PLACEMENT_FEAT_KEYS = Object.keys(PLACEMENT_FEAT_WEIGHTS);
 
+    // Part 15：eva（母語者）說明的打法線索。單位＝肩寬，y 往下為正。不使用題目答案。
+    // 桌子＝非主手平掌停住當桌面；書櫃＝雙手一起往上再往下畫外形，或主手畫出層的參考線；看物體停在線索的哪裡。
+    const PLACEMENT_CUE_KEYS = [
+      'cue_h', 'cue_dy', 'cue_ndh_flat', 'cue_ndh_aspect', 'cue_ndh_y',
+      'cue_outline_down', 'cue_outline_up', 'cue_outline_top', 'cue_outline_bottom', 'cue_h_from_top',
+      'cue_min_y', 'cue_line_count', 'cue_h_from_line',
+      'cue_late_dy_hi', 'cue_late_dy_lo', 'cue_late_h_lo', 'cue_late_h_hi', 'cue_late_h_mid', 'cue_late_ndh_flat'
+    ];
+    // 只有「高度」類做每人標準化；兩手相對位置、平掌、畫線長度保留原值
+    const PLACEMENT_CUE_NORM_KEYS = [
+      'cue_h', 'cue_min_y', 'cue_ndh_y', 'cue_h_from_top', 'cue_outline_top', 'cue_outline_bottom',
+      'cue_late_h_lo', 'cue_late_h_hi', 'cue_late_h_mid'
+    ];
+    const PLACEMENT_NORM_KEYS = [...PLACEMENT_FEAT_KEYS, ...PLACEMENT_CUE_NORM_KEYS];
+
+    // 「隨機森林」和「打法線索」固定一起使用
+    function resolvePlacementMethod(method, featureSetId) {
+      return (method === 'forest' || featureSetId === 'cues')
+        ? { method: 'forest', featureSetId: 'cues' }
+        : { method: method || 'prototype', featureSetId: featureSetId || 'all' };
+    }
+
+    function extractPlacementCues(frames, putResult, ar) {
+      const src = (frames || []).filter(Boolean);
+      const median = (a, fb) => {
+        if (!a.length) return fb;
+        const b = a.slice().sort((p, q) => p - q), m = b.length >> 1;
+        return b.length % 2 ? b[m] : (b[m - 1] + b[m]) / 2;
+      };
+      const pose = src.map(f => f.pose).filter(p => p && p.shWidth > 0.08 && p.shMid);
+      const W = median(pose.map(p => p.shWidth), 0.30) * ar;
+      const sx = median(pose.map(p => p.shMid.x), 0.5), sy = median(pose.map(p => p.shMid.y), 0.5);
+      const hand = (h) => {
+        if (!h || h.occluded) return null;
+        const c = getPalmCenter(h);
+        if (!c) return null;
+        let aspect = null;
+        if (h.landmarks && h.landmarks.length >= 21) {
+          const xs = h.landmarks.map(p => p.x * ar / W), ys = h.landmarks.map(p => p.y / W);
+          aspect = (Math.max(...ys) - Math.min(...ys)) / Math.max(0.05, Math.max(...xs) - Math.min(...xs));
+        }
+        return { x: (c.x - sx) * ar / W, y: (c.y - sy) / W, aspect };
+      };
+      const fr = src.map((f, i) => ({
+        t: (typeof f.timestampMs === 'number' && !isNaN(f.timestampMs)) ? f.timestampMs : i * 66,
+        d: hand(f.dominant), n: hand(f.nonDominant)
+      }));
+      const D = fr.filter(f => f.d);
+      if (!D.length) return {};
+      const t0 = putResult?.contactTs || putResult?.putEndMs || D[D.length - 1].t;
+      const flat = (h) => (h.aspect !== null && h.aspect < 0.6) ? 1 : 0;   // 手掌平放：看起來又寬又扁
+      const mean = (a, fb) => a.length ? a.reduce((p, q) => p + q, 0) / a.length : fb;
+      const pct = (a, z) => { const b = a.slice().sort((p, q) => p - q); return b.length ? b[Math.floor(z * (b.length - 1))] : 0; };
+
+      // 1. 「放」停住時
+      let hw = D.filter(f => f.t >= t0 - 120 && f.t <= t0 + 400);
+      if (!hw.length) hw = [D.reduce((a, b) => Math.abs(b.t - t0) < Math.abs(a.t - t0) ? b : a)];
+      const h = median(hw.map(f => f.d.y), 0);
+      const nw = fr.filter(f => f.n && f.n.y < 1.6 && f.t >= t0 - 600 && f.t <= t0 + 400).map(f => f.n);
+      const both = fr.filter(f => f.d && f.n && f.n.y < 1.6 && f.t >= t0 - 150 && f.t <= t0 + 450);
+
+      // 2. 「放」之前：雙手同高、一起上下移動＝畫書櫃外形
+      const B = fr.filter(f => f.d && f.n && f.t < t0);
+      let down = 0, up = 0;
+      const oy = [];
+      for (let i = 1; i < B.length; i++) {
+        const a = B[i - 1], b = B[i];
+        if (b.t - a.t > 700) continue;
+        const d1 = b.d.y - a.d.y, d2 = b.n.y - a.n.y;
+        if (Math.abs(a.d.y - a.n.y) < 0.35 && Math.abs(b.d.y - b.n.y) < 0.35 && d1 * d2 > 0) {
+          const m = (d1 + d2) / 2;
+          if (m > 0) down += m; else up -= m;
+          oy.push((a.d.y + a.n.y) / 2, (b.d.y + b.n.y) / 2);
+        }
+      }
+      const top = oy.length ? Math.min(...oy) : 0.3, bottom = oy.length ? Math.max(...oy) : 0.3;
+
+      // 3. 「放」之前：主手水平移動＝參考線
+      const lines = [];
+      let cur = null;
+      const Q = D.filter(f => f.t <= t0 - 150);
+      const closeLine = () => { if (cur && cur.len > 0.45) lines.push(mean(cur.ys, 0)); };
+      for (let i = 1; i < Q.length; i++) {
+        const a = Q[i - 1], b = Q[i], dx = b.d.x - a.d.x, dy = b.d.y - a.d.y, s = dx > 0 ? 1 : -1;
+        if (Math.abs(dx) > 0.04 && Math.abs(dy) < 0.6 * Math.abs(dx) && b.t - a.t < 500) {
+          if (cur && cur.s === s && a.t - cur.t < 250) { cur.len += Math.abs(dx); cur.ys.push(b.d.y); cur.t = b.t; }
+          else { closeLine(); cur = { s, len: Math.abs(dx), ys: [a.d.y, b.d.y], t: b.t }; }
+        }
+      }
+      closeLine();
+
+      // 4. 句子後 45%：不只看一個時間點，避免「放」的時間抓錯
+      const T0 = fr[0].t, L = fr.filter(f => f.t >= T0 + 0.55 * (fr[fr.length - 1].t - T0));
+      const ldy = L.filter(f => f.d && f.n && f.n.y < 1.3).map(f => f.d.y - f.n.y);
+      const lh = L.filter(f => f.d && f.d.y < 1.6).map(f => f.d.y);
+      const out = {
+        cue_h: h,
+        cue_dy: median(both.map(f => f.d.y - f.n.y), 0),
+        cue_ndh_flat: mean(nw.map(flat), 0),
+        cue_ndh_aspect: Math.min(2.5, median(nw.filter(n => n.aspect !== null).map(n => n.aspect), 1.5)),
+        cue_ndh_y: median(nw.map(n => n.y), 0.3),
+        cue_outline_down: down, cue_outline_up: up, cue_outline_top: top, cue_outline_bottom: bottom,
+        cue_h_from_top: h - top,
+        cue_min_y: Math.min(...D.map(f => f.d.y)),
+        cue_line_count: lines.length,
+        cue_h_from_line: lines.length ? h - lines[lines.length - 1] : 0,
+        cue_late_dy_hi: pct(ldy, 0.8), cue_late_dy_lo: pct(ldy, 0.2),
+        cue_late_h_lo: pct(lh, 0.2), cue_late_h_hi: pct(lh, 0.8), cue_late_h_mid: pct(lh, 0.5),
+        cue_late_ndh_flat: mean(L.filter(f => f.n).map(f => flat(f.n)), 0)
+      };
+      for (const k of Object.keys(out)) out[k] = r3(out[k]);
+      return out;
+    }
+
+    // 隨機森林：很多棵小決策樹一起投票。亂數種子固定，所以每次結果相同
+    function trainPlacementForest(X, labels, classes, opt = {}) {
+      const nTrees = opt.nTrees || 100, minLeaf = opt.minLeaf || 4;
+      let seed = (opt.seed || 20261231) >>> 0;
+      const rnd = () => { seed = (seed + 0x6D2B79F5) >>> 0; let t = seed; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+      const N = X.length, P = X[0].length, K = classes.length, mtry = Math.max(1, Math.floor(Math.sqrt(P)));
+      const y = labels.map(l => classes.indexOf(l));
+      const col = Array.from({ length: P }, (_, j) => Float64Array.from(X, v => v[j]));
+      const grow = (idx) => {
+        const cnt = new Array(K).fill(0);
+        for (const i of idx) cnt[y[i]]++;
+        const leaf = () => ({ p: cnt.map(c => c / idx.length) });
+        if (idx.length < 2 * minLeaf || cnt.some(c => c === idx.length)) return leaf();
+        const feats = Array.from({ length: P }, (_, i) => i);
+        let best = null;
+        for (let q = 0; q < P && (q < mtry || !best); q++) {
+          const r = q + Math.floor(rnd() * (P - q)), j = feats[r];
+          feats[r] = feats[q]; feats[q] = j;
+          const cj = col[j], s = idx.slice().sort((a, b) => cj[a] - cj[b]);
+          const l = new Array(K).fill(0), rr = cnt.slice();
+          let sl = 0, sr = rr.reduce((a, c) => a + c * c, 0);
+          for (let i = 0; i < s.length - 1; i++) {
+            const c = y[s[i]];
+            sl += 2 * l[c] + 1; l[c]++;
+            sr -= 2 * rr[c] - 1; rr[c]--;
+            const nl = i + 1, nr = s.length - nl, a = cj[s[i]], b = cj[s[i + 1]];
+            if (nl < minLeaf || nr < minLeaf || a === b) continue;
+            const score = sl / nl + sr / nr;
+            if (!best || score > best.score) best = { score, j, th: (a + b) / 2 };
+          }
+        }
+        if (!best) return leaf();
+        return { j: best.j, th: best.th, l: grow(idx.filter(i => X[i][best.j] <= best.th)), r: grow(idx.filter(i => X[i][best.j] > best.th)) };
+      };
+      const trees = [];
+      for (let t = 0; t < nTrees; t++) trees.push(grow(Array.from({ length: N }, () => Math.floor(rnd() * N))));
+      return (v) => {
+        const p = new Array(K).fill(0);
+        for (const tr of trees) { let n = tr; while (!n.p) n = v[n.j] <= n.th ? n.l : n.r; for (let k = 0; k < K; k++) p[k] += n.p[k] / nTrees; }
+        return p;
+      };
+    }
+
     // 側面影片深度 §2：側面深度特徵（不併入一般正面 PLACEMENT_FEAT_KEYS，避免影響純正面分析）
     const SIDE_DEPTH_FEAT_WEIGHTS = {
       dh_forward: 2.0,
@@ -2215,6 +2387,13 @@
         label: '高度＋雙手關係（dhY_rel_shoulder, min_dhY_sh, dh_minus_ndh_y）',
         shortLabel: '高度＋雙手關係 (3)',
         keys: ['dhY_rel_shoulder', 'min_dhY_sh', 'dh_minus_ndh_y'],
+        weighted: false
+      },
+      cues: {
+        id: 'cues',
+        label: '打法線索（平掌、書櫃外形、參考線）＋隨機森林',
+        shortLabel: '打法線索 (19)',
+        keys: PLACEMENT_CUE_KEYS,
         weighted: false
       }
     };
@@ -2859,8 +3038,8 @@
             aspectRatio: ar,
             excludeSampleId: options.excludeSampleId || null,
             excludeSignerId: options.excludeSignerId || null,
-            method: options.placementMethod || 'prototype',
-            featureSet: options.featureSet || 'all'
+            method: resolvePlacementMethod(options.placementMethod, options.featureSet).method,
+            featureSet: resolvePlacementMethod(options.placementMethod, options.featureSet).featureSetId
           });
 
       let matchedRule = null;
@@ -2882,7 +3061,7 @@
           ruleScore = placementRes.confidence;
           sentence = formatPlacementSentence(nounName, placementRes.predictedPlacement);
           const f = placementRes.features;
-          trace.push(`④ 第二步「放在哪裡」：AI 判斷「${placementRes.predictedZh}」（信心 ${placementRes.confidence}%，方法：${placementRes.method === 'knn3' ? 'k=3 最近鄰' : '最近原型'}）｜肩高 dhY=${f.dhY_rel_shoulder.toFixed(2)}、鼻高 ${f.dhY_rel_nose.toFixed(2)}、主副手高差 ${f.dh_minus_ndh_y.toFixed(2)}、左右 ${f.dhX_rel_shoulder.toFixed(2)}`);
+          trace.push(`④ 第二步「放在哪裡」：AI 判斷「${placementRes.predictedZh}」（信心 ${placementRes.confidence}%，方法：${placementRes.method === 'forest' ? '隨機森林＋打法線索' : (placementRes.method === 'knn3' ? 'k=3 最近鄰' : '最近原型')}）｜肩高 dhY=${f.dhY_rel_shoulder.toFixed(2)}、鼻高 ${f.dhY_rel_nose.toFixed(2)}、主副手高差 ${f.dh_minus_ndh_y.toFixed(2)}、左右 ${f.dhX_rel_shoulder.toFixed(2)}`);
         } else {
           ruleScore = Math.round(putScore * 100);
           sentence = `${nounName}放置完成（尚無足夠已標記語料訓練空間分類）`;
@@ -3029,7 +3208,8 @@
         max_dhY_sh: r3(Math.max(...wY)),
         min_dhX_sh: r3(Math.min(...wX)),
         holdX_sh: r3(mean(rawHoldX)),
-        holdY_sh: r3(mean(rawHoldY))
+        holdY_sh: r3(mean(rawHoldY)),
+        ...extractPlacementCues(frames, putResult, ar)
       };
     }
 
@@ -3316,7 +3496,10 @@
           prototypes[cls] = featKeys.map((_, i) => vs.reduce((a, v) => a + v[i], 0) / vs.length);
         }
       }
-      return { method, featKeys, mu, sd, toVec, trainVecs, prototypes, majorityClass, counts };
+      const forest = method === 'forest'
+        ? trainPlacementForest(trainVecs.map(t => t.vec), trainVecs.map(t => t.label), PLACEMENT_CLASSES_5)
+        : null;
+      return { method, featKeys, mu, sd, toVec, trainVecs, prototypes, majorityClass, counts, forest };
     }
 
     function classifyPlacement(frames, putResult, opts = {}) {
@@ -3337,12 +3520,20 @@
           return true;
         });
         if (pool.length < 3) return null;
-        const trainItems = pool.map(s => {
+        // 訓練語料沒有改變時，重複使用同一個分類器
+        const cacheKey = [opts.method, opts.featureSet, ...pool.map(s => `${s.id}:${s.placementLabel}:${s.handedness || ''}:${s.trimStartMs ?? ''}:${s.trimEndMs ?? ''}:${s.frames.length}`)].join('|');
+        if (state.placementClfCache?.key === cacheKey) clf = state.placementClfCache.clf;
+        const useTrim = opts.method === 'forest';
+        const trainItems = clf ? [] : pool.map(s => {
+          const sFrames = useTrim ? sliceFramesForTrim(s) : s.frames;
           const sAr = resolveSampleAspectRatio(s, 'auto').ratio;
-          const pr = analyzeLandmarkSequence(s.frames, null, s.fps, { forceBlind: true, skipPlacement: true, skipWordMatch: true, aspectRatio: sAr });
-          return { label: s.placementLabel, signer_id: s.signerId, features: extractPlacementFeatures(s.frames, pr, s.handedness || 'right', sAr) };
+          const pr = analyzeLandmarkSequence(sFrames, null, s.fps, { forceBlind: true, skipPlacement: true, skipWordMatch: true, aspectRatio: sAr });
+          return { label: s.placementLabel, signer_id: s.signerId, features: extractPlacementFeatures(sFrames, pr, s.handedness || 'right', sAr) };
         }).filter(x => x.features);
-        clf = buildPlacementClassifier(trainItems, opts.method || 'prototype', opts.featureSet || 'all');
+        if (!clf) {
+          clf = buildPlacementClassifier(trainItems, opts.method || 'prototype', opts.featureSet || 'all');
+          state.placementClfCache = { key: cacheKey, clf };
+        }
       }
       if (!clf) return null;
 
@@ -3361,7 +3552,11 @@
       let predictedPlacement = clf.majorityClass;
       let confidence = 50;
 
-      if (clf.method === 'knn3' && clf.trainVecs.length >= 3) {
+      if (clf.forest) {
+        const sorted = clf.forest(v).map((p, i) => [PLACEMENT_CLASSES_5[i], p]).sort((a, b) => b[1] - a[1]);
+        predictedPlacement = sorted[0][0];
+        confidence = Math.max(10, Math.min(99, Math.round(sorted[0][1] * 100)));
+      } else if (clf.method === 'knn3' && clf.trainVecs.length >= 3) {
         const nearest = clf.trainVecs.map(tv => ({ label: tv.label, d: euc(v, tv.vec) }))
           .sort((a, b) => a.d - b.d).slice(0, 3);
         const votes = {};
@@ -7515,11 +7710,41 @@
     // =========================================================================
     state.lastQuickAnalysis = null;
 
+    let _qaRunning = false;
+    function triggerQuickPresentationAnalysis() {
+      if (_qaRunning) return;
+      _qaRunning = true;
+      const btn = document.getElementById('btnRunQuickAnalysis');
+      const loadingEl = document.getElementById('qaLoadingNotice');
+      if (btn) {
+        btn.disabled = true;
+        btn.textContent = '⏳ 分析中…';
+      }
+      if (loadingEl) loadingEl.classList.remove('hidden');
+      const runNow = () => {
+        try {
+          runQuickPresentationAnalysis();
+        } finally {
+          _qaRunning = false;
+          if (btn) {
+            btn.disabled = false;
+            btn.textContent = '📊 產生分析報告';
+          }
+          if (loadingEl) loadingEl.classList.add('hidden');
+        }
+      };
+      if (typeof requestAnimationFrame === 'function') {
+        requestAnimationFrame(() => setTimeout(runNow, 16));
+      } else {
+        setTimeout(runNow, 16);
+      }
+    }
+
     function scrollToQuickAnalysisAndRun() {
       switchTab('record');
       const card = document.getElementById('quickAnalysisCard');
       if (card) card.scrollIntoView({ behavior: 'smooth', block: 'start' });
-      runQuickPresentationAnalysis();
+      triggerQuickPresentationAnalysis();
     }
 
     function evaluateLosoConfig(prepared, signers, cfg) {
@@ -7533,8 +7758,8 @@
       let unnormalizedSigners = [];
       if (signerNorm) {
         const normMeta = {};
-        fullPool = applyPerSignerNormalization(fullPool, PLACEMENT_FEAT_KEYS, normMeta);
-        putPool = applyPerSignerNormalization(putPool, PLACEMENT_FEAT_KEYS);
+        fullPool = applyPerSignerNormalization(fullPool, PLACEMENT_NORM_KEYS, normMeta);
+        putPool = applyPerSignerNormalization(putPool, PLACEMENT_NORM_KEYS);
         unnormalizedSigners = normMeta.unnormalizedSigners || [];
       }
       const unnormSet = new Set(unnormalizedSigners);
@@ -7669,8 +7894,8 @@
       const onlyP = Boolean(document.getElementById('qaOnlyPBatch')?.checked);
       const includeOldD = Boolean(document.getElementById('qaIncludeOldD')?.checked);
       const includeExcluded = Boolean(document.getElementById('qaIncludeExcluded')?.checked);
-      const method = document.getElementById('qaMethodSelect')?.value || 'prototype';
-      const featureSetId = document.getElementById('qaFeatureSetSelect')?.value || 'all';
+      const { method, featureSetId } = resolvePlacementMethod(
+        document.getElementById('qaMethodSelect')?.value, document.getElementById('qaFeatureSetSelect')?.value);
       const signerNorm = Boolean(document.getElementById('qaSignerNorm')?.checked);
       const emptyEl = document.getElementById('qaEmptyHint');
       const wrapEl = document.getElementById('qaResultWrap');
@@ -7804,12 +8029,12 @@
       const prepared = trimMode === 'trimmed' ? preparedTrimmed : preparedRaw;
 
       // Step 2（第 1 & 2 節）：同時跑完 3 種特徵組合 ×（有／沒有每人標準化）的 LOSO 盲測比較矩陣！
-      const featureSetOrder = ['all', 'height_only', 'height_ndh'];
+      const featureSetOrder = ['all', 'height_only', 'height_ndh', 'cues'];
       const comparisonMatrix = {};
       for (const fsId of featureSetOrder) {
         comparisonMatrix[fsId] = {
-          raw:  evaluateLosoConfig(prepared, signers, { method, featureSetId: fsId, signerNorm: false }),
-          norm: evaluateLosoConfig(prepared, signers, { method, featureSetId: fsId, signerNorm: true })
+          raw:  evaluateLosoConfig(prepared, signers, { method: fsId === 'cues' ? 'forest' : (method === 'forest' ? 'prototype' : method), featureSetId: fsId, signerNorm: false }),
+          norm: evaluateLosoConfig(prepared, signers, { method: fsId === 'cues' ? 'forest' : (method === 'forest' ? 'prototype' : method), featureSetId: fsId, signerNorm: true })
         };
       }
 
@@ -7982,7 +8207,7 @@
       const takeModeZh = takeMode === 'first' ? '只用第一次' : (takeMode === 'all' ? '全部 take' : '只用最新 take');
       const takeNoteZh = collapsedTakeCount > 0 ? `${takeModeZh}（折疊 ${collapsedTakeCount} 筆重錄）` : takeModeZh;
       const fsetLabel = PLACEMENT_FEATURE_SETS[featureSetId]?.shortLabel || featureSetId;
-      const methodZh = method === 'knn3' ? 'k=3 最近鄰' : '最近原型';
+      const methodZh = method === 'forest' ? '隨機森林＋打法線索' : (method === 'knn3' ? 'k=3 最近鄰' : '最近原型');
       const activePill = document.getElementById('qaActiveConfigPill');
       if (activePill) {
         activePill.textContent = `目前檢視：${trimModeZh} · ${takeNoteZh} · ${methodZh} · ${fsetLabel} · ${signerNorm ? '有每人標準化' : '無每人標準化'} · ${includeOldD ? '含舊 D' : '已排除 D'} · ${includeExcluded ? '含已排除語料' : `已排除 ${excludedSentencePool.length} 筆`}`;
@@ -8374,8 +8599,8 @@
       let unnormalizedSigners = [];
       if (signerNorm) {
         const metaA = {};
-        poolA = applyPerSignerNormalization(poolA, PLACEMENT_FEAT_KEYS, metaA);
-        poolB = applyPerSignerNormalization(poolB, PLACEMENT_FEAT_KEYS);
+        poolA = applyPerSignerNormalization(poolA, PLACEMENT_NORM_KEYS, metaA);
+        poolB = applyPerSignerNormalization(poolB, PLACEMENT_NORM_KEYS);
         unnormalizedSigners = metaA.unnormalizedSigners || [];
       }
       const mapA = new Map(poolA.map(x => [x.sample_id, x]));
@@ -9645,7 +9870,7 @@
             <table style="width:100%;font-size:12px;">
               <thead>
                 <tr>
-                  <th>評估指標（同批 ${fA.total} 對 A/B · ${c.method === 'knn3' ? 'k=3 k-NN' : '最近原型'} · ${c.signerNorm ? '有每人標準化' : '無標準化'}）</th>
+                  <th>評估指標（同批 ${fA.total} 對 A/B · ${c.method === 'forest' ? '隨機森林＋打法線索' : (c.method === 'knn3' ? 'k=3 k-NN' : '最近原型')} · ${c.signerNorm ? '有每人標準化' : '無標準化'}）</th>
                   <th>只用正面特徵（A）</th>
                   <th>正面＋側面深度（A＋B）</th>
                   <th>側面深度差異 (Δ)</th>
