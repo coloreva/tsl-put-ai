@@ -455,6 +455,8 @@
               </label>
               <button class="btn btn-sm" onclick="openPhoneUploadPage()" title="研究者專用：把手機錄的影片逐格跑 MediaPipe 補登進同一張試算表">📱 手機影片補登頁</button>
               <button id="btnRecalcTrimFields" class="btn btn-sm" style="border-color:var(--primary);color:var(--primary);font-weight:700;" onclick="recalculateAllSamplesTrimFields()" title="用骨架（優先已快取完整骨架，否則用 compact 骨架）重新計算試算表所有舊資料的有效片段與主手抓取率，只補寫最後 6 個新欄，不動舊資料">✂️ 重新計算有效片段</button>
+              <button id="btnImportBackfillJson" class="btn btn-sm" style="border-color:#2b6cb0;color:#2b6cb0;font-weight:700;" onclick="triggerBackfillJsonPicker()" title="匯入補回空白欄位 JSON 檔（例：補回空白欄位_52筆_1231.json）；會先顯示預覽並自動備份試算表，只在原格子空白時補寫">🩹 匯入補回檔</button>
+              <input id="backfillJsonFileInput" type="file" accept=".json,application/json" class="hidden" onchange="onBackfillJsonSelected(event)" />
               <button class="btn btn-sm" style="border-color:var(--warn);color:var(--warn);" onclick="runSheetBackupAndMigrate()" title="自動先在雲端硬碟備份一份副本，再補齊 39 欄研究欄位、標記 demo/duplicate/待人工確認、匿名化代號與重算放驗證（絕不刪原始資料）">🛠️ 備份並清理試算表</button>
             </div>
           </div>
@@ -536,6 +538,9 @@
             <label style="font-size:12px;display:inline-flex;align-items:center;gap:4px;cursor:pointer;" title="預設排除舊的 D01／D02 受試者；勾選後可納入對照">
               <input id="qaIncludeOldD" type="checkbox" onchange="if(state.lastQuickAnalysis) runQuickPresentationAnalysis()" /> 包含舊 D 資料
             </label>
+            <label style="font-size:12px;display:inline-flex;align-items:center;gap:4px;cursor:pointer;" title="預設不算已標記「排除」的語料；勾選後納入計算以利對照">
+              <input id="qaIncludeExcluded" type="checkbox" onchange="if(state.lastQuickAnalysis) runQuickPresentationAnalysis()" /> 包含已排除的語料
+            </label>
             <button id="btnRunQuickAnalysis" class="btn btn-primary btn-sm" onclick="runQuickPresentationAnalysis()">📊 產生分析報告</button>
           </div>
         </div>
@@ -554,6 +559,15 @@
             <button class="btn btn-sm" onclick="downloadCanvasPng('qaScatterCanvas', 'tsl_hold_scatter_5class.png')">🖼️ 下載落點散佈圖 PNG</button>
             <button class="btn btn-sm" onclick="downloadCanvasPng('qaPutScoreCanvas', 'tsl_putscore_sentence_vs_wordloc.png')">🖼️ 下載放分數對比圖 PNG</button>
             <button class="btn btn-sm btn-primary" onclick="exportQuickAnalysisCsv()">⬇️ 匯出完整分析 CSV</button>
+          </div>
+
+          <!-- Part 13 D-4: 排除語料統計與排除前／排除後空間正確率比較表 -->
+          <div id="qaExcludeSummaryCard" class="subcard space-y-sm" style="background:#fff;border-color:#c95238;">
+            <div class="between" style="flex-wrap:wrap;gap:6px;">
+              <span style="font-size:13px;font-weight:800;color:#c95238;">🚫 排除語料統計與排除前／排除後空間正確率對照</span>
+              <span id="qaExcludeSummaryBadge" class="pill" style="border-color:#c95238;color:#c95238;font-weight:700;">—</span>
+            </div>
+            <div id="qaExcludeSummaryBox" style="overflow-x:auto;"></div>
           </div>
 
           <!-- Part 2 §6: 原始整段 vs 有效片段（不含前後 1 秒）正確率比較表 -->
@@ -904,6 +918,8 @@
               <option value="main">正式批</option>
               <option value="supplement">補錄</option>
               <option value="retake">重錄</option>
+              <option value="excluded">已排除</option>
+              <option value="not_excluded">未排除</option>
             </select>
           </label>
           <span id="recogFilterCountPill" class="pill" style="font-size:11px;">—</span>
@@ -944,6 +960,7 @@
 
         <!-- 人工標記「放」控制面板（寫入 put_start_ms_manual / put_end_ms_manual / put_type_manual 並同步回試算表） -->
         <div id="manualPutMarkBox" class="subcard space-y-sm" style="background:rgba(128,90,213,0.05);border-color:#805ad5;">
+          <div id="manualExcludeBanner" class="hidden" style="background:#fef2f2;border:1px solid #dc2626;color:#b91c1c;border-radius:8px;padding:6px 10px;font-size:12.5px;font-weight:800;"></div>
           <div class="between" style="gap:8px;flex-wrap:wrap;">
             <div style="font-weight:800;font-size:13px;color:#553c9a;">🏷️ 人工標記「放」（對照驗證用）</div>
             <div class="row" style="gap:6px;">
@@ -1013,6 +1030,29 @@
               </select>
             </label>
             <span class="muted" style="font-size:11px;">（存入試算表既有 N、O 欄，不新增欄位）</span>
+          </div>
+          <!-- Part 13 B: 排除錄影品質不佳的語料（不刪除、可恢復；僅標記模式開啟時可排除） -->
+          <div id="manualExcludeWrap" class="space-y-sm" style="padding-top:6px;border-top:1px dashed rgba(201,82,56,0.30);">
+            <div class="row" style="gap:8px;flex-wrap:wrap;align-items:center;">
+              <button id="btnExcludeSample" type="button" class="btn btn-sm" style="border-color:#c95238;color:#c95238;font-weight:700;" onclick="onClickExcludeSampleBtn()">🚫 排除這一筆</button>
+              <span id="manualExcludeLockHint" class="hidden" style="font-size:11.5px;color:#b91c1c;font-weight:700;">（請先打開標記模式）</span>
+              <span style="font-size:11.5px;color:#7f1d1d;">只能因為錄影有問題才排除。AI 猜錯、個人打法不同，都<b>不可以</b>排除。</span>
+            </div>
+            <div id="manualExcludePicker" class="hidden row" style="gap:8px;flex-wrap:wrap;align-items:center;background:#fff5f5;border:1px solid #fca5a5;border-radius:8px;padding:8px 10px;">
+              <label style="font-size:12px;font-weight:700;color:#991b1b;">排除原因（必選）：</label>
+              <select id="manualExcludeReasonSelect" style="width:auto;min-width:210px;font-size:12.5px;" onchange="onExcludeReasonSelectChange()">
+                <option value="">— 請選擇排除原因 —</option>
+                <option value="手出框">手出框</option>
+                <option value="骨架抓錯或沒抓到">骨架抓錯或沒抓到</option>
+                <option value="錄影不完整（太早停／太晚開始）">錄影不完整（太早停／太晚開始）</option>
+                <option value="打錯句子">打錯句子</option>
+                <option value="重複或測試">重複或測試</option>
+                <option value="其他">其他（請寫文字）</option>
+              </select>
+              <input id="manualExcludeOtherInput" type="text" class="hidden" placeholder="請輸入其他原因（必填）" style="width:200px;font-size:12px;" />
+              <button id="btnConfirmExcludeSample" type="button" class="btn btn-sm" style="background:#dc2626;color:#fff;border-color:#dc2626;font-weight:700;" onclick="confirmExcludeCurrentSample()">✅ 確認排除</button>
+              <button type="button" class="btn btn-sm" onclick="cancelExcludePicker()">取消</button>
+            </div>
           </div>
         </div>
       </div>
@@ -1896,11 +1936,17 @@
         : buildPlacementLabel(ground, relation);
       const groundSigned = String(s.groundSigned ?? s.ground_signed ?? '').trim();
       const ndhRole = String(s.ndhRole ?? s.ndh_role ?? '').trim();
+      const excludeStatus = String(s.excludeStatus ?? s.exclude_status ?? '').trim();
+      const excludeReason = String(s.excludeReason ?? s.exclude_reason ?? '').trim();
+      const excludeAt = String(s.excludeAt ?? s.exclude_at ?? '').trim();
       s.ground = ground;
       s.relation = relation;
       s.placementLabel = placementLabel;
       s.groundSigned = groundSigned;
       s.ndhRole = ndhRole;
+      s.excludeStatus = excludeStatus;
+      s.excludeReason = excludeReason;
+      s.excludeAt = excludeAt;
       return s;
     }
 
@@ -2002,9 +2048,15 @@
       return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
     }
 
+    // Part 13 D-1: 共用排除判斷（exclude_status === '排除'）
+    function isExcludedSample(s) {
+      return Boolean(s && String(s.excludeStatus ?? s.exclude_status ?? '').trim() === '排除');
+    }
+
     // Item 1, 2, 6, 11: Strict eligibility filter for training, consistency, and cross-signer evaluation
     function isTrainableRealSample(s) {
       if (!s || !s.frames || s.frames.length < 5) return false;
+      if (isExcludedSample(s)) return false;
       const ds = s.dataSource || (String(s.id || '').startsWith('demo_') || String(s.id || '').startsWith('ms_') ? 'demo' : 'real');
       const rev = s.reviewStatus || '正常';
       const consent = String(s.consentSigned || '');
@@ -2736,9 +2788,9 @@
 
       trace.push(`③ 放動作信心分數 putScore = ${putScore.toFixed(2)}（門檻 ≥ 0.50 → ${isPut ? '✅ 判定為「放」' : '⚠️ 非「放」'}；移動 ${(motionScore*100).toFixed(0)}% · 定格 ${(holdScore*100).toFixed(0)}% · 非主手 ${(ndhScore*100).toFixed(0)}% · 停住點 ${contactTs}ms · 路徑=${maxApproachDist.toFixed(2)}；主手和非主手：${handVerticalRelDetail}）`);
 
-      // 不限語序單詞庫比對（僅當有真實單詞樣本時）
-      const wordNouns = state.samples.filter(s => s.clipType === 'word_noun' && s.frames?.length >= 4 && s.dataSource !== 'demo');
-      const wordLocs = state.samples.filter(s => s.clipType === 'word_loc' && s.frames?.length >= 4 && s.dataSource !== 'demo');
+      // 不限語序單詞庫比對（僅當有真實單詞樣本時，排除已標記「排除」的樣本）
+      const wordNouns = state.samples.filter(s => !isExcludedSample(s) && s.clipType === 'word_noun' && s.frames?.length >= 4 && s.dataSource !== 'demo');
+      const wordLocs = state.samples.filter(s => !isExcludedSample(s) && s.clipType === 'word_loc' && s.frames?.length >= 4 && s.dataSource !== 'demo');
       let blindNoun = null, blindLoc = null, nounSlot = -1, locSlot = -1;
       if (!options.skipWordMatch && valid.length >= 12 && (wordNouns.length || wordLocs.length)) {
         const windows = [
@@ -3246,6 +3298,7 @@
         // 從資料庫現有真實語料即時建立分類器（排除目前測試樣本／指定語者避免外洩）
         const pool = state.samples.filter(s => {
           if (s.dataSource === 'demo' || s.reviewStatus === 'duplicate') return false;
+          if (isExcludedSample(s)) return false;
           if (s.clipType !== 'sentence' || !s.frames?.length) return false;
           if (!PLACEMENT_CLASSES_5.includes(s.placementLabel)) return false;
           if (opts.excludeSampleId && s.id === opts.excludeSampleId) return false;
@@ -4464,13 +4517,18 @@
       // Enforce Item 1, 2, 6, 11 invariant: demo / duplicate / 待人工確認 / unsigned consent CANNOT be used for training
       if (dataSource !== 'real' || newReview !== '正常' || newConsent !== '是') newUseTrain = '否';
 
+      const objChanged = String(newObjId || '') !== String(prev.objectId || '');
+      const nextSentenceId = (prev.clipType || 'sentence') === 'sentence'
+        ? (prev.sentenceId || SENTENCE_MAP[newObjId]?.id || '')
+        : '';
+
       const updated = {
         ...prev,
         label: newLabel, signerId: newSigner, dataSource,
         objectId: newObjId,
         ground: newGround, relation: newRelation, placementLabel: newPlacementLabel,
         groundSigned: newGroundSigned, ndhRole: newNdhRole,
-        sentenceId: (prev.clipType || 'sentence') === 'sentence' ? (SENTENCE_MAP[newObjId]?.id || prev.sentenceId || '') : '',
+        sentenceId: nextSentenceId,
         objectFeature: obj ? obj.shapeDesc : (prev.objectFeature || ''),
         classifierTag: obj ? obj.classifierTag : (prev.classifierTag || ''),
         ruleId: obj ? obj.ruleId : prev.ruleId,
@@ -4485,7 +4543,10 @@
       };
       state.samples[idx] = updated; await idbPut('samples', updated);
       state.editingSampleId = null; renderSampleList(); refreshRecognizerSelects();
-      document.getElementById('recMessage').textContent = `✅ 已更新「${newLabel}」（${newPlacementLabel} · 代號 ${newSigner} · 訓練資格：${newUseTrain}）`;
+      document.getElementById('recMessage').textContent = `✅ 已更新「${newLabel}」（${newPlacementLabel} · 代號 ${newSigner} · 句子編號 ${nextSentenceId || '—'} · 訓練資格：${newUseTrain}）`;
+      if (objChanged) {
+        alert(`已更改物件，請確認句子編號（目前保留為：${nextSentenceId || '空白'}）。`);
+      }
       if (dataSource === 'real' && document.getElementById('chkAutoSyncGs')?.checked && getGsEndpoint()) syncUploadSampleToGs(updated, null);
     }
 
@@ -4818,6 +4879,7 @@
         const takeNum = parseSampleTakeNum(s);
         const statusPills = [
           plBadge,
+          isExcludedSample(s) ? `<span class="pill" style="color:#b91c1c;border-color:#dc2626;background:#fef2f2;font-weight:700;">🚫 已排除${s.excludeReason ? `：${s.excludeReason}` : ''}</span>` : '',
           isSupplementSample(s) ? '<span class="pill" style="color:#0f766e;border-color:#0f766e;background:#f0fdfa;">補錄</span>' : '',
           takeNum > 1 ? `<span class="pill" style="color:#7c3aed;border-color:#7c3aed;background:#f5f3ff;font-weight:700;">${s.take || ('T' + takeNum)}${String(s.batch || '').startsWith('重錄') ? '·' + s.batch : ''}</span>` : '',
           ds === 'demo' ? '<span class="pill" style="color:var(--muted);">demo</span>' : '<span class="pill" style="color:var(--sage);border-color:var(--sage);">real</span>',
@@ -4958,13 +5020,28 @@
       return parseSampleTakeNum(s) > 1 || String(s.batch || '').trim().startsWith('重錄');
     }
 
+    function getSampleDhRateTrimmed(s) {
+      if (!s) return null;
+      if (s.dhRateTrimmed !== '' && s.dhRateTrimmed !== undefined && s.dhRateTrimmed !== null && !isNaN(Number(s.dhRateTrimmed))) {
+        return Number(s.dhRateTrimmed);
+      }
+      if (s.frames?.length >= 4) {
+        const ti = resolveSampleTrimInfo(s);
+        if (ti && typeof ti.dh_rate_trimmed === 'number' && !isNaN(ti.dh_rate_trimmed)) return ti.dh_rate_trimmed;
+      }
+      return null;
+    }
+
     function formatSampleSelectTags(s) {
       if (!s) return '';
+      const exclTag = isExcludedSample(s) ? '[排除]' : '';
       const suppTag = isSupplementSample(s) ? '[補錄]' : '';
       const takeNum = parseSampleTakeNum(s);
       const takeLabel = String(s.take || ('T' + takeNum)).trim().toUpperCase();
       const takeTag = takeNum > 1 ? `[${takeLabel}]` : '';
-      return `${suppTag}${takeTag}`;
+      const dhTrim = getSampleDhRateTrimmed(s);
+      const lowDhTag = (dhTrim !== null && dhTrim < 60) ? `[⚠️主手 ${Math.round(dhTrim)}%]` : '';
+      return `${exclTag}${suppTag}${takeTag}${lowDhTag}`;
     }
 
     function compareSamplesForSelect(a, b) {
@@ -5023,6 +5100,8 @@
         if (activeBatch === 'supplement' && !isSupplementSample(s)) return false;
         if (activeBatch === 'retake' && !isRetakeSample(s)) return false;
         if (activeBatch === 'main' && (isSupplementSample(s) || isRetakeSample(s))) return false;
+        if (activeBatch === 'excluded' && !isExcludedSample(s)) return false;
+        if (activeBatch === 'not_excluded' && isExcludedSample(s)) return false;
         return true;
       });
 
@@ -5212,6 +5291,9 @@
           if (badgeEl) badgeEl.textContent = '待分析';
           updateShowVerdictButtonUI();
         }
+      }
+      if (typeof updateExcludeSampleUI === 'function') {
+        updateExcludeSampleUI(getActiveRecogSample());
       }
     }
 
@@ -6309,6 +6391,7 @@
         setSelectValuePreserveLegacy(nrSel, '');
         if (legacyNote) { legacyNote.textContent = ''; legacyNote.classList.add('hidden'); }
         if (pill) { pill.textContent = '尚未選擇樣本'; pill.style.color = ''; }
+        updateExcludeSampleUI(null);
         return;
       }
       const sMs = sample.putStartMsManual;
@@ -6343,6 +6426,194 @@
         }
       }
       if (msg) msg.textContent = `目前樣本：[${sample.signerId || 'D01'}] ${sample.label || sample.id}`;
+      updateExcludeSampleUI(sample);
+    }
+
+    // Part 13 B & C: 排除／恢復錄影品質不佳語料（資料保留、不刪人工標記、僅標記模式開啟時可排除）
+    function updateExcludeSampleUI(sample) {
+      const banner = document.getElementById('manualExcludeBanner');
+      const btn = document.getElementById('btnExcludeSample');
+      const lockHint = document.getElementById('manualExcludeLockHint');
+      const picker = document.getElementById('manualExcludePicker');
+      const reasonSel = document.getElementById('manualExcludeReasonSelect');
+      const otherInp = document.getElementById('manualExcludeOtherInput');
+      if (picker) picker.classList.add('hidden');
+      if (reasonSel) reasonSel.value = '';
+      if (otherInp) { otherInp.value = ''; otherInp.classList.add('hidden'); }
+      if (!btn) return;
+
+      if (!sample) {
+        if (banner) { banner.textContent = ''; banner.classList.add('hidden'); }
+        btn.textContent = '🚫 排除這一筆';
+        btn.disabled = true;
+        btn.style.opacity = '0.45';
+        btn.style.cursor = 'not-allowed';
+        if (lockHint) lockHint.classList.add('hidden');
+        return;
+      }
+
+      const excluded = isExcludedSample(sample);
+      const markOnly = isMarkOnlyMode();
+      if (excluded) {
+        const reasonTxt = String(sample.excludeReason || '未填原因').trim();
+        const atTxt = String(sample.excludeAt || '').trim();
+        if (banner) {
+          banner.textContent = `🚫 已排除：${reasonTxt}${atTxt ? `（${atTxt}）` : ''}`;
+          banner.classList.remove('hidden');
+        }
+        btn.textContent = '↩️ 恢復';
+        btn.style.borderColor = '#247a68';
+        btn.style.color = '#247a68';
+        btn.disabled = false;
+        btn.style.opacity = '';
+        btn.style.cursor = 'pointer';
+        btn.title = '恢復這筆語料（清空 exclude_status、exclude_reason、exclude_at，保留既有人工標記）';
+        if (lockHint) lockHint.classList.add('hidden');
+      } else {
+        if (banner) { banner.textContent = ''; banner.classList.add('hidden'); }
+        btn.textContent = '🚫 排除這一筆';
+        btn.style.borderColor = '#c95238';
+        btn.style.color = '#c95238';
+        if (!markOnly) {
+          btn.disabled = true;
+          btn.style.opacity = '0.45';
+          btn.style.cursor = 'not-allowed';
+          btn.title = '請先打開標記模式（隱藏 AI 答案）才能排除';
+          if (lockHint) lockHint.classList.remove('hidden');
+        } else {
+          btn.disabled = false;
+          btn.style.opacity = '';
+          btn.style.cursor = 'pointer';
+          btn.title = '標記此筆為排除（不刪除、可恢復、需選擇原因）';
+          if (lockHint) lockHint.classList.add('hidden');
+        }
+      }
+    }
+
+    function onExcludeReasonSelectChange() {
+      const sel = document.getElementById('manualExcludeReasonSelect');
+      const otherInp = document.getElementById('manualExcludeOtherInput');
+      if (!otherInp) return;
+      const isOther = String(sel?.value || '') === '其他';
+      otherInp.classList.toggle('hidden', !isOther);
+      if (isOther) otherInp.focus();
+    }
+
+    function cancelExcludePicker() {
+      const picker = document.getElementById('manualExcludePicker');
+      const sel = document.getElementById('manualExcludeReasonSelect');
+      const otherInp = document.getElementById('manualExcludeOtherInput');
+      if (picker) picker.classList.add('hidden');
+      if (sel) sel.value = '';
+      if (otherInp) { otherInp.value = ''; otherInp.classList.add('hidden'); }
+    }
+
+    async function syncExcludeStatusToGs(sample) {
+      const ep = getGsEndpoint();
+      if (!ep) return { ok: false, noEndpoint: true, error: '尚未綁定 Google Apps Script 網址' };
+      try {
+        const res = await fetch(ep, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({
+            action: 'update_manual_mark',
+            sample_id: sample.id,
+            exclude_status: String(sample.excludeStatus || '').trim(),
+            exclude_reason: String(sample.excludeReason || '').trim(),
+            exclude_at: String(sample.excludeAt || '').trim()
+          })
+        });
+        return await res.json();
+      } catch (err) {
+        return { ok: false, error: err?.message || String(err) };
+      }
+    }
+
+    async function onClickExcludeSampleBtn() {
+      const smp = getActiveRecogSample();
+      if (!smp) {
+        alert('請先選擇真實語料樣本。');
+        return;
+      }
+      if (isExcludedSample(smp)) {
+        await restoreCurrentSampleExclusion(smp);
+        return;
+      }
+      if (!isMarkOnlyMode()) {
+        alert('請先打開標記模式（隱藏 AI 答案），再決定是否排除。');
+        updateExcludeSampleUI(smp);
+        return;
+      }
+      const picker = document.getElementById('manualExcludePicker');
+      if (picker) picker.classList.remove('hidden');
+      document.getElementById('manualExcludeReasonSelect')?.focus();
+    }
+
+    async function confirmExcludeCurrentSample() {
+      const smp = getActiveRecogSample();
+      if (!smp) return;
+      if (!isMarkOnlyMode()) {
+        alert('請先打開標記模式（隱藏 AI 答案），才能排除語料。');
+        updateExcludeSampleUI(smp);
+        return;
+      }
+      const reasonChoice = String(document.getElementById('manualExcludeReasonSelect')?.value || '').trim();
+      if (!reasonChoice) {
+        alert('請先選擇排除原因（必選）。');
+        return;
+      }
+      let finalReason = reasonChoice;
+      if (reasonChoice === '其他') {
+        const customText = String(document.getElementById('manualExcludeOtherInput')?.value || '').trim();
+        if (!customText) {
+          alert('選擇「其他」時請填寫原因文字。');
+          document.getElementById('manualExcludeOtherInput')?.focus();
+          return;
+        }
+        finalReason = `其他：${customText}`;
+      }
+
+      smp.excludeStatus = '排除';
+      smp.excludeReason = finalReason;
+      smp.excludeAt = formatIsoTime(new Date());
+      await idbPut('samples', smp);
+      cancelExcludePicker();
+      renderSampleList();
+      refreshRecognizerSelects();
+      loadManualPutMarkUI(smp);
+
+      const msg = document.getElementById('manualMarkSyncMsg');
+      if (msg) msg.textContent = `🚫 已於本機標記排除（${finalReason}），正在同步試算表...`;
+      const res = await syncExcludeStatusToGs(smp);
+      if (res?.ok) {
+        if (msg) msg.textContent = `🚫 已排除並同步試算表（${finalReason} · ${smp.excludeAt}；人工標記已保留，隨時可按「↩️ 恢復」）。`;
+      } else if (res?.noEndpoint) {
+        if (msg) msg.textContent = `🚫 已於本機標記排除（${finalReason}；尚未綁定試算表網址）。`;
+      } else {
+        if (msg) msg.textContent = `⚠️ 本機已標記排除，但試算表同步失敗：${res?.error || '請確認 Apps Script 已升級至 v2.17'}`;
+      }
+    }
+
+    async function restoreCurrentSampleExclusion(smp) {
+      if (!smp) return;
+      smp.excludeStatus = '';
+      smp.excludeReason = '';
+      smp.excludeAt = '';
+      await idbPut('samples', smp);
+      renderSampleList();
+      refreshRecognizerSelects();
+      loadManualPutMarkUI(smp);
+
+      const msg = document.getElementById('manualMarkSyncMsg');
+      if (msg) msg.textContent = '↩️ 已於本機恢復此筆語料，正在同步試算表...';
+      const res = await syncExcludeStatusToGs(smp);
+      if (res?.ok) {
+        if (msg) msg.textContent = '✅ 已恢復此筆語料並清空試算表 3 個排除欄位（人工標記保持不變）。';
+      } else if (res?.noEndpoint) {
+        if (msg) msg.textContent = '✅ 已於本機恢復此筆語料（尚未綁定試算表網址）。';
+      } else {
+        if (msg) msg.textContent = `⚠️ 本機已恢復，但試算表同步失敗：${res?.error || '請確認 Apps Script 已升級至 v2.17'}`;
+      }
     }
 
     function markManualPutTime(which) {
@@ -6482,16 +6753,18 @@
           (s.putStartMsManual !== '' && s.putStartMsManual !== undefined && s.putStartMsManual !== null) ||
           (s.putEndMsManual !== '' && s.putEndMsManual !== undefined && s.putEndMsManual !== null) ||
           String(s.groundSigned || '').trim() !== '' ||
-          String(s.ndhRole || '').trim() !== ''
+          String(s.ndhRole || '').trim() !== '' ||
+          String(s.excludeStatus || '').trim() !== '' ||
+          String(s.excludeReason || '').trim() !== ''
         )
       );
       if (!marked.length) {
-        alert('本機目前沒有任何已填寫的人工標記。');
+        alert('本機目前沒有任何已填寫的人工標記或排除紀錄。');
         return;
       }
       const btn = document.getElementById('btnSyncAllManualMarks');
       if (btn) { btn.disabled = true; btn.textContent = '⏳ 同步中...'; }
-      if (msg) msg.textContent = `正在批次同步 ${marked.length} 筆人工標記至 Google 試算表...`;
+      if (msg) msg.textContent = `正在批次同步 ${marked.length} 筆人工標記與排除紀錄至 Google 試算表...`;
       try {
         const res = await fetch(ep, {
           method: 'POST',
@@ -6505,7 +6778,10 @@
               put_type_manual: s.putTypeManual || '',
               put_subtype_manual: String(s.putSubtypeManual ?? '').trim(),
               ground_signed: String(s.groundSigned ?? '').trim(),
-              ndh_role: String(s.ndhRole ?? '').trim()
+              ndh_role: String(s.ndhRole ?? '').trim(),
+              exclude_status: String(s.excludeStatus ?? '').trim(),
+              exclude_reason: String(s.excludeReason ?? '').trim(),
+              exclude_at: String(s.excludeAt ?? '').trim()
             }))
           })
         });
@@ -7254,6 +7530,8 @@
             object_name: it.object_name,
             ground: it.sample.ground || '',
             relation: it.sample.relation || '',
+            exclude_status: String(it.sample.excludeStatus || '').trim(),
+            exclude_reason: String(it.sample.excludeReason || '').trim(),
             actual_placement: it.actual,
             pred_full: predFull,
             pred_put_only: predPut,
@@ -7311,6 +7589,7 @@
       const takeMode = document.getElementById('qaTakeModeSelect')?.value || 'latest';
       const onlyP = Boolean(document.getElementById('qaOnlyPBatch')?.checked);
       const includeOldD = Boolean(document.getElementById('qaIncludeOldD')?.checked);
+      const includeExcluded = Boolean(document.getElementById('qaIncludeExcluded')?.checked);
       const method = document.getElementById('qaMethodSelect')?.value || 'prototype';
       const featureSetId = document.getElementById('qaFeatureSetSelect')?.value || 'all';
       const signerNorm = Boolean(document.getElementById('qaSignerNorm')?.checked);
@@ -7320,7 +7599,7 @@
       const isOldD = (s) => /^D\d*/i.test(String(s?.signerId || '').trim());
 
       // 只取真實正面句子語料（data_source=real、排除 duplicate、排除所有 PILOT- 開頭、預設排除 D 開頭、排除 camera_view=side、clip_type=sentence、屬於 5 類空間）
-      const eligibleAllTakes = state.samples.filter(s => {
+      const baseSentenceAllTakes = state.samples.filter(s => {
         if (!s || s.dataSource === 'demo' || s.reviewStatus === 'duplicate') return false;
         if (isPilotSigner(s)) return false;
         if (!includeOldD && isOldD(s)) return false;
@@ -7338,23 +7617,30 @@
         }
         return true;
       });
-      const eligible = dedupeSamplesByTake(eligibleAllTakes, takeMode);
+      // Part 13 D-2: 排除必須在 dedupeSamplesByTake() 之前進行，讓 T2 被排除時自動改用同一題的 T1
+      const excludedSentencePool = baseSentenceAllTakes.filter(isExcludedSample);
+      const eligibleAfterAllTakes = baseSentenceAllTakes.filter(s => !isExcludedSample(s));
+      const eligibleBeforeExclude = dedupeSamplesByTake(baseSentenceAllTakes, takeMode);
+      const eligibleAfterExclude = dedupeSamplesByTake(eligibleAfterAllTakes, takeMode);
+
+      const eligibleAllTakes = includeExcluded ? baseSentenceAllTakes : eligibleAfterAllTakes;
+      const eligible = includeExcluded ? eligibleBeforeExclude : eligibleAfterExclude;
       const collapsedTakeCount = Math.max(0, eligibleAllTakes.length - eligible.length);
 
       // 留一人測試（LOSO）依 person_key 分組；person_key 空白時使用 signer_id！
       const getPersonGroup = (s) => String(s.personKey || '').trim() || String(s.signerId || '').trim();
       const signers = [...new Set(eligible.map(getPersonGroup))].sort();
       if (!eligible.length || signers.length < 2) {
-        const aiManualRes = computeAiVsManualSpaceEval(method, featureSetId, signerNorm, trimMode, takeMode);
+        const aiManualRes = computeAiVsManualSpaceEval(method, featureSetId, signerNorm, trimMode, takeMode, includeExcluded);
         state.lastAiVsManualSpace = aiManualRes;
         renderAiVsManualSpaceSection(aiManualRes);
-        const s1Res = computeStage1Analysis(trimMode, takeMode);
+        const s1Res = computeStage1Analysis(trimMode, takeMode, includeExcluded);
         state.lastStage1Analysis = s1Res;
         renderStage1Section(s1Res);
-        const manualRes = computeManualPutEval(trimMode, takeMode);
+        const manualRes = computeManualPutEval(trimMode, takeMode, includeExcluded);
         state.lastManualPutEval = manualRes;
         renderManualEvalSection(manualRes);
-        const sideRes = computeSideDepthAnalysis(method, featureSetId, signerNorm, trimMode);
+        const sideRes = computeSideDepthAnalysis(method, featureSetId, signerNorm, trimMode, includeExcluded);
         state.lastSideDepthAnalysis = sideRes;
         renderSideDepthSection(sideRes);
         if (emptyEl) {
@@ -7373,9 +7659,16 @@
       }
 
       // Helper: build prepared dataset under 'trimmed' (effective segment, no ±1s pad) or 'raw' (full original frames)
+      const prepCache = { trimmed: new Map(), raw: new Map() };
       const prepareQuickItems = (list, modeKey) => {
+        const cache = prepCache[modeKey] || new Map();
         const out = [];
         for (const s of list) {
+          if (cache.has(s.id)) {
+            const cached = cache.get(s.id);
+            if (cached) out.push(cached);
+            continue;
+          }
           const arInfo = resolveSampleAspectRatio(s, 'auto');
           const trimInfo = resolveSampleTrimInfo(s);
           const evalFrames = modeKey === 'trimmed' ? sliceFramesForTrim(s) : s.frames;
@@ -7390,12 +7683,15 @@
             if (sliced.length >= 2) putOnlyFrames = sliced;
           }
           const featPutOnly = extractPlacementFeatures(putOnlyFrames, putRes, s.handedness || 'right', arInfo.ratio);
-          if (!featFull || !featPutOnly) continue;
+          if (!featFull || !featPutOnly) {
+            cache.set(s.id, null);
+            continue;
+          }
 
           const objInfo = state.objects.find(o => o.id === s.objectId);
           const personKey = String(s.personKey || '').trim();
           const signerIdClean = String(s.signerId || '').trim();
-          out.push({
+          const item = {
             sample: s,
             sample_id: s.id,
             signer_id: signerIdClean,
@@ -7416,7 +7712,9 @@
             aspectCsv: arInfo.csvText,
             actual_fps: putRes.effectiveFps || s.fps || 0,
             frame_count: evalFrames.length
-          });
+          };
+          cache.set(s.id, item);
+          out.push(item);
         }
         return out;
       };
@@ -7439,6 +7737,37 @@
       const activeEval = signerNorm ? comparisonMatrix[featureSetId].norm : comparisonMatrix[featureSetId].raw;
       const altEval = signerNorm ? comparisonMatrix[featureSetId].raw : comparisonMatrix[featureSetId].norm;
 
+      // Part 13 D-4: 同時計算「排除前」與「排除後」空間正確率（重用 prepCache，不重算骨架分析）
+      const evalBeforeExclude = (includeExcluded || excludedSentencePool.length === 0)
+        ? activeEval
+        : (() => {
+            const signersBefore = [...new Set(eligibleBeforeExclude.map(getPersonGroup))].sort();
+            if (signersBefore.length < 2) return null;
+            return evaluateLosoConfig(prepareQuickItems(eligibleBeforeExclude, trimMode), signersBefore, { method, featureSetId, signerNorm });
+          })();
+      const evalAfterExclude = (!includeExcluded || excludedSentencePool.length === 0)
+        ? activeEval
+        : (() => {
+            const signersAfter = [...new Set(eligibleAfterExclude.map(getPersonGroup))].sort();
+            if (signersAfter.length < 2) return null;
+            return evaluateLosoConfig(prepareQuickItems(eligibleAfterExclude, trimMode), signersAfter, { method, featureSetId, signerNorm });
+          })();
+      const excludeReasonCounts = {};
+      const excludeSignersSet = new Set();
+      for (const ex of excludedSentencePool) {
+        const rsn = String(ex.excludeReason || '未填原因').trim() || '未填原因';
+        excludeReasonCounts[rsn] = (excludeReasonCounts[rsn] || 0) + 1;
+        excludeSignersSet.add(String(ex.signerId || '').trim() || '未填');
+      }
+      const excludeSummary = {
+        includeExcluded,
+        excludedCount: excludedSentencePool.length,
+        reasonCounts: excludeReasonCounts,
+        signers: [...excludeSignersSet].sort((a, b) => a.localeCompare(b, 'en', { numeric: true, sensitivity: 'base' })),
+        before: evalBeforeExclude ? { N: evalBeforeExclude.N, fullOk: evalBeforeExclude.fullOk, fullAcc: evalBeforeExclude.fullAcc, putOnlyOk: evalBeforeExclude.putOnlyOk, putOnlyAcc: evalBeforeExclude.putOnlyAcc } : null,
+        after: evalAfterExclude ? { N: evalAfterExclude.N, fullOk: evalAfterExclude.fullOk, fullAcc: evalAfterExclude.fullAcc, putOnlyOk: evalAfterExclude.putOnlyOk, putOnlyAcc: evalAfterExclude.putOnlyAcc } : null
+      };
+
       // Part 2 §6: Evaluate BOTH raw and trimmed under the active (method, featureSetId, signerNorm) for side-by-side comparison
       const evalTrimmedActive = trimMode === 'trimmed'
         ? activeEval
@@ -7447,9 +7776,10 @@
         ? activeEval
         : evaluateLosoConfig(preparedRaw, signers, { method, featureSetId, signerNorm });
 
-      // Step 3（第 3 節）：「不是放」測試 — 用地點單詞（clip_type = word_loc，排除所有 PILOT- 開頭、預設排除 D 開頭、排除 side 鏡頭）
+      // Step 3（第 3 節）：「不是放」測試 — 用地點單詞（clip_type = word_loc，排除所有 PILOT- 開頭、預設排除 D 開頭、排除 side 鏡頭、在 dedupe 前排除已標記排除）
       const wordLocSamples = dedupeSamplesByTake(state.samples.filter(s => {
         if (!s || s.dataSource === 'demo' || s.reviewStatus === 'duplicate') return false;
+        if (!includeExcluded && isExcludedSample(s)) return false;
         if (isPilotSigner(s)) return false;
         if (!includeOldD && isOldD(s)) return false;
         if ((s.cameraView || 'front') === 'side') return false;
@@ -7517,8 +7847,8 @@
       const lowDhTrimCnt = dhTrimList.filter(v => v < 80).length;
 
       // 7b. 任務 1：AI 時段 vs 人工時段 空間正確率比較（同時算 raw 與 trimmed 方便列入比較總表）
-      const aiManualResTrim = computeAiVsManualSpaceEval(method, featureSetId, signerNorm, 'trimmed', takeMode);
-      const aiManualResRaw = computeAiVsManualSpaceEval(method, featureSetId, signerNorm, 'raw', takeMode);
+      const aiManualResTrim = computeAiVsManualSpaceEval(method, featureSetId, signerNorm, 'trimmed', takeMode, includeExcluded);
+      const aiManualResRaw = computeAiVsManualSpaceEval(method, featureSetId, signerNorm, 'raw', takeMode, includeExcluded);
       const aiManualRes = trimMode === 'trimmed' ? aiManualResTrim : aiManualResRaw;
 
       const trimCompare = {
@@ -7555,6 +7885,8 @@
         trimMode,
         takeMode,
         collapsedTakeCount,
+        includeExcluded,
+        excludeSummary,
         trimCompare,
         altEval,
         comparisonMatrix,
@@ -7574,7 +7906,58 @@
       const methodZh = method === 'knn3' ? 'k=3 最近鄰' : '最近原型';
       const activePill = document.getElementById('qaActiveConfigPill');
       if (activePill) {
-        activePill.textContent = `目前檢視：${trimModeZh} · ${takeNoteZh} · ${methodZh} · ${fsetLabel} · ${signerNorm ? '有每人標準化' : '無每人標準化'} · ${includeOldD ? '含舊 D' : '已排除 D'}`;
+        activePill.textContent = `目前檢視：${trimModeZh} · ${takeNoteZh} · ${methodZh} · ${fsetLabel} · ${signerNorm ? '有每人標準化' : '無每人標準化'} · ${includeOldD ? '含舊 D' : '已排除 D'} · ${includeExcluded ? '含已排除語料' : `已排除 ${excludedSentencePool.length} 筆`}`;
+      }
+
+      // Render Part 13 D-4: 排除語料統計與排除前／排除後空間正確率比較表
+      const exBadgeEl = document.getElementById('qaExcludeSummaryBadge');
+      const exBoxEl = document.getElementById('qaExcludeSummaryBox');
+      if (exBadgeEl) {
+        exBadgeEl.textContent = excludedSentencePool.length
+          ? `共排除 ${excludedSentencePool.length} 筆（${excludeSummary.signers.length} 位語者）｜目前：${includeExcluded ? '包含已排除' : '不含已排除（預設）'}`
+          : '目前無已排除的句子語料（0 筆）';
+      }
+      if (exBoxEl) {
+        const bM = excludeSummary.before;
+        const aM = excludeSummary.after;
+        const reasonParts = Object.entries(excludeReasonCounts)
+          .sort((a, b) => b[1] - a[1])
+          .map(([r, c]) => `${r}：<b>${c}</b> 筆`);
+        const hlBefore = includeExcluded ? 'background:#fff4ed;font-weight:800;' : '';
+        const hlAfter = !includeExcluded ? 'background:#e5f5f0;font-weight:800;' : '';
+        const fmtExDiff = (afterVal, beforeVal) => {
+          const d = r1(afterVal - beforeVal);
+          return `${d > 0 ? '+' : ''}${d}%`;
+        };
+        exBoxEl.innerHTML = `
+          <div style="font-size:12px;margin-bottom:8px;line-height:1.6;">
+            <div><b>排除筆數</b>：${excludedSentencePool.length} 筆${excludeSummary.signers.length ? ` ｜ <b>涉及語者</b>：${excludeSummary.signers.join('、')}` : ''}</div>
+            <div><b>各原因分布</b>：${reasonParts.length ? reasonParts.join('、') : '無'}</div>
+          </div>
+          <table style="width:100%;font-size:12px;">
+            <thead>
+              <tr>
+                <th>空間正確率對照（${trimModeZh} · ${methodZh} · ${fsetLabel}）</th>
+                <th style="text-align:center;${hlBefore}">排除前（含已排除）</th>
+                <th style="text-align:center;${hlAfter}">排除後（預設）</th>
+                <th style="text-align:center;">差異（排除後 − 排除前）</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><b>完整句子 5 類空間 LOSO 正確率</b></td>
+                <td style="text-align:center;${hlBefore}">${bM ? `${bM.fullAcc}% (${bM.fullOk}/${bM.N})` : '語料不足'}</td>
+                <td style="text-align:center;${hlAfter}">${aM ? `${aM.fullAcc}% (${aM.fullOk}/${aM.N})` : '語料不足'}</td>
+                <td style="text-align:center;font-weight:700;">${(bM && aM) ? fmtExDiff(aM.fullAcc, bM.fullAcc) : '—'}</td>
+              </tr>
+              <tr>
+                <td><b>只剩放片段 5 類空間 LOSO 正確率</b></td>
+                <td style="text-align:center;${hlBefore}">${bM ? `${bM.putOnlyAcc}% (${bM.putOnlyOk}/${bM.N})` : '語料不足'}</td>
+                <td style="text-align:center;${hlAfter}">${aM ? `${aM.putOnlyAcc}% (${aM.putOnlyOk}/${aM.N})` : '語料不足'}</td>
+                <td style="text-align:center;font-weight:700;">${(bM && aM) ? fmtExDiff(aM.putOnlyAcc, bM.putOnlyAcc) : '—'}</td>
+              </tr>
+            </tbody>
+          </table>`;
       }
 
       // Render Part 2 §6: 原始整段 vs 有效片段比較總表
@@ -7806,19 +8189,19 @@
       renderAiVsManualSpaceSection(aiManualRes);
 
       // 8. 階段一分析（signer_id 開頭為 G1，不看 batch：桌上放偵測、停住位置、代形詞放 vs 詞彙放）
-      const s1Res = computeStage1Analysis(trimMode, takeMode);
+      const s1Res = computeStage1Analysis(trimMode, takeMode, includeExcluded);
       state.lastStage1Analysis = s1Res;
       if (state.lastQuickAnalysis) state.lastQuickAnalysis.stage1 = s1Res;
       renderStage1Section(s1Res);
 
       // 8b. 放偵測 vs 人工標記（命中率、誤報率含 word_loc，分代形詞放與詞彙放；不自動改門檻）
-      const manualRes = computeManualPutEval(trimMode, takeMode);
+      const manualRes = computeManualPutEval(trimMode, takeMode, includeExcluded);
       state.lastManualPutEval = manualRes;
       if (state.lastQuickAnalysis) state.lastQuickAnalysis.manualPutEval = manualRes;
       renderManualEvalSection(manualRes);
 
       // 9. 側面影片深度比較（§2–§3：只用有配對 A/B 的真實句子，不影響上方純正面分析）
-      const sideRes = computeSideDepthAnalysis(method, featureSetId, signerNorm, trimMode);
+      const sideRes = computeSideDepthAnalysis(method, featureSetId, signerNorm, trimMode, includeExcluded);
       state.lastSideDepthAnalysis = sideRes;
       if (state.lastQuickAnalysis) {
         state.lastQuickAnalysis.sideDepth = sideRes;
@@ -7838,12 +8221,13 @@
     // =========================================================================
     state.lastAiVsManualSpace = null;
 
-    function computeAiVsManualSpaceEval(method = 'prototype', featureSetId = 'all', signerNorm = true, trimMode = 'trimmed', takeMode = 'latest') {
+    function computeAiVsManualSpaceEval(method = 'prototype', featureSetId = 'all', signerNorm = true, trimMode = 'trimmed', takeMode = 'latest', includeExcluded = false) {
       const isOldD = (s) => /^D\d*/i.test(String(s?.signerId || '').trim());
       const parseMs = (v) => (v !== '' && v !== null && v !== undefined && !isNaN(Number(v))) ? Math.round(Number(v)) : null;
 
       const eligible = dedupeSamplesByTake(state.samples.filter(s => {
         if (!s || s.dataSource === 'demo' || s.reviewStatus === 'duplicate') return false;
+        if (!includeExcluded && isExcludedSample(s)) return false;
         if (isPilotSigner(s) || isOldD(s)) return false;
         if ((s.clipType || 'sentence') !== 'sentence') return false; // 排除 word_loc
         if ((s.cameraView || 'front') === 'side') return false;
@@ -8174,9 +8558,10 @@
     }
 
     // 階段一分析：只用 signer_id 開頭為 G1 的真實正面句子，比較「代形詞放」（蘋果、杯子）與「詞彙放」（書、衣服）
-    function computeStage1Analysis(trimMode = 'trimmed', takeMode = 'latest') {
+    function computeStage1Analysis(trimMode = 'trimmed', takeMode = 'latest', includeExcluded = false) {
       const g1All = state.samples.filter(s => {
         if (!s || s.dataSource === 'demo' || s.reviewStatus === 'duplicate') return false;
+        if (!includeExcluded && isExcludedSample(s)) return false;
         if (isPilotSigner(s)) return false;
         if ((s.clipType || 'sentence') !== 'sentence') return false;
         return /^G1/i.test(String(s.signerId || '').trim());
@@ -8592,10 +8977,11 @@
     }
 
     // 放偵測 vs 人工標記對照（列出命中率、誤報率含地點單詞 word_loc，分代形詞放 A1/A2/B/D/C、詞彙放 L1/L2/L3 與難以分類；舊「操弄」併入代形詞放 D；絕不自動改門檻！）
-    function computeManualPutEval(trimMode = 'trimmed', takeMode = 'latest') {
+    function computeManualPutEval(trimMode = 'trimmed', takeMode = 'latest', includeExcluded = false) {
       const POSITIVE_TYPES = new Set(['代形詞放', '詞彙放']);
       const candidates = dedupeSamplesByTake(state.samples.filter(s => {
         if (!s || s.dataSource === 'demo' || s.reviewStatus === 'duplicate') return false;
+        if (!includeExcluded && isExcludedSample(s)) return false;
         if (isPilotSigner(s)) return false;
         if ((s.cameraView || 'front') === 'side') return false;
         if (!s.frames || s.frames.length < 4) return false;
@@ -8923,9 +9309,10 @@
     }
 
     // 側面影片深度 §3：配對 A/B 句子，計算「只用正面 A」vs「正面 A ＋ 側面深度 B」比較與 dh_forward 統計
-    function computeSideDepthAnalysis(method = 'prototype', featureSetId = 'all', signerNorm = true, trimMode = 'trimmed') {
+    function computeSideDepthAnalysis(method = 'prototype', featureSetId = 'all', signerNorm = true, trimMode = 'trimmed', includeExcluded = false) {
       const realSentences = state.samples.filter(s =>
         s && s.dataSource !== 'demo' && s.reviewStatus !== 'duplicate' &&
+        (includeExcluded || !isExcludedSample(s)) &&
         !isPilotSigner(s) &&
         (s.clipType || 'sentence') === 'sentence' &&
         String(s.pairId || '').trim() !== ''
@@ -9800,7 +10187,8 @@
         'ndh_present', 'ndh_shape', 'ndh_palm', 'dh_z_rel_ndh', 'path_dx', 'path_dy',
         'holdX_sh', 'holdY_sh',
         'side_dh_forward', 'side_dh_minus_ndh_forward', 'side_path_forward',
-        'side_facing', 'side_angle_deg', 'sync_offset_ms'
+        'side_facing', 'side_angle_deg', 'sync_offset_ms',
+        'exclude_status', 'exclude_reason'
       ];
       const lines = [headers.join(',')];
       for (const r of qa.rows) {
@@ -9819,7 +10207,8 @@
           f.ndh_present, f.ndh_shape, f.ndh_palm, f.dh_z_rel_ndh, f.path_dx, f.path_dy,
           f.holdX_sh, f.holdY_sh,
           sd ? sd.dh_forward : '', sd ? sd.dh_minus_ndh_forward : '', sd ? sd.path_forward : '',
-          sd ? sd.facing : '', sd ? sd.sideAngleDeg : '', sd ? (sd.isAligned ? sd.syncOffsetMs : '') : ''
+          sd ? sd.facing : '', sd ? sd.sideAngleDeg : '', sd ? (sd.isAligned ? sd.syncOffsetMs : '') : '',
+          r.exclude_status || '', r.exclude_reason || ''
         ].map(esc).join(','));
       }
       triggerDownload(new Blob(['\uFEFF' + lines.join('\n')], { type: 'text/csv;charset=utf-8' }), `tsl_batch1_quick_analysis_${qa.method}_${qa.featureSetId}_${qa.signerNorm ? 'norm' : 'raw'}.csv`);
@@ -10463,7 +10852,7 @@
         consent_signed: consentSigned,
         source_file: s.sourceFile || '',
         source_note: s.sourceNote || '',
-        created_at: /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/.test(String(s.createdAt || '')) ? s.createdAt : '',
+        ...(String(s.createdAt || '').trim() ? { created_at: String(s.createdAt).trim() } : {}),
         video_url: s.videoUrl || '',
         landmarks_file_url: s.landmarksFileUrl || '',
         compact_landmarks: packFramesForSheet(s.frames, 128, s.fps || 30),
@@ -10495,7 +10884,10 @@
             trigger_mode: s.triggerMode || '',
             trigger_ms: s.triggerMs !== undefined ? s.triggerMs : '',
             trigger_line_y: s.triggerLineY !== undefined ? s.triggerLineY : '',
-            trigger_hand: s.triggerHand || ''
+            trigger_hand: s.triggerHand || '',
+            exclude_status: String(s.excludeStatus || '').trim(),
+            exclude_reason: String(s.excludeReason || '').trim(),
+            exclude_at: String(s.excludeAt || '').trim()
           };
         })()
       };
@@ -10848,6 +11240,9 @@
             triggerMs: r.trigger_ms !== undefined && r.trigger_ms !== '' ? Number(r.trigger_ms) : '',
             triggerLineY: r.trigger_line_y !== undefined && r.trigger_line_y !== '' ? Number(r.trigger_line_y) : '',
             triggerHand: String(r.trigger_hand || '').trim(),
+            excludeStatus: String(r.exclude_status || '').trim(),
+            excludeReason: String(r.exclude_reason || '').trim(),
+            excludeAt: String(r.exclude_at || '').trim(),
             frames
           });
           state.samples = state.samples.filter(x => x.id !== smp.id);
@@ -10869,6 +11264,129 @@
         document.getElementById('gsSyncMessage').textContent = `✅ 已從 Google 試算表同步 ${merged} 筆語料與 ${(data.evaluations || []).length} 筆評估！`;
       } catch (err) {
         document.getElementById('gsSyncMessage').textContent = `下載同步失敗：${err.message}`;
+      }
+    }
+
+    // Part 13 F: 匯入補回空白欄位 JSON 檔（例：補回空白欄位_52筆_1231.json）
+    function triggerBackfillJsonPicker() {
+      const ep = getGsEndpoint();
+      const msgEl = document.getElementById('gsSyncMessage');
+      if (!ep) {
+        alert('請先設定並儲存 Google Apps Script 網址（v2.17）後再匯入補回檔。');
+        if (msgEl) msgEl.textContent = '⚠️ 請先設定 Google Apps Script 網址後再匯入補回檔。';
+        return;
+      }
+      const inp = document.getElementById('backfillJsonFileInput');
+      if (inp) {
+        inp.value = '';
+        inp.click();
+      }
+    }
+
+    async function onBackfillJsonSelected(event) {
+      const input = event?.target;
+      const file = input?.files?.[0];
+      if (!file) return;
+      input.value = '';
+
+      const msgEl = document.getElementById('gsSyncMessage');
+      const btn = document.getElementById('btnImportBackfillJson');
+      const ep = getGsEndpoint();
+      if (!ep) {
+        alert('請先設定 Google Apps Script 網址。');
+        return;
+      }
+
+      let parsed;
+      try {
+        const text = await file.text();
+        parsed = JSON.parse(text);
+      } catch (err) {
+        alert(`JSON 檔案解析失敗：${err?.message || err}`);
+        return;
+      }
+
+      const rawList = Array.isArray(parsed)
+        ? parsed
+        : (Array.isArray(parsed?.rows) ? parsed.rows : (Array.isArray(parsed?.records) ? parsed.records : null));
+      if (!rawList || !rawList.length) {
+        alert('補回檔格式不符：請提供 JSON 陣列（每筆須含 sample_id 與要補回的欄位）。');
+        return;
+      }
+
+      const rows = [];
+      let totalIncomingCells = 0;
+      const colSet = new Set();
+      for (const rec of rawList) {
+        if (!rec || typeof rec !== 'object') continue;
+        const sid = String(rec.sample_id || '').trim();
+        if (!sid) continue;
+        const clean = { sample_id: sid };
+        let rowCells = 0;
+        for (const [k, v] of Object.entries(rec)) {
+          if (k === 'sample_id') continue;
+          if (v === null || v === undefined || (typeof v === 'string' && v.trim() === '')) continue;
+          clean[k] = v;
+          colSet.add(k);
+          rowCells++;
+        }
+        if (rowCells > 0) {
+          rows.push(clean);
+          totalIncomingCells += rowCells;
+        }
+      }
+
+      if (!rows.length || !totalIncomingCells) {
+        alert('補回檔中沒有可補寫的非空欄位（請確認每筆有 sample_id 與非空欄位值）。');
+        return;
+      }
+
+      const localIds = new Set((state.samples || []).map(s => String(s?.id || '').trim()));
+      const matchedLocal = localIds.size ? rows.filter(r => localIds.has(r.sample_id)).length : null;
+      const previewLines = [
+        `檔案：${file.name}`,
+        `預計送出補回：${rows.length} 列、共 ${totalIncomingCells} 格（涉及 ${colSet.size} 個欄位）`,
+        matchedLocal !== null ? `本機目前同步的語料中可對到：${matchedLocal} / ${rows.length} 列` : '（尚未同步下載本機語料，將直接以試算表 sample_id 比對）',
+        '',
+        '安全保護：',
+        '1. Apps Script 寫入前會先自動在雲端硬碟備份一份試算表副本（限制存取）',
+        '2. 只會補寫「目前是空白」的格子，已有值的格子一律跳過不覆蓋',
+        '',
+        '確認要送出補回嗎？'
+      ];
+      if (!confirm(previewLines.join('\n'))) {
+        if (msgEl) msgEl.textContent = '已取消匯入補回檔。';
+        return;
+      }
+
+      if (btn) { btn.disabled = true; btn.textContent = '⏳ 補回中...'; }
+      if (msgEl) msgEl.textContent = `🩹 正在備份試算表並補回 ${rows.length} 列（${totalIncomingCells} 格）...`;
+      try {
+        const res = await fetch(ep, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({ action: 'fill_blank_fields', rows })
+        });
+        const d = await res.json();
+        if (!d?.ok) {
+          const errStr = String(d?.error || '補回失敗');
+          if (errStr.includes('Unknown action')) {
+            throw new Error('Apps Script 尚未更新至 v2.17（缺少 fill_blank_fields），請先部署 v2.17 後再按一次！');
+          }
+          throw new Error(errStr);
+        }
+        const backupLink = d.backup_url
+          ? `<a href="${d.backup_url}" target="_blank" style="color:var(--primary);font-weight:700;">📄 補回前備份副本</a> · `
+          : '';
+        const notFoundNote = d.not_found_rows ? ` · 找不到 sample_id：${d.not_found_rows} 列` : '';
+        if (msgEl) {
+          msgEl.innerHTML = `✅ 補回完成！${backupLink}更新 <b>${d.updated_rows}</b> 列、補了 <b>${d.filled_cells}</b> 格（跳過已有值 <b>${d.skipped_non_blank}</b> 格${notFoundNote}）。請按「⬇️ 同步下載」更新本機資料！`;
+        }
+      } catch (err) {
+        if (msgEl) msgEl.textContent = `❌ 匯入補回檔失敗：${err?.message || err}`;
+        alert(`匯入補回檔失敗：${err?.message || err}`);
+      } finally {
+        if (btn) { btn.disabled = false; btn.textContent = '🩹 匯入補回檔'; }
       }
     }
 
